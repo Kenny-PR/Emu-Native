@@ -3,7 +3,7 @@ package dev.peanuts.ui;
 
 /**
  * The game start's motion: a Thor-sized Home tile (158 dp at 2.625 px per dp, focused) lifts and grows into the start screen's cover (176 dp, centred), and
- * every moment between is calm: no step, no overshoot, everything at rest at the end.
+ * every moment between is calm: no step, a small overshoot as the cover settles, everything at rest at the end.
  */
 public final class LaunchPoseJvmTest {
     private static int n;
@@ -52,15 +52,15 @@ public final class LaunchPoseJvmTest {
         near("long after: rest x", rx, p.x, 1e-3);
         near("long after: rest size", rs, p.size, 1e-3);
 
-        // calm: every 4 ms the cover moves less than a tenth of its side and never grows past where it is going (no overshoot), the size never jumps
+        // calm: every 4 ms the cover moves less than a tenth of its side and the spring passes its rest by at most a tenth, then settles; the size never jumps
         float lastSize = LaunchPose.at(0, f, rx, ry, rs, rr, D, false).size, lastX = LaunchPose.at(0, f, rx, ry, rs, rr, D, false).x;
-        float most = Math.max(158 * D * LaunchPose.LIFTED, rs);
+        float restCx = rx + rs / 2, startCx = (18 + 79) * D;
         for (long t = 4; t <= LaunchPose.END_MS; t += 4) {
             LaunchPose q = LaunchPose.at(t, f, rx, ry, rs, rr, D, false);
-            yes("no overshoot at " + t, q.size <= most + 0.01);
+            yes("spring stays small at " + t, q.size <= rs * 1.1f);
             yes("no step in size at " + t, Math.abs(q.size - lastSize) < rs * 0.1);
             yes("no step in x at " + t, Math.abs(q.x - lastX) < rs * 0.1);
-            yes("x goes one way at " + t, t <= LaunchPose.LIFT_MS || q.x + q.size / 2 >= lastX + lastSize / 2 - 0.01);
+            yes("centre settles at " + t, q.x + q.size / 2 <= restCx + (restCx - startCx) * 0.1f + 0.5);
             yes("ground only comes in at " + t, q.ground >= 0 && q.ground <= 1);
             lastSize = q.size;
             lastX = q.x;
