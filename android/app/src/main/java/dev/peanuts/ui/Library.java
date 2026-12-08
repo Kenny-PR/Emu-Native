@@ -209,6 +209,7 @@ public final class Library {
     private boolean restoring;   // the focus is being put back by code: no focus animation, the scale is set
     private boolean animateNext;   // the next rebuild was caused by the user (a filter, Find): its rows enter (Motion.enterRows)
     private int lastCells = -1;   // how many cells the last rebuild showed (-1 before the first): the grid's first appearance after an empty one enters too
+    private int enterFirstRow;   // the grid's first row in the box (Motion.enterRows), for the splash's reveal
     private boolean hadNote;   // the last rebuild showed the scan's or the empty library's line (it fades in only when it is new)
     private Cover crackFor; private View crackMark;   // the cover whose build just ended, and its check, while the peanut cracks on it
     private String popReady;   // the title whose build just ended well: its Ready check pops in at the rebuild that shows it
@@ -883,6 +884,13 @@ public final class Library {
     static Library of(Activity a) { return current != null && current.a == a ? current : null; }
     static Library now() { return current; }
 
+    /** Home is revealed after the launch splash: its covers enter staggered, as after a filter change */
+    public static void enterAfterSplash() {
+        Library l = now();
+        if (l == null || l.box == null) return;
+        Motion.enterRows(l.box, l.enterFirstRow);
+    }
+
     /** The activity this library draws in */
     Activity activity() { return a; }
     static Build buildNow() { return build; }
@@ -1450,6 +1458,7 @@ public final class Library {
         hadNote = note != null;
         if (last != null && docked() && !HomeViews.shelf(view) && filter != BUILDING) PUi.add(box, continueCard(last), 6);   // a phone upright: a card over the games
         int firstRow = box.getChildCount();   // the grid's first row in the box (Motion.enterRows)
+        enterFirstRow = firstRow;
 
         // the Building filter: the full cards, two per row
         if (filter == BUILDING) {

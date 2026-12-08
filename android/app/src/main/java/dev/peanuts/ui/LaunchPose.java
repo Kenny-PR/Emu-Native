@@ -39,9 +39,11 @@ final class LaunchPose {
             return p;
         }
         float lift = OUT.at(clamp(t / (float) LIFT_MS));
-        float grow = OUT.at(clamp((t - LIFT_MS) / (float) GROW_MS));
+        float u = clamp((t - LIFT_MS) / (float) GROW_MS);
+        float grow = SPRING.at(u);
         float lifted = f.size * LIFTED;
         float size = t <= LIFT_MS ? f.size * (f.scale + (LIFTED - f.scale) * lift) : lifted + (restSize - lifted) * grow;
+        size += restSize * 0.07f * (float) Math.sin(Math.PI * Math.pow(u, 1.5));   // the spring's pop: past its rest size by about 7 % as it arrives, then settles (0 at both ends of the grow)
         float cx0 = f.x + f.size / 2f, cy0 = f.y + f.size / 2f, cx1 = restX + restSize / 2f, cy1 = restY + restSize / 2f;
         float cx = cx0 + (cx1 - cx0) * grow, cy = cy0 + (cy1 - cy0) * grow;
         p.size = size;
@@ -63,6 +65,8 @@ final class LaunchPose {
 
     /** Motion.OUT and Motion.IN as plain cubic Bezier curves (PathInterpolator's curves), so the JVM can run them */
     static final Curve OUT = new Curve(0.2f, 0f, 0f, 1f), IN = new Curve(0.3f, 0f, 1f, 1f);
+    /** The grow's spring: the same ease, but it passes its rest by about 7 % and settles (a Curve, so the JVM can run it) */
+    static final Curve SPRING = new Curve(0.2f, 0f, 0f, 1.4f);
 
     static final class Curve {
         private final float x1, y1, x2, y2;
