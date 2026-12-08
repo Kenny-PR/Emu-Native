@@ -50,8 +50,8 @@ final class SetupPage {
     private static LinearLayout page;          // the step's own views beside (under) the stage: the one part built again, when what it shows changed
     private static FrameLayout tile;           // the peanut's round tile
     private static SetupPeanut peanut;         // one peanut for the whole setup: its seam runs on, never from the start again
-    private static ImageView logo;             // EMU NATIVE: the app's logo on the tile in place of the peanut, still (no crack)
-    /** EMU NATIVE: the Emu Native build shows its logo on the stage; the Peanuts build keeps its cracking peanut */
+    private static SetupEgg egg;               // EMU NATIVE: the hatching egg on the stage in place of the still logo
+    /** EMU NATIVE: the Emu Native build shows its hatching egg on the stage; the Peanuts build keeps its cracking peanut */
     private static final boolean EMU = PeanutArt.EMU;
     private static ValueAnimator sizing;       // the tile on its way to the next step's size (a phone's welcome has a larger one)
     private static String builtFor;            // the screen the page was built for (its size in dp): another builds it again
@@ -107,7 +107,7 @@ final class SetupPage {
     /** The screen that shows: the one the player was on (kept while the setup is open), else the welcome */
     static Step current(Activity a) {
         Step s = SetupSteps.of(PeanutsPrefs.setupStep(a));
-        if (s == null) SetupPeanut.reset();
+        if (s == null) { SetupPeanut.reset(); SetupEgg.reset(); }
         return s != null ? s : Step.WELCOME;
     }
 
@@ -128,7 +128,7 @@ final class SetupPage {
      * A controller's focus stays on the same choice, or goes to the screen's target on another step
      */
     static void fill(Activity a, LinearLayout box) {
-        if (a != owner) { root = null; peanut = null; waitTimed = false; covering = false; }   // another window: built for it
+        if (a != owner) { root = null; peanut = null; egg = null; waitTimed = false; covering = false; }   // another window: built for it
         owner = a;
         chrome(box, false);
         holdPageFocus(box);
@@ -167,9 +167,10 @@ final class SetupPage {
             if (!box.isInTouchMode()) focus(a);
         }
         peanut.to(SetupSteps.crack(s, st), s == Step.DONE);
-        if (s == Step.DONE && !waitTimed) {   // the end: its clock started with the peanut's, and the last wait comes when the kernels have fallen
+        if (EMU && egg != null) egg.to(SetupSteps.crack(s, st), s == Step.DONE);   // EMU NATIVE: the egg cracks with the same steps
+        if (s == Step.DONE && !waitTimed) {   // the end: its clock started with the peanut's (the egg's, in this build), and the last wait comes when it has opened
             waitTimed = true;
-            UI.postDelayed(() -> { waitTimed = false; if (owner != null && needed(owner) && current(owner) == Step.DONE) lastWait(owner); }, EMU ? 900 : SetupPeanut.endLeft() + 80);   // EMU NATIVE: a still logo, nothing to fall: a short pause on the end
+            UI.postDelayed(() -> { waitTimed = false; if (owner != null && needed(owner) && current(owner) == Step.DONE) lastWait(owner); }, EMU ? SetupEgg.endLeft() + 80 : SetupPeanut.endLeft() + 80);
         }
         moved = false;
     }
@@ -202,11 +203,12 @@ final class SetupPage {
         tile.setClipChildren(false);
         if (peanut != null && peanut.getParent() instanceof ViewGroup) ((ViewGroup) peanut.getParent()).removeView(peanut);
         if (peanut == null) peanut = new SetupPeanut(a);
-        if (EMU) {   // EMU NATIVE: a still logo tile (the launcher icon's blue-to-purple disc with its white E); the peanut stays off the window, only its clock runs
-            logo = logo(a);
-            tile.addView(logo, new FrameLayout.LayoutParams(0, 0, Gravity.CENTER));
+        if (egg != null && egg.getParent() instanceof ViewGroup) ((ViewGroup) egg.getParent()).removeView(egg);
+        if (EMU) {   // EMU NATIVE: the hatching egg on the stage; the peanut stays off the window, only its clock runs
+            if (egg == null) egg = new SetupEgg(a);
+            int room = Math.round(PUi.dp(a, wide ? 236 : 220) * SetupEgg.ROOM);   // as large as the largest tile it stands on: a tile that changes size only scales the drawing
+            tile.addView(egg, new FrameLayout.LayoutParams(room, room, Gravity.CENTER));
         } else {
-            logo = null;
             int room = Math.round(PUi.dp(a, wide ? 236 : 220) * SetupPeanut.ROOM);   // as large as the largest tile it stands on: a tile that changes size only scales the drawing
             tile.addView(peanut, new FrameLayout.LayoutParams(room, room, Gravity.CENTER));
         }
@@ -246,23 +248,7 @@ final class SetupPage {
         tl.topMargin = top;
         tile.setLayoutParams(tl);
         peanut.disc(disc);
-        if (logo != null) {   // EMU NATIVE: the logo's disc a little inside the tile, the tile's ring around it
-            int side = Math.round(disc * 0.78f);
-            FrameLayout.LayoutParams ll = (FrameLayout.LayoutParams) logo.getLayoutParams();
-            if (ll.width != side) { ll.width = ll.height = side; logo.setLayoutParams(ll); }
-        }
-    }
-
-    /** EMU NATIVE: the in-app logo (the launcher icon's look): the logo's blue-to-purple gradient disc with the app's white E mark (R.drawable.ic_banana_happy, the E in this build) */
-    private static ImageView logo(Activity a) {
-        ImageView v = new ImageView(a);
-        GradientDrawable disc = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF2E7CF6, 0xFF6A5CFF, 0xFFA855F7});
-        disc.setShape(GradientDrawable.OVAL);
-        v.setBackground(disc);
-        v.setImageResource(R.drawable.ic_banana_happy);
-        v.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        v.setContentDescription("Emu Native");
-        return v;
+        if (egg != null) egg.disc(disc);   // EMU NATIVE: the egg fills the tile the same way
     }
 
     /** What a step shows, in one string: the same twice, and the step is not built again (Home builds its box on every scan, resume and stale check) */
@@ -337,7 +323,7 @@ final class SetupPage {
             page = null;
             tile = null;
             peanut = null;
-            logo = null;
+            egg = null;
             stageView = null;
             shown = null;
             shownStep = null;
@@ -637,7 +623,11 @@ final class SetupPage {
         LinearLayout mid = new LinearLayout(a);
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.setGravity(Gravity.CENTER_HORIZONTAL);
-        mid.addView(new CrackingPeanut(a), new LinearLayout.LayoutParams(PUi.dp(a, 180), PUi.dp(a, 180)));
+        if (EMU) {   // EMU NATIVE: the hatched egg in place of the cracking peanut
+            SetupEgg e = new SetupEgg(a);
+            mid.addView(e, new LinearLayout.LayoutParams(PUi.dp(a, 180), PUi.dp(a, 180)));
+            e.to(1f, true);
+        } else mid.addView(new CrackingPeanut(a), new LinearLayout.LayoutParams(PUi.dp(a, 180), PUi.dp(a, 180)));
         TextView t = PUi.text(a, "Setting up Emu Native", 20, R.color.bn_text, 700);
         t.setPadding(0, PUi.dp(a, 12), 0, 0);
         mid.addView(t, PUi.wrap());
@@ -667,6 +657,7 @@ final class SetupPage {
         keysRejected = false;
         waitTimed = false;
         SetupPeanut.reset();
+        SetupEgg.reset();   // EMU NATIVE: the egg whole again for the next fresh setup
         Library.changed(owner != null ? owner : a);   // the window on screen now (a rotation during the cover)
     }
 
