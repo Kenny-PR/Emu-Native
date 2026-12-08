@@ -6,6 +6,7 @@ import static dev.peanuts.ui.HomeViews.COMPACT;
 import static dev.peanuts.ui.HomeViews.COVERS;
 import static dev.peanuts.ui.HomeViews.GRID;
 import static dev.peanuts.ui.HomeViews.ROW;
+import static dev.peanuts.ui.HomeViews.SPOTLIGHT;
 
 import java.util.Arrays;
 import java.util.List;
@@ -24,15 +25,15 @@ public final class HomeViewsJvmTest {
         check("none: Grid", HomeViews.of(null), GRID);
         check("unknown (a newer version's): Grid", HomeViews.of("shelves"), GRID);
         for (int v = 0; v < HomeViews.COUNT; v++) check("round trip " + v, HomeViews.of(HomeViews.KEYS[v]), v);
-        check("five names", HomeViews.NAMES.length + "," + HomeViews.ICONS.length, "5,5");
+        check("six names", HomeViews.NAMES.length + "," + HomeViews.ICONS.length, "6,6");
 
         // the View button: every view once, then Grid again
         StringBuilder order = new StringBuilder();
         int v = GRID;
-        for (int i = 0; i < 6; i++) { order.append(HomeViews.NAMES[v]).append(' '); v = HomeViews.next(v); }
-        check("View presses", order.toString().trim(), "Grid Row Compact Carousel Covers Grid");
+        for (int i = 0; i < 7; i++) { order.append(HomeViews.NAMES[v]).append(' '); v = HomeViews.next(v); }
+        check("View presses", order.toString().trim(), "Grid Row Compact Carousel Covers Spotlight Grid");
         check("a broken value goes on from Grid", HomeViews.next(9), ROW);
-        check("strips", HomeViews.shelf(ROW) + "," + HomeViews.shelf(CAROUSEL) + "," + HomeViews.shelf(GRID) + "," + HomeViews.shelf(COVERS), "true,true,false,false");
+        check("strips", HomeViews.shelf(ROW) + "," + HomeViews.shelf(CAROUSEL) + "," + HomeViews.shelf(GRID) + "," + HomeViews.shelf(COVERS) + "," + HomeViews.shelf(SPOTLIGHT), "true,true,false,false,true");
 
         // the dock: a phone held upright only
         check("phone upright", HomeViews.dock(411, 891, 411), true);
@@ -44,7 +45,7 @@ public final class HomeViewsJvmTest {
         check("Grid on the Thor, a phone on its side, upright", HomeViews.columns(GRID, 731) + "," + HomeViews.columns(GRID, 600) + "," + HomeViews.columns(GRID, 411), "4,3,2");
         check("Covers", HomeViews.columns(COVERS, 731) + "," + HomeViews.columns(COVERS, 600) + "," + HomeViews.columns(COVERS, 411), "6,5,4");
         check("Compact", HomeViews.columns(COMPACT, 731) + "," + HomeViews.columns(COMPACT, 411), "2,1");
-        check("strips have one", HomeViews.columns(ROW, 731) + "," + HomeViews.columns(CAROUSEL, 411), "1,1");
+        check("strips have one", HomeViews.columns(ROW, 731) + "," + HomeViews.columns(CAROUSEL, 411) + "," + HomeViews.columns(SPOTLIGHT, 411), "1,1,1");
 
         // the large cover: a third of a wide screen, no taller than the screen leaves; most of an upright one
         check("Row on the Thor, with its bottom screen", HomeViews.bigCover(ROW, 691, 411, false, HomeViews.below(ROW, true)), 201);
@@ -63,6 +64,7 @@ public final class HomeViewsJvmTest {
         check("a tablet: split", HomeViews.split(GRID, false, false, 1280, 800), true);
         check("Compact and Covers too", HomeViews.split(COMPACT, false, false, 1280, 800) + "," + HomeViews.split(COVERS, false, false, 900, 600), "true,true");
         check("Row has its facts: no split", HomeViews.split(ROW, false, false, 1280, 800), false);
+        check("Spotlight has its facts: no split", HomeViews.split(SPOTLIGHT, false, false, 1280, 800), false);
         check("the Thor's top screen: no split", HomeViews.split(GRID, false, false, 731, 411), false);
         check("a phone on its side: too low", HomeViews.split(GRID, false, false, 915, 412), false);
         check("a second screen shows the card: no split", HomeViews.split(GRID, true, false, 1280, 800), false);
@@ -78,7 +80,7 @@ public final class HomeViewsJvmTest {
         check("Covers never under 3", HomeViews.columns(COVERS, 411, -9), 3);
         check("Compact does not zoom", HomeViews.columns(COMPACT, 731, 3), 2);
         check("Row does not zoom", HomeViews.columns(ROW, 731, 3), 1);
-        check("zooms", HomeViews.zooms(GRID) + "," + HomeViews.zooms(COVERS) + "," + HomeViews.zooms(ROW), "true,true,false");
+        check("zooms", HomeViews.zooms(GRID) + "," + HomeViews.zooms(COVERS) + "," + HomeViews.zooms(ROW) + "," + HomeViews.zooms(SPOTLIGHT), "true,true,false,false");
 
         // the strip's places
         check("chosen: large", HomeViews.size(0, 200, 100), 200.0);

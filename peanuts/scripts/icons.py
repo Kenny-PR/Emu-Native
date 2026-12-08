@@ -69,6 +69,9 @@ ICONS = {
     "view_covers": [("s", rrect(3, 3, 4.75, 4.75, 1.3)), ("k", rrect(4.4, 4.4, 1.95, 1.95, 0.5)), ("s", rrect(9.625, 3, 4.75, 4.75, 1.3)), ("s", rrect(16.25, 3, 4.75, 4.75, 1.3)),
                     ("s", rrect(3, 9.625, 4.75, 4.75, 1.3)), ("s", rrect(9.625, 9.625, 4.75, 4.75, 1.3)), ("s", rrect(16.25, 9.625, 4.75, 4.75, 1.3)),
                     ("s", rrect(3, 16.25, 4.75, 4.75, 1.3)), ("s", rrect(9.625, 16.25, 4.75, 4.75, 1.3)), ("s", rrect(16.25, 16.25, 4.75, 4.75, 1.3))],
+    # Spotlight: the chosen game's art as a hero, with the covers in a strip under it
+    "view_spotlight": [("s", rrect(3, 2.5, 18, 11, 2.5)), ("k", rrect(6, 5, 12, 6, 1.2)),
+                       ("s", rrect(3, 17, 4.75, 4, 1.2)), ("s", rrect(9.625, 17, 4.75, 4, 1.2)), ("s", rrect(16.25, 17, 4.75, 4, 1.2))],
     # a build the queue or the player stopped (a cover's mark)
     "stop": [("s", rrect(6, 6, 12, 12, 3)), ("k", rrect(9.25, 9.25, 5.5, 5.5, 1.2))],
     # Settings › App › Feel › Sounds: a speaker with two waves

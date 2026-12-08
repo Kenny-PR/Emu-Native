@@ -1,7 +1,7 @@
-"""Home's five views (dev.peanuts.ui.HomeViews; on the JVM with android/app/src/jvmtest's HomeViewsJvmTest, skipped without a JDK): Grid, Row, Compact,
-Carousel and Covers, the View button and Settings › App › Look › Home view, the dock on a phone held upright, the one-screen rule (Row and Carousel
-take the chosen game's facts to its cover when no bottom screen shows its card), the strip's keys and swipes, the covers' marks and the NO SUPPORT tape.
-The checks below read the sources: what must stay wired for the views to work."""
+"""Home's six views (dev.peanuts.ui.HomeViews; on the JVM with android/app/src/jvmtest's HomeViewsJvmTest, skipped without a JDK): Grid, Row, Compact,
+Carousel, Covers and Spotlight, the View button and Settings › App › Look › Home view, the dock on a phone held upright, the one-screen rule (Row,
+Carousel and Spotlight take the chosen game's facts to its cover when no bottom screen shows its card), the strip's keys and swipes, the covers' marks
+and the NO SUPPORT tape. The checks below read the sources: what must stay wired for the views to work."""
 import shutil
 import subprocess
 import tempfile
@@ -39,6 +39,9 @@ class Library(unittest.TestCase):
     def test_views_drawn(self):
         r = self.render
         self.assertIn('view = HomeViews.of(PeanutsPrefs.homeView(a));', r)
+        self.assertIn('else if (view == HomeViews.SPOTLIGHT) spotlight(show);', r, 'Spotlight has its own branch')
+        self.assertLess(r.index('else if (view == HomeViews.SPOTLIGHT) spotlight(show);'), r.index('else if (HomeViews.shelf(view)) shelf(show);'),
+                        'Spotlight first: shelf() is true for it too, so the shelf branch would catch it')
         self.assertIn('else if (HomeViews.shelf(view)) shelf(show);', r)
         self.assertIn('lazyGrid(show.size(), cols, 10, PUi.GAP, 48, i -> compactCell(show.get(i)));', r)
         self.assertIn('lazyGrid(show.size(), cols, named ? 16 : gap, gap, cell, i -> coverCell(show.get(i), cell, named));', r, 'Grid and Covers build their rows as they come near (LazyGrid)')
@@ -144,9 +147,9 @@ class Library(unittest.TestCase):
     def test_icons(self):
         icons = (REPO / 'peanuts/scripts/icons.py').read_text(encoding='utf-8')
         views = (UI / 'HomeViews.java').read_text(encoding='utf-8')
-        for name in ('view_row', 'view_carousel', 'view_covers', 'stop'):
+        for name in ('view_row', 'view_carousel', 'view_covers', 'view_spotlight', 'stop'):
             self.assertIn(f'"{name}":', icons)
-        self.assertIn('{"library", "view_row", "list", "view_carousel", "view_covers"}', views)
+        self.assertIn('{"library", "view_row", "list", "view_carousel", "view_covers", "view_spotlight"}', views)
 
 
 if __name__ == '__main__':

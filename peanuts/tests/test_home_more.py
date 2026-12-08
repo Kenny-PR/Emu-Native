@@ -1,4 +1,4 @@
-"""Home, part 2 (on top of the five views): the key glyphs follow the controller (dev.peanuts.ui.PadGlyphs, Pads), "New" and the jump by letter
+"""Home, part 2 (on top of the six views): the key glyphs follow the controller (dev.peanuts.ui.PadGlyphs, Pads), "New" and the jump by letter
 (HomeOrder; on the JVM with android/app/src/jvmtest's HomeOrderJvmTest and PadGlyphsJvmTest, skipped without a JDK), Home's colours from the
 chosen cover in every view, Continue, the strip's tick per game, the covers' glide and their flight into a game's page (FlipCovers), a pinch
 (HomePinch), the split for a tablet, the layout report for peanuts/scripts/home_layout.py, and long lists (LazyGrid builds and draws only the
@@ -98,6 +98,17 @@ class Wiring(unittest.TestCase):
             self.assertIn('showCover(', method(self.lib, at), 'a jump, the pane and the focus put back build their cover first')
         tape = (UI / 'CoverMarks.java').read_text(encoding='utf-8')
         self.assertIn('                paint(new Canvas(b), w, h);', tape, 'the tape is drawn once a size')
+
+    def test_spotlight(self):
+        spot = method(self.lib, 'private void spotlight(List<Row> show) {')
+        self.assertIn('new HomeShelf(a, false,', spot, 'the strip is Row-style: the chosen cover at the left edge')
+        self.assertIn('fillFacts(k);', spot, "the chosen game's facts at its hero")
+        self.assertIn('setRing(ks, ', spot, 'the glow ring follows the chosen cover')
+        self.assertIn('stageBox(true);', spot, 'Spotlight holds still like Row and Carousel')
+        self.assertIn('fitHero(', spot, 'the hero takes the room the facts and the strip leave')
+        self.assertIn('GamePictures.banner(a, ', self.lib, 'the hero is the banner when the game has one')
+        facts = method(self.lib, 'private void fillFacts(Cover k) {')
+        self.assertIn('if (view == HomeViews.SPOTLIGHT) {', facts, 'the state line names the publisher in Spotlight only')
 
     def test_recent_games(self):
         recent = (REPO / 'android/app/src/main/java/dev/peanuts/launch/RecentGames.java').read_text(encoding='utf-8')
