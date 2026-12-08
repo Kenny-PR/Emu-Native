@@ -5,7 +5,10 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.view.Choreographer;
@@ -26,6 +29,11 @@ public final class BananaBackgroundView extends View implements Choreographer.Fr
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final float density;
     private final int baseAlpha;
+    private final boolean night;   // the field's gradient is the night's only: the day keeps its flat cream
+    private final Paint fieldPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private LinearGradient fieldGradient;   // the premium field's shades, made again when the view's size changes
+    private RadialGradient fieldGlow;
+    private int fieldW, fieldH;
     private Bitmap banana;
     private boolean wanted, attached, posted;
     private long lastNs;
@@ -37,7 +45,7 @@ public final class BananaBackgroundView extends View implements Choreographer.Fr
     public BananaBackgroundView(Context c) {
         super(c);
         density = getResources().getDisplayMetrics().density;
-        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         baseAlpha = night ? 40 : 72;   // low contrast: text and buttons stay readable
         paint.setAlpha(baseAlpha);
         shard.setColor(getContext().getColor(R.color.bn_banana_deep));
@@ -163,7 +171,25 @@ public final class BananaBackgroundView extends View implements Choreographer.Fr
         paint.setAlpha(baseAlpha);
     }
 
+    /** EMU NATIVE: Classic at night draws on a deep purple field — a vertical gradient with a soft radial glow above the middle — instead of the flat night ground; other themes and the day keep their own ground. The shades are made again only when the size changes: no allocation per frame */
+    private void premiumField(Canvas canvas) {
+        if (!night || !dev.peanuts.ui.Themes.CLASSIC.equals(dev.peanuts.ui.Themes.current(getContext()))) return;
+        int w = getWidth(), h = getHeight();
+        if (w == 0 || h == 0) return;
+        if (fieldW != w || fieldH != h) {
+            fieldGradient = new LinearGradient(0, 0, 0, h, new int[] {0xFF241A4D, 0xFF150D31, 0xFF0B0716}, new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP);
+            fieldGlow = new RadialGradient(w * 0.5f, h * 0.28f, (float) Math.hypot(w, h) * 0.55f, 0x2E6A5CFF, 0x006A5CFF, Shader.TileMode.CLAMP);
+            fieldW = w; fieldH = h;
+        }
+        fieldPaint.setShader(fieldGradient);
+        canvas.drawRect(0, 0, w, h, fieldPaint);
+        fieldPaint.setShader(fieldGlow);
+        canvas.drawRect(0, 0, w, h, fieldPaint);
+        fieldPaint.setShader(null);
+    }
+
     @Override protected void onDraw(Canvas canvas) {
+        premiumField(canvas);   // the gradient is under the pattern; a theme's own field still draws over it when it has one
         if (dev.peanuts.ui.Backdrop.draw(this, canvas)) return;   // PEANUTS: the chosen theme's background (dev.peanuts.ui.Backdrop); Classic draws on here
         int w = getWidth(), h = getHeight();
         if (w == 0 || h == 0) return;

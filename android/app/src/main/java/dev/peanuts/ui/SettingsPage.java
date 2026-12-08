@@ -219,9 +219,10 @@ public final class SettingsPage {
         col.setOrientation(LinearLayout.VERTICAL);
         LinearLayout h = PUi.row(a);
         h.setMinimumHeight(PUi.dp(a, 56));
-        h.addView(PUi.back(a, v -> back(a)));
+        h.addView(PUi.iconButton(a, R.drawable.ic_back, "Back", PUi.Kind.GLASS, v -> back(a)));
         TextView title = PUi.title(a, "Settings");
         title.setAccessibilityHeading(true);
+        title.setTextSize(28);
         title.setPadding(PUi.dp(a, 14), 0, PUi.dp(a, 8), 0);
         h.addView(title, PUi.weight());
         h.addView(iconButton(a, "search", R.drawable.ic_search, "Search settings", v -> openSearch(a)));
@@ -230,6 +231,8 @@ public final class SettingsPage {
             LinearLayout list = PUi.listCard(a);
             int lp5 = PUi.dp(a, 5);
             list.setPadding(lp5, lp5, lp5, lp5);
+            list.setBackground(PUi.glass(a, 20));   // frosted glass, as the Home dock
+            list.setElevation(PUi.dp(a, 6));
             for (SettingsSections.Section s : SettingsSections.ALL) PUi.add(list, hubRow(a, s), 1);
             PUi.add(col, list, 14);
             return col;
@@ -297,14 +300,20 @@ public final class SettingsPage {
         int pad = PUi.dp(a, 14);
         e.setPadding(pad, PUi.dp(a, 10), pad, PUi.dp(a, 10));
         e.setBackground(PUi.ripple(a, PUi.round(Color.TRANSPARENT, PUi.dp(a, 14), 0, 0)));
+        LinearLayout tile = new LinearLayout(a);   // the icon in its frosted-glass tile, the brand violet in it
+        tile.setGravity(Gravity.CENTER);
+        tile.setBackground(PUi.glassTint(a, 12));
         ImageView ic = new ImageView(a);
         ic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         ic.setImageDrawable(Icons.get(a, icon(s), Icons.Ink.NORMAL));
         int size = PUi.dp(a, 22);
-        e.addView(ic, new LinearLayout.LayoutParams(size, size));
+        tile.addView(ic, new LinearLayout.LayoutParams(size, size));
+        int tilePad = PUi.dp(a, 11);
+        tile.setPadding(tilePad, tilePad, tilePad, tilePad);
+        e.addView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout t = new LinearLayout(a);
         t.setOrientation(LinearLayout.VERTICAL);
-        TextView name = PUi.text(a, s.label, 15, R.color.bn_text, 600);
+        TextView name = PUi.text(a, s.label, 16, R.color.bn_text, 700);
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.addView(name);
@@ -485,7 +494,7 @@ public final class SettingsPage {
     private static View top(Activity a, SettingsSections.Section s) {
         LinearLayout h = PUi.row(a);
         h.setMinimumHeight(PUi.dp(a, wide ? 48 : 56));   // wide: level with the sidebar's Back and "Settings"
-        if (!wide) h.addView(tablet ? PUi.back(a, v -> toHub()) : iconButton(a, "menu", R.drawable.ic_more, "Sections of Settings", v -> openDrawer(a)));
+        if (!wide) h.addView(tablet ? PUi.iconButton(a, R.drawable.ic_back, "Back", PUi.Kind.GLASS, v -> toHub()) : iconButton(a, "menu", R.drawable.ic_more, "Sections of Settings", v -> openDrawer(a)));
         LinearLayout t = new LinearLayout(a);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setPadding(PUi.dp(a, wide ? 4 : 14), 0, PUi.dp(a, 8), 0);
@@ -506,7 +515,7 @@ public final class SettingsPage {
 
     /** A square icon button of the app (Ui.iconButton) with a Peanuts icon in it; fallback, the app's own drawable */
     private static ImageView iconButton(Activity a, String icon, int fallback, String description, View.OnClickListener l) {
-        ImageView b = PUi.iconButton(a, fallback, description, PUi.Kind.TONAL, l);
+        ImageView b = PUi.iconButton(a, fallback, description, PUi.Kind.GLASS, l);
         Drawable d = Icons.get(a, icon, Icons.Ink.NORMAL);
         if (d != null) b.setImageDrawable(d);
         return b;

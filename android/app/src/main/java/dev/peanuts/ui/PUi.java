@@ -43,7 +43,7 @@ import android.widget.TextView;
 public final class PUi {
     private PUi() {}
 
-    public enum Kind { PRIMARY, TONAL, SOFT, DANGER, QUIET }   // SOFT: an outlined button for use on a tinted surface
+    public enum Kind { PRIMARY, TONAL, SOFT, DANGER, QUIET, GLASS }   // SOFT: an outlined button for use on a tinted surface; GLASS: frosted glass, white at 12 % with a white 28 % hairline
 
     public static final int GAP = 12, SECTION_GAP = 24;
 
@@ -56,6 +56,16 @@ public final class PUi {
         g.setCornerRadius(radiusPx);
         if (strokePx > 0) g.setStroke(strokePx, stroke);
         return g;
+    }
+
+    /** Frosted glass: white at 12 % with a white 28 % hairline, for the premium header buttons, the dock, the cards and the pills (dark themes; on a light ground it reads as a soft sheen) */
+    public static GradientDrawable glass(Context c, float radiusDp) {
+        return round(0x1FFFFFFF, dp(c, radiusDp), 0x47FFFFFF, dp(c, 1));
+    }
+
+    /** The same glass with the brand violet in it, for the section icons' tiles */
+    public static GradientDrawable glassTint(Context c, float radiusDp) {
+        return round(0x338B7CFF, dp(c, radiusDp), 0x47FFFFFF, dp(c, 1));
     }
 
     /** A touch ripple in peel brown over a shape (the shape is its mask) */
@@ -401,6 +411,7 @@ public final class PUi {
             case TONAL: fill = col(c, R.color.bn_tint); break;
             case SOFT: fill = Color.TRANSPARENT; stroke = col(c, R.color.bn_card_stroke); break;
             case DANGER: fill = col(c, R.color.bn_danger_tint); break;
+            case GLASS: fill = 0x1FFFFFFF; stroke = 0x47FFFFFF; break;
             default: fill = Color.TRANSPARENT; break;
         }
         b.setBackground(ripple(c, round(fill, dp(c, radiusDp), stroke, stroke != 0 ? dp(c, 1.5f) : 0)));

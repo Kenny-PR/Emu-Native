@@ -199,6 +199,7 @@ public final class Library {
     private List<Cover> shelfCovers = Collections.emptyList();
     private FrameLayout hero;            // Spotlight's hero frame, null in the other views
     private int heroGen;                 // the hero's art, so a banner that lands late does not go on another game
+    private View heroScrim, heroPills;   // the hero's bottom scrim and its status pills, rebuilt with its art
     private LinearLayout facts;          // the chosen game's facts at the large cover
     private LinearLayout stage;          // Row, Carousel and Spotlight: the strip and its facts, between the tabs and the key bar (stageBox)
     private boolean stageLocked;         // the stage holds the page at its top (stageBox; let go when even the least cover does not fit, fit)
@@ -331,7 +332,7 @@ public final class Library {
         LinearLayout column = new LinearLayout(a);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setGravity(Gravity.CENTER_HORIZONTAL);
-        column.addView(PUi.iconButton(a, iconRes, description, PUi.Kind.TONAL, action));
+        column.addView(PUi.iconButton(a, iconRes, description, PUi.Kind.GLASS, action));
 
         TextView caption = PUi.text(a, label, 10, R.color.bn_accent, 700);
         caption.setSingleLine(true);
@@ -2697,6 +2698,7 @@ public final class Library {
         made[0] = sh;
         shelf = sh;
         sh.set(views, at, big, small, gap);
+        for (Cover k : ks) k.frame.setElevation(PUi.dp(a, 4));   // a soft drop shadow under each strip cover
         chosenId = ids.get(at);
         sh.setFocusedByDefault(true);   // a controller's first focus on Home: the strip (homeHeader)
         if (firstCover == null) firstCover = sh;
@@ -2779,6 +2781,7 @@ public final class Library {
             art = tile;
         }
         hero.addView(art, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        heroOverlay(k);
         if (fade) heroFade(art);
         File banner = GamePictures.banner(a, k.r.id());
         if (!banner.isFile()) { GamePictures.maybeFetchBanner(a, k.r.id()); return; }   // no banner yet: Nlib's, when the switch is on and nothing stands in the way
@@ -2795,6 +2798,7 @@ public final class Library {
                 hero.removeAllViews();
                 View iv = heroImage(b);
                 hero.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                heroOverlay(k);
                 heroFade(iv);
             });
         }, "peanuts-spotlight-banner").start();
@@ -2803,8 +2807,72 @@ public final class Library {
     /** The hero's art fades in (ENTER; SNAP under reduced motion, as a cover's art does): at once when nothing animates */
     private void heroFade(View v) {
         if (!Motion.fades()) { v.setAlpha(1f); return; }
+        long d = Motion.on() ? Motion.ENTER : Motion.SNAP;
         v.setAlpha(0f);
-        v.animate().alpha(1f).setDuration(Motion.on() ? Motion.ENTER : Motion.SNAP).setInterpolator(Motion.OUT).start();
+        v.animate().alpha(1f).setDuration(d).setInterpolator(Motion.OUT).start();
+        for (View o : new View[] {heroScrim, heroPills}) {   // the scrim and the pills fade with the art
+            if (o == null) continue;
+            o.setAlpha(0f);
+            o.animate().alpha(1f).setDuration(d).setInterpolator(Motion.OUT).start();
+        }
+    }
+
+    /** The hero's bottom scrim and its status pills, over its art: the state's line and the play time as glass pills, as the facts below say them */
+    private void heroOverlay(Cover k) {
+        if (hero == null) return;
+        if (heroScrim != null && heroScrim.getParent() instanceof ViewGroup) ((ViewGroup) heroScrim.getParent()).removeView(heroScrim);
+        if (heroPills != null && heroPills.getParent() instanceof ViewGroup) ((ViewGroup) heroPills.getParent()).removeView(heroPills);
+        heroScrim = null; heroPills = null;
+        GradientDrawable scrim = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x00000000, 0x00000000, 0xB3000000});
+        View s = new View(a);
+        s.setBackground(scrim);
+        s.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        hero.addView(s, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        heroScrim = s;
+        LinearLayout pills = new LinearLayout(a);
+        pills.setOrientation(LinearLayout.HORIZONTAL);
+        pills.setGravity(Gravity.CENTER);
+        pills.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        boolean any = false;
+        dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
+        if (!k.building && k.r.status() == READY && k.r.game != null) {
+            long last = e != null && e.last > 0 ? e.last : k.r.used();
+            pills.addView(heroPill(PUi.joined(k.state, HomeViews.played(last, System.currentTimeMillis())), true));
+            any = true;
+        }
+        if (e != null && e.ms > 0) {
+            String[] pl = HomeViews.playLine(e.ms, e.lastRun);
+            View p = heroPill(pl[0] + pl[1] + (pl[2].isEmpty() ? "" : " • " + pl[2] + pl[3]), false);
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (any) plp.leftMargin = PUi.dp(a, 8);
+            pills.addView(p, plp);
+            any = true;
+        }
+        if (!any) return;   // no status to say: the scrim alone
+        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        pp.bottomMargin = PUi.dp(a, 12);
+        hero.addView(pills, pp);
+        heroPills = pills;
+    }
+
+    /** One glass pill over the hero: a check before the state's line, plain text for the play time */
+    private View heroPill(CharSequence text, boolean check) {
+        LinearLayout p = new LinearLayout(a);
+        p.setOrientation(LinearLayout.HORIZONTAL);
+        p.setGravity(Gravity.CENTER_VERTICAL);
+        p.setBackground(PUi.glass(a, 999));
+        int hp = PUi.dp(a, 10), vp = PUi.dp(a, 6);
+        p.setPadding(hp, vp, hp, vp);
+        if (check) {
+            ImageView ok = round(16, R.color.bn_leaf, 0, "check", R.color.bn_on_leaf);
+            LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(PUi.dp(a, 16), PUi.dp(a, 16));
+            olp.rightMargin = PUi.dp(a, 6);
+            p.addView(ok, olp);
+        }
+        TextView t = PUi.text(a, text, 12, R.color.bn_text, 600);
+        t.setSingleLine(true);
+        p.addView(t, PUi.wrap());
+        return p;
     }
 
     /** The glow ring follows the chosen cover: the chosen one carries it, the others have none */
@@ -2813,18 +2881,23 @@ public final class Library {
     }
 
     /**
-     * The chosen strip cover's glow: a soft halo 8 dp outside it and a 3 dp banana ring at its edge, as a grid cell's focus ring. The halo is the
-     * accent at 30 % in an 8 dp band outside the cover; the ring is the banana ring of a focused cover.
+     * The chosen strip cover's glow: a soft halo 10 dp outside it at 55 % accent, a wider 18 % halo outside that, and a 3 dp banana ring at its edge,
+     * as a grid cell's focus ring. The halos are the accent in bands outside the cover; the ring is the banana ring of a focused cover.
      */
     private Drawable glowRing() {
         int accent = PUi.col(a, R.color.bn_accent);
+        GradientDrawable outer = new GradientDrawable();
+        outer.setColor(Color.TRANSPARENT);
+        outer.setStroke(PUi.dp(a, 16), (Math.round(0.18f * 255) << 24) | (accent & 0x00FFFFFF));
+        outer.setCornerRadius(PUi.dp(a, 28));
         GradientDrawable halo = new GradientDrawable();
         halo.setColor(Color.TRANSPARENT);
-        halo.setStroke(PUi.dp(a, 8), (Math.round(0.30f * 255) << 24) | (accent & 0x00FFFFFF));
+        halo.setStroke(PUi.dp(a, 10), (Math.round(0.55f * 255) << 24) | (accent & 0x00FFFFFF));
         halo.setCornerRadius(PUi.dp(a, 24));
         GradientDrawable ring = PUi.round(Color.TRANSPARENT, PUi.dp(a, 20), PUi.col(a, R.color.bn_banana), PUi.dp(a, 3));
-        LayerDrawable d = new LayerDrawable(new Drawable[] {halo, ring});
-        d.setLayerInset(0, -PUi.dp(a, 4), -PUi.dp(a, 4), -PUi.dp(a, 4), -PUi.dp(a, 4));
+        LayerDrawable d = new LayerDrawable(new Drawable[] {outer, halo, ring});
+        d.setLayerInset(0, -PUi.dp(a, 8), -PUi.dp(a, 8), -PUi.dp(a, 8), -PUi.dp(a, 8));
+        d.setLayerInset(1, -PUi.dp(a, 4), -PUi.dp(a, 4), -PUi.dp(a, 4), -PUi.dp(a, 4));
         return d;
     }
 
@@ -3065,8 +3138,9 @@ public final class Library {
             if (p != null) {
                 PUi.Action act = PUi.action(a, k.primaryIcon(), p, PUi.Kind.PRIMARY, v -> { Haptics.play(v, k.plays ? Haptics.Word.HEAVY : Haptics.Word.CLICK); primary.run(); });
                 pb = act;
+                glowPrimary(pb);
             }
-            if (q != null) qb = PUi.button(a, q, PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> second.run()));
+            if (q != null) qb = PUi.button(a, q, PUi.Kind.GLASS, Haptics.on(Haptics.Word.CLICK, v -> second.run()));
             LinearLayout.LayoutParams blp = PUi.fill();
             blp.topMargin = PUi.dp(a, 16);
             if (pb != null && qb != null) {
@@ -3116,9 +3190,17 @@ public final class Library {
         return beside ? Math.max(Math.round(big * 0.45f), Math.min(small, big - PUi.dp(a, 70))) : small;
     }
 
-    /**
-     * The large cover's A and Y on a wide screen: with a controller its key's glyph before the words, quiet (the keys are the way, the buttons are there for
-     * a finger too); without one a real button, Play in yellow with its icon, the other one tonal
+    /** The primary Play button's brand gradient and glow, as the splash's: it lifts with a violet shadow */
+    private void glowPrimary(View b) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF2E7CF6, 0xFF6A5CFF, 0xFFA855F7});
+        g.setCornerRadius(PUi.dp(a, 16));
+        b.setBackground(PUi.ripple(a, g));
+        b.setElevation(PUi.dp(a, 8));
+        if (android.os.Build.VERSION.SDK_INT >= 28) b.setOutlineSpotShadowColor(0xFF6A5CFF);
+    }
+
+    /** The large cover's A and Y on a wide screen: with a controller its key's glyph before the words, quiet (the keys are the way, the buttons are there for
+     * a finger too); without one a real button, Play in the brand gradient with its icon, the other one glass
      */
     private Button keyButton(String key, String label, Runnable r, boolean heavy, boolean first, int icon) {
         View.OnClickListener l = v -> { Haptics.play(v, heavy ? Haptics.Word.HEAVY : Haptics.Word.CLICK); r.run(); };
@@ -3130,8 +3212,9 @@ public final class Library {
             b.setCompoundDrawablesRelativeWithIntrinsicBounds(new KeyGlyph(a, key, PUi.col(a, R.color.bn_accent), PUi.col(a, R.color.bn_bg), 26), null, null, null);
             b.setCompoundDrawablePadding(PUi.dp(a, 8));
         } else {
-            PUi.Kind kind = first ? PUi.Kind.PRIMARY : PUi.Kind.TONAL;
+            PUi.Kind kind = first ? PUi.Kind.PRIMARY : PUi.Kind.GLASS;
             b = PUi.button(a, label, kind, l);
+            if (first) glowPrimary(b);
             if (icon != 0) {
                 b.setCompoundDrawablesRelativeWithIntrinsicBounds(PUi.icon(a, icon, first ? R.color.bn_on_banana : R.color.bn_text), null, null, null);
                 b.setCompoundDrawablePadding(PUi.dp(a, 8));
