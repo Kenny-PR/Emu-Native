@@ -138,10 +138,10 @@ public final class MainActivity extends Activity {
         name.setTranslationY(dp(12));
         tag.setAlpha(0f);
         tag.setTranslationY(dp(12));
-        icon.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(900).setInterpolator(new OvershootInterpolator(2.0f)).start();
-        name.animate().alpha(1f).translationY(0f).setDuration(500).setStartDelay(950).start();
-        tag.animate().alpha(1f).translationY(0f).setDuration(500).setStartDelay(950).start();
-        cover.animate().alpha(0f).setDuration(300).setStartDelay(1250).withEndAction(() -> { if (splashView == cover) dropSplash(); }).start();
+        icon.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(1200).setInterpolator(new OvershootInterpolator(2.0f)).start();
+        name.animate().alpha(1f).translationY(0f).setDuration(600).setStartDelay(1250).start();
+        tag.animate().alpha(1f).translationY(0f).setDuration(600).setStartDelay(1250).start();
+        cover.animate().alpha(0f).setDuration(400).setStartDelay(2600).withEndAction(() -> { if (splashView == cover) dropSplash(); }).start();
     }
 
     /** The splash gone (its fade done, or the window going away): its animations stop with it */
