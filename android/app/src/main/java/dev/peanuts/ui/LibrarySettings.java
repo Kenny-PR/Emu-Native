@@ -133,6 +133,10 @@ public final class LibrarySettings {
                 .toggle(a, PeanutsPrefs.betaUpdates(a), (b, on) -> { Feel.toggled(b, on); PeanutsPrefs.betaUpdates(a, on); UpdatePage.betaChanged(a, on); });
         beta.view.setOnClickListener(v -> beta.toggle.toggle());
         card.addView(beta.view);
+        PUi.Setting nlib = new PUi.Setting(a, "", "Fetch banner art", null).value("A wide banner from Nlib for a game with none, for the home screen's hero")
+                .toggle(a, PeanutsPrefs.nlibBanners(a), (b, on) -> { Feel.toggled(b, on); PeanutsPrefs.nlibBanners(a, on); });
+        nlib.view.setOnClickListener(v -> nlib.toggle.toggle());
+        card.addView(nlib.view);
         // Build kits (dev.peanuts.build.Kits; SettingsSections puts the row under App › Updates): only an APK that downloads them has the row. An APK that brings
         // them and takes newer mod kits only has the row Mod kits in its place
         if (dev.peanuts.build.Kits.remote()) card.addView(KitsUi.row(a));

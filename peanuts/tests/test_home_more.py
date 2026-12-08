@@ -110,6 +110,14 @@ class Wiring(unittest.TestCase):
         facts = method(self.lib, 'private void fillFacts(Cover k) {')
         self.assertIn('if (view == HomeViews.SPOTLIGHT) {', facts, 'the state line names the publisher in Spotlight only')
 
+    def test_nlib_banner_refreshes_the_hero(self):
+        hero = method(self.lib, 'private void setHero(Cover k, boolean fade) {')
+        self.assertIn('GamePictures.maybeFetchBanner(a, k.r.id());', hero, 'a hero with no banner asks Nlib for one, lazily')
+        changed = method(self.lib, 'static void bannerChanged(String titleId) {')
+        self.assertIn('l.view != HomeViews.SPOTLIGHT', changed, 'only the hero takes a banner that lands')
+        self.assertIn('l.chosenId.equalsIgnoreCase(titleId)', changed, 'only when it shows that game')
+        self.assertIn('l.setHero(l.shelfCovers.get(i), true);', changed, 'the hero is drawn again, with a fade')
+
     def test_recent_games(self):
         recent = (REPO / 'android/app/src/main/java/dev/peanuts/launch/RecentGames.java').read_text(encoding='utf-8')
         self.assertIn('private static final int MAX = 4;', recent)

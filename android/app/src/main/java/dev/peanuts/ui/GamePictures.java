@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -17,6 +18,7 @@ import android.widget.Toast;
 import dev.peanuts.PeanutsPrefs;
 import dev.peanuts.folders.FrontendMedia;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -29,8 +31,12 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Game options › Pictures: a game's cover and its banner, chosen from the device. The game itself only brings a square cover (control data, one per
@@ -43,6 +49,9 @@ import java.util.Locale;
  * ({@link #sync}) copies a game's cover and banner from there, and again when the frontend's file changes. A picture the player chose, or "From the game"
  * and "Remove", stays until "Fetch from the frontend again". Where each picture came from is a small file beside it (cover.from, banner.from): no file is
  * the player's own picture, or the game's when there is none.
+ * <p>
+ * A game with no banner takes one from Nlib (api.nlib.cc, a TitleDB mirror, no key) when Settings › App › Fetch banner art is on: once per game, again
+ * after two weeks, marked as Nlib's so the player's own picture, the frontend's and a removal are never replaced. Only the game's title ID is sent.
  */
 public final class GamePictures {
     private GamePictures() {}
@@ -89,14 +98,15 @@ public final class GamePictures {
     static void rows(Activity a, LinearLayout body, String id, Runnable again) {
         PUi.add(body, PUi.section(a, "Pictures"), body.getChildCount() == 0 ? 6 : 18);
         LinearLayout card = PUi.add(body, PUi.listCard(a), 6);
-        String cf = frontendOf(mark(from(a, id, "cover"))), bf = frontendOf(mark(from(a, id, "banner")));
+        String cf = frontendOf(mark(from(a, id, "cover"))), bm = mark(from(a, id, "banner")), bf = frontendOf(bm);
         PUi.Setting cover = new PUi.Setting(a, "", "Cover", Haptics.on(Haptics.Word.TICK, v -> coverChoice(a, id, again)))
                 .value(cf != null ? "From " + cf : ownCover(a, id) ? "Your picture" : "From the game").chevron(a);
         look(cover.view, "picture");
         card.addView(cover.view);
         String where = ", behind both screens in Game art";
+        String from = bf != null ? "From " + bf : bm != null && bm.startsWith(NLIB_MARK) ? "From Nlib" : "Your picture";
         PUi.Setting banner = new PUi.Setting(a, "", "Banner", Haptics.on(Haptics.Word.TICK, v -> bannerChoice(a, id, again)))
-                .value(!banner(a, id).isFile() ? "None" : (bf != null ? "From " + bf : "Your picture") + where).chevron(a);
+                .value(!banner(a, id).isFile() ? "None" : from + where).chevron(a);
         look(banner.view, "screen_landscape");
         card.addView(banner.view);
         PUi.add(body, PUi.small(a, PeanutsPrefs.mediaDirs(a).isEmpty()
@@ -233,6 +243,72 @@ public final class GamePictures {
             } catch (IOException | RuntimeException e) { Log.w(TAG, "frontend pictures of " + id + ": " + e); }
         }
     }
+
+    /**
+     * Nlib (api.nlib.cc, a TitleDB mirror, no key): a wide banner for a game with none, for the home screen's hero. Two daemon threads, so a fetch never
+     * waits behind a picture being chosen. The banner goes into the game's own banner slot, marked as Nlib's with the time it was fetched, so the hero,
+     * Game art and Game options › Pictures all take it with no change of their own, and the player's own picture, the frontend's and a removal are never
+     * replaced. A failure is silent: the hero keeps the cropped cover.
+     */
+    private static final String NLIB_MARK = "nlib\t";
+    private static final long NLIB_STALE_MS = 14L * 24 * 60 * 60 * 1000, NLIB_RETRY_MS = 10L * 60 * 1000;
+    private static final Set<String> NLIB_FETCHING = Collections.synchronizedSet(new HashSet<>());
+    private static final ExecutorService NLIB = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "peanuts-nlib");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private static SharedPreferences nlibPrefs(Context c) { return c.getSharedPreferences("peanuts_nlib", Context.MODE_PRIVATE); }
+
+    /** After each scan: Nlib's banner for every game with none, when the switch is on */
+    static void maybeFetchBanners(Context c, List<LibraryScanner.Title> titles, List<Upstream.Entry> list) {
+        if (!PeanutsPrefs.nlibBanners(c)) return;
+        for (LibraryScanner.Title t : games(titles, list)) maybeFetchBanner(c, t.titleId);
+    }
+
+    /** Nlib's banner for one game, when the switch is on and its banner slot is still empty: queued on the Nlib threads, never on this one */
+    static void maybeFetchBanner(Context c, String id) {
+        if (id == null || id.isEmpty() || !PeanutsPrefs.nlibBanners(c)) return;
+        String idU = id.toUpperCase(Locale.ROOT);
+        if (banner(c, idU).isFile()) return;   // any banner already: the player's, the frontend's, Nlib's
+        String m = mark(from(c, idU, "banner"));
+        if (m != null) {
+            if (m.startsWith(NLIB_MARK)) {
+                try { if (System.currentTimeMillis() - Long.parseLong(m.substring(NLIB_MARK.length())) < NLIB_STALE_MS) return; }
+                catch (NumberFormatException e) { /* a mark without a time: fetch again */ }
+            } else return;   // "own", "game", "none" or the frontend's: never fetch over it
+        }
+        long now = System.currentTimeMillis();
+        SharedPreferences p = nlibPrefs(c);
+        if (now - p.getLong("unknownAt_" + idU, 0) < NLIB_STALE_MS) return;   // Nlib does not know this game yet
+        if (now - p.getLong("failedAt_" + idU, 0) < NLIB_RETRY_MS) return;   // a failed fetch, still in its wait
+        if (!NLIB_FETCHING.add(idU)) return;   // already fetching this game
+        Context app = c.getApplicationContext();
+        NLIB.execute(() -> fetchBanner(app, idU));
+    }
+
+    /** The fetch itself, on a Nlib thread: Nlib's entry, its banner, into the game's banner slot, marked as Nlib's */
+    private static void fetchBanner(Context c, String id) {
+        try {
+            byte[] entry = NlibArt.get(NlibArt.API + id + "?lang=en", "application/json");
+            if (entry == null) { noteUnknown(c, id); return; }   // 404: Nlib does not know this game
+            String bannerUrl = NlibArt.banner(new String(entry, StandardCharsets.UTF_8));
+            if (bannerUrl == null) { noteUnknown(c, id); return; }   // the entry has no banner
+            byte[] art = NlibArt.get(bannerUrl, "image/*");
+            if (art == null) { noteFailed(c, id); return; }   // the banner's own address answers 404
+            String m = mark(from(c, id, "banner"));
+            if (m != null && !m.startsWith(NLIB_MARK)) return;   // the player or the frontend chose one while this fetched
+            try (InputStream in = new ByteArrayInputStream(art)) { setBanner(c, id, in); }
+            mark(from(c, id, "banner"), NLIB_MARK + System.currentTimeMillis());
+            nlibPrefs(c).edit().remove("unknownAt_" + id).remove("failedAt_" + id).apply();
+            Library.bannerChanged(id);
+        } catch (IOException | RuntimeException e) { Log.w(TAG, "nlib banner of " + id + ": " + e); noteFailed(c, id); }
+        finally { NLIB_FETCHING.remove(id); }
+    }
+
+    private static void noteUnknown(Context c, String id) { nlibPrefs(c).edit().putLong("unknownAt_" + id, System.currentTimeMillis()).apply(); }
+    private static void noteFailed(Context c, String id) { nlibPrefs(c).edit().putLong("failedAt_" + id, System.currentTimeMillis()).apply(); }
 
     private static String pending;
     private static Runnable pendingAgain;

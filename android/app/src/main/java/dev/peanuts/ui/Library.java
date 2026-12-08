@@ -617,6 +617,7 @@ public final class Library {
                 UI.post(() -> { icons.put(x.titleId, b); TextView tile = tiles.get(x.titleId); if (tile != null) Motion.cover(tile, b); });
             }
             GamePictures.sync(a, t, list);   // the frontend's covers and banners (Settings › Library › Frontend pictures), after the game's own are kept
+            GamePictures.maybeFetchBanners(a, t, list);   // Nlib's banners for the games with none (Settings › App › Fetch banner art)
             for (LibraryScanner.Title x : t)   // the fonts and build id every ready game's env needs (GameEnv)
                 if (x.status == LibraryScanner.Status.READY && x.launch != null) { GameEnv.ensureFonts(a, x.titleId); GameEnv.ensureBuildId(a, x.titleId, x.launch); }
         } catch (RuntimeException e) {   // a failed scan must not leave the library "scanning" for good
@@ -880,6 +881,18 @@ public final class Library {
             Library l = current;
             TextView tile = l == null ? null : l.tiles.get(titleId);
             if (tile != null && b != null) Motion.cover(tile, b);
+        });
+    }
+
+    /** Nlib (GamePictures): a banner landed for a game; the hero takes it at once when it shows that game. Any thread */
+    static void bannerChanged(String titleId) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            Library l = current;
+            if (l == null || l.hero == null || l.view != HomeViews.SPOTLIGHT) return;
+            if (l.chosenId == null || !l.chosenId.equalsIgnoreCase(titleId)) return;
+            for (int i = 0; i < l.shelfCovers.size(); i++) {
+                if (l.shelfCovers.get(i).r.id().equalsIgnoreCase(titleId)) { l.setHero(l.shelfCovers.get(i), true); return; }
+            }
         });
     }
 
@@ -2768,7 +2781,7 @@ public final class Library {
         hero.addView(art, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (fade) heroFade(art);
         File banner = GamePictures.banner(a, k.r.id());
-        if (!banner.isFile()) return;
+        if (!banner.isFile()) { GamePictures.maybeFetchBanner(a, k.r.id()); return; }   // no banner yet: Nlib's, when the switch is on and nothing stands in the way
         new Thread(() -> {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;

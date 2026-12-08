@@ -382,6 +382,10 @@ public final class PeanutsPrefs {
     public static boolean betaUpdates(Context c) { return of(c).getBoolean("beta_updates", false); }
     public static void betaUpdates(Context c, boolean on) { of(c).edit().putBoolean("beta_updates", on).apply(); }
 
+    /** Settings › App › Fetch banner art: a wide banner from Nlib (api.nlib.cc, a TitleDB mirror, no key) for a game with no banner, for the home screen's hero; on by default */
+    public static boolean nlibBanners(Context c) { return of(c).getBoolean("nlib_banners", true); }
+    public static void nlibBanners(Context c, boolean on) { of(c).edit().putBoolean("nlib_banners", on).apply(); }
+
     /** Settings › App › Mods tab: the in-game panel's Mods tab for every game; on by default */
     public static boolean modsTabAll(Context c) { return of(c).getBoolean("mods_tab", true); }
     public static void modsTabAll(Context c, boolean on) { of(c).edit().putBoolean("mods_tab", on).apply(); }

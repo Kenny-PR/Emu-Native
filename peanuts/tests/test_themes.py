@@ -246,6 +246,10 @@ class GameArtAndPictures(unittest.TestCase):
         pics = (self.UI / 'GamePictures.java').read_text(encoding='utf-8')
         self.assertEqual(re.search(r'REQ_COVER = (\d+), REQ_BANNER = (\d+)', pics).groups(), ('88', '89'))   # after the Theme page's 87
 
+    def test_nlib_banner_reads_as_from_nlib(self):
+        pics = (self.UI / 'GamePictures.java').read_text(encoding='utf-8')
+        self.assertIn('"From Nlib"', pics, "a banner Nlib fetched is named as Nlib's, not as the player's own")
+
     def test_a_chosen_cover_stays_where_the_games_own_icon_comes_later(self):
         panel = (APP / 'main/java/dev/nxnative/android/InGamePanel.java').read_text(encoding='utf-8')
         hook = [l for l in panel.splitlines() if 'GamePictures.ownCover' in l]
