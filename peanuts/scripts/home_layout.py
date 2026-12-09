@@ -19,7 +19,7 @@ import subprocess
 import sys
 import time
 
-VIEWS = ['grid', 'row', 'compact', 'carousel', 'covers']
+VIEWS = ['grid', 'row', 'compact', 'carousel', 'covers', 'spotlight']
 
 
 def adb(serial, *args, check=True):
@@ -59,7 +59,7 @@ def check(lay, view):
         r = lay.get(part)
         if r and scroll_y == 0 and (locked or part != 'stage') and not inside(r, w, h):
             bad.append(f'{part} is cut: {r} in {w}x{h}')
-    shelf = view in ('row', 'carousel')
+    shelf = view in ('row', 'carousel', 'spotlight')
     if shelf:
         if locked and scroll_max > 2:
             bad.append(f'the page is held still but {scroll_max}px are out of reach')

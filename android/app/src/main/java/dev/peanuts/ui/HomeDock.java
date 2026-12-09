@@ -68,8 +68,8 @@ final class HomeDock extends FrameLayout {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER);
         bar.setPadding(PUi.dp(c, 18), PUi.dp(c, 8), PUi.dp(c, 18), PUi.dp(c, 6));
-        bar.setBackground(PUi.round(PUi.col(c, R.color.bn_card), PUi.dp(c, 26), PUi.col(c, R.color.bn_card_stroke), Math.max(1, PUi.dp(c, 1))));
-        bar.setElevation(PUi.dp(c, 6));
+        bar.setBackground(PUi.glass(c, 26));   // frosted glass, as the header's buttons
+        bar.setElevation(PUi.dp(c, 8));
         addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
 
         field = new LinearLayout(c);

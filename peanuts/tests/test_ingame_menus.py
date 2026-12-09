@@ -14,7 +14,7 @@ APP = REPO / 'android/app/src'
 LAUNCHER = APP / 'main/java/dev/nxnative/android'
 INGAME = APP / 'main/java/dev/peanuts/ingame'
 RES = APP / 'peanuts/res'
-UI_FILES = [LAUNCHER / 'InGamePanel.java', INGAME / 'GameMenu.java', INGAME / 'Rail.java', INGAME / 'Look.java', INGAME / 'GameRows.java', INGAME / 'BottomMenu.java', INGAME / 'BottomScreen.java', APP / 'main/java/dev/peanuts/ui/MenuFeel.java',
+UI_FILES = [LAUNCHER / 'InGamePanel.java', INGAME / 'GameMenu.java', INGAME / 'Rail.java', INGAME / 'Look.java', INGAME / 'GameRows.java', APP / 'main/java/dev/peanuts/ui/MenuFeel.java',
             APP / 'main/java/dev/peanuts/ui/LayoutChoice.java', APP / 'main/java/dev/peanuts/ui/QuickButton.java', INGAME / 'PlayersTab.java', INGAME / 'PlayersList.java']
 
 
@@ -100,9 +100,7 @@ class Menus(unittest.TestCase):
     def test_the_game_menu(self):
         b = (LAUNCHER / 'InGamePanel.java').read_text(encoding='utf-8')
         rows = re.findall(r'new GameMenu\.Item\("([\w-]+)", "([^"]+)"', b)
-        # Companion only on a device without a second screen of its own, for a game with one (#1013)
-        self.assertEqual([t for _, t in rows], ['Back to the game', 'Pause the game', 'Companion', 'Arrange screens', 'Quick menu', 'Back up the save', 'Button mapping', 'Share log', 'Stop the game'])
-        self.assertIn('if (dev.peanuts.Companion.inMenu(a)) {', b)
+        self.assertEqual([t for _, t in rows], ['Back to the game', 'Pause the game', 'Quick menu', 'Back up the save', 'Button mapping', 'Share log', 'Stop the game'])
         for icon, _ in rows:
             self.assertTrue((RES / 'drawable' / f'pis_{icon.replace("-", "_")}.xml').is_file(), f'the solid icon {icon}')
         gm = (INGAME / 'GameMenu.java').read_text(encoding='utf-8')
@@ -130,6 +128,39 @@ class Menus(unittest.TestCase):
                 self.assertFalse(re.search('[\U0001F300-\U0001FAFF☀-➿]', s), f'{f.name}: an emoji in "{s}"')
                 if ' ' in s and not s.startswith('(?') and not s.startswith('[RED]'):
                     self.assertNotIn('!', s, f'{f.name}: an exclamation mark in "{s}"')
+
+
+class Premium(unittest.TestCase):
+    def test_the_menus_are_frosted_glass(self):
+        gm = (INGAME / 'GameMenu.java').read_text(encoding='utf-8')
+        self.assertIn('sheet.setBackground(PUi.glassSheet(c, 16))', gm, 'the game menu: strong frosted glass')
+        self.assertNotIn('sheet.setBackground(PUi.glass(c, 16))', gm, 'the game menu sheet: no see-through glass')
+        self.assertIn('version.setBackground(PUi.glass(c, 999))', gm, 'the version pill: glass')
+        self.assertIn('static Drawable pillFor(Context c, Item it)', gm, 'Back to the game and Stop the game are pills')
+        self.assertIn('if ("Back to the game".equals(it.title)) return PUi.glassTint(c, 999);', gm, 'Back to the game: purple glass')
+        self.assertIn('if ("Stop the game".equals(it.title)) return PUi.glassDanger(c, 999);', gm, 'Stop the game: red glass')
+        self.assertIn('lp.gravity = Gravity.CENTER_HORIZONTAL;', gm, 'a pill is centered in the sheet')
+        self.assertIn('Look.focus(c, 12) : pill', gm, 'the selection still shows, and the pill comes back after it')
+        rows = (INGAME / 'GameRows.java').read_text(encoding='utf-8')
+        self.assertIn('version.setBackground(PUi.glass(c, 999))', rows, "Game's version pill: glass")
+        self.assertIn('it.pill = GameMenu.pillFor(getContext(), it);', rows, "Game's rows: the same pills")
+        rail = (INGAME / 'Rail.java').read_text(encoding='utf-8')
+        self.assertIn('sheet.setBackground(dev.peanuts.ui.PUi.glassSheet(c, 16))', rail, 'the quick menu: strong frosted glass')
+        self.assertNotIn('sheet.setBackground(dev.peanuts.ui.PUi.glass(c, 16))', rail, 'the quick menu sheet: no see-through glass')
+        self.assertIn('b.setBackground(dev.peanuts.ui.PUi.glass(c, 8))', rail, 'the header back button: a glass pill')
+        self.assertIn('ic.setBackground(dev.peanuts.ui.PUi.glass(c, 12))', rail, 'each rail icon in a small glass square')
+        panel = (LAUNCHER / 'SidePanel.java').read_text(encoding='utf-8')
+        self.assertIn('sh.setBackground(dev.peanuts.ui.PUi.glassSheet(a, 16))', panel, 'the sheet: strong frosted glass')
+        self.assertNotIn('sh.setBackground(dev.peanuts.ui.PUi.glass(a, 16))', panel, 'the sheet: no see-through glass')
+        pp = (APP / 'main/java/dev/peanuts/ui/PanelPolish.java').read_text(encoding='utf-8')
+        self.assertIn('GradientDrawable halo = new GradientDrawable();', pp, 'the chosen radio: a soft glow around its ring')
+        self.assertIn('ring(dp, ACCENT, true)', pp, 'the chosen one: a yellow ring with its dot')
+        pui = (APP / 'main/java/dev/peanuts/ui/PUi.java').read_text(encoding='utf-8')
+        self.assertIn('public static GradientDrawable glassDanger(Context c, float radiusDp)', pui, 'the red glass, next to the purple one')
+        self.assertIn('R.color.bn_danger', pui, "the danger colour is the palette's own, no new colour")
+        self.assertIn('public static GradientDrawable glassSheet(Context c, float radiusDp)', pui, 'the sheets over the game: their own strong glass')
+        self.assertIn('0xE6202124', pui, 'the sheet fill: the sheet dark at 90 %, so the game behind does not show through')
+        self.assertIn('0x47FFFFFF', pui, 'the sheet keeps the glass hairline')
 
 
 class Feel(unittest.TestCase):
@@ -166,25 +197,6 @@ class Feel(unittest.TestCase):
         self.assertIn('chosen.post(() -> { if (p.isOpen() && now.isFocused()) chosen.requestFocus(); });', panel, "after the change: the panel's frame follows the focus")
 
 class Bottom(unittest.TestCase):
-    def test_the_bottom_screens_menu(self):
-        p = (LAUNCHER / 'SidePanel.java').read_text(encoding='utf-8')
-        self.assertTrue(marked(p, 'Rows rows() { return rows; }'), 'SidePanel gives its rows to the bottom panel, marked')
-        b = (LAUNCHER / 'InGamePanel.java').read_text(encoding='utf-8')
-        self.assertIn('dev.peanuts.PeanutsPrefs.menuLayout(a) != dev.peanuts.PeanutsPrefs.LAYOUT_BOTTOM) return false', b, 'only with that layout')
-        self.assertIn('if (oneMode(a)) { openOne(a, true, pad); return; }', b, 'Home pressed opens one menu on Game')
-        self.assertIn('openOne(a, false, true)', b, 'Home held opens it on the last tab')
-        self.assertIn('if (bottomMode(a)) openBottom(a, onGame, pad); else openRight(a, onGame, pad);', b, 'on the bottom screen, else at the right')
-        self.assertIn('onActivityPaused(Activity x) { if (x == a && panelOf == panel) closeBottom(true); }', b, 'the screen is given back when the game leaves it')
-        prefs = (APP / 'main/java/dev/peanuts/PeanutsPrefs.java').read_text(encoding='utf-8')
-        self.assertIn('launcher.getInt("menu_layout_pick", LAYOUT_TWO)', prefs, 'two menus until one is picked')
-        self.assertIn('game.getLong("menu_layout_at", 0) >= launcher.getLong("menu_layout_pick_at", 0)', prefs, 'the newer choice counts')
-        screen = (INGAME / 'BottomScreen.java').read_text(encoding='utf-8')
-        self.assertIn('FLAG_NOT_FOCUSABLE', screen, 'the controller stays with the game')
-        look = (INGAME / 'Look.java').read_text(encoding='utf-8')
-        self.assertIn('UP_MS = 280, DOWN_MS = 220', look)
-        for f, line in ((APP / 'main/java/dev/peanuts/ui/StatsView.java', 'BottomMenu.grip('), (APP / 'main/java/dev/peanuts/ui/GameScreen.java', 'BottomMenu.edgeRoot(')):
-            self.assertIn(line, f.read_text(encoding='utf-8'), f'{f.name}: the grip and the swipe up')
-
     def test_one_menu_keys(self):
         panel = (LAUNCHER / 'InGamePanel.java').read_text(encoding='utf-8')
         self.assertIn('if (down && o.isInTouchMode()) { View f = o.findFocus(); if (f != null) f.requestFocusFromTouch(); }', panel, "the bottom screen's window leaves touch mode with a key: the frame shows")
@@ -206,25 +218,17 @@ class Bottom(unittest.TestCase):
         self.assertIn('if (!PeanutsPrefs.setupDone(a)) { setupRun = true; return; }', offer, "not in the run of the first start's setup: one question a start")
         self.assertIn('setupRun ||', offer)
         self.assertIn('if (SmallerApp.asking()) return;', offer, 'the build kits question asked first: not two dialogs over each other')
-        self.assertIn('View first = made[second ? count - 1 : 0];', q, 'two screens: the focus starts on the bottom screen\'s')
+        self.assertIn('View first = made[0];', q, 'the focus starts on the first card')
         self.assertIn('cards.setBaselineAligned(false);', q)
         self.assertIn('new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)', q, 'side by side, the cards are one size')
         self.assertIn('Math.round(PICTURE_DP * dp)', q, 'every picture in a box of one height, so the names line up')
         self.assertNotIn('setAdjustViewBounds', q, "no picture sets its card's height")
-        self.assertIn('private static final String[] NAMES = {"Two menus", "One menu at the right", "Bottom screen"};', q, "the question's names fit a line of their card each")
+        self.assertIn('private static final String[] NAMES = {"Two menus", "One menu at the right"};', q, "the question's names fit a line of their card each")
         self.assertIn('box.post(() -> LayoutChoice.offer(a));', (APP / 'main/java/dev/peanuts/ui/Library.java').read_text(encoding='utf-8'), "Home's list asks")
-        for name in ('two', 'right', 'bottom'):
+        for name in ('two', 'right'):
             x = (RES / f'drawable/pil_layout_{name}.xml').read_text(encoding='utf-8')
             self.assertNotIn('layouts.py', x, f'pil_layout_{name}: names no generator the repository does not have')
             self.assertIn(f'"pil_layout_{name}"', q, f'the choice shows pil_layout_{name}')
-
-    def test_the_top_screen_dims_a_little(self):
-        b = (LAUNCHER / 'InGamePanel.java').read_text(encoding='utf-8')
-        self.assertIn('dimTop((Activity) p.getContext(), true);', b, 'in with the bottom menu')
-        self.assertIn('dimTop((Activity) p.getContext(), false);', b, 'out with it')
-        self.assertIn('topDim.setBackgroundColor(0x66000000);', b, "SidePanel's scrim")
-        screen = (APP / 'main/java/dev/peanuts/ui/GameScreen.java').read_text(encoding='utf-8')
-        self.assertIn('grip.setVisibility(!loading && !live ?', screen, 'the grip on the Now playing page too')
 
     def test_one_menu_at_the_right(self):
         p = (LAUNCHER / 'SidePanel.java').read_text(encoding='utf-8')
@@ -235,11 +239,10 @@ class Bottom(unittest.TestCase):
         self.assertIn('root.addView(rightPanel, root.indexOfChild(panelOf) + 1,', b, "in the game's window, over the game as the quick menu")
         self.assertIn('if (cachedRightMode(a)) vis = View.GONE;', b, "the left edge is the game's")
         self.assertIn('rightRows = gameRows(a, () -> rightPanel);', b, 'Game first on its rail, its rows closing it')
-        self.assertIn('{ openRight(a, onGame, pad); return; }', b, 'the bottom screen gone: the one at the right')
-        self.assertIn('String[] names = {"Two menus", "One menu at the right", "Bottom screen"};', b, "Layout's choices have the question's names")
+        self.assertIn('private static void openOne(Activity a, boolean onGame, boolean pad) { openRight(a, onGame, pad); }', b, 'the one menu opens at the right')
+        self.assertIn('String[] names = {"Two menus", "One menu at the right"};', b, "Layout's choices have the question's names")
         rows = (INGAME / 'GameRows.java').read_text(encoding='utf-8')
         self.assertIn('c.getDrawable(dev.nxnative.android.R.drawable.ic_chevron)', rows, "Game's rows that open a page show the launcher's chevron")
-        self.assertIn('if (i == dev.peanuts.PeanutsPrefs.LAYOUT_BOTTOM && !second) continue;', b, 'the bottom screen only with a second display')
 
 
 class ReviewFixes(unittest.TestCase):
@@ -276,10 +279,8 @@ class ReviewFixes(unittest.TestCase):
         a = self.body('static void attach(Activity a, FrameLayout root, SidePanel panel)')
         self.assertTrue(a.split('\n')[1].strip() == 'reset();', 'reset first')
         r = self.body('private static void reset()')
-        self.assertIn('closeBottom(true);', r)
-        for f in ('rightPanel', 'bottomPanel', 'topDim', 'rightRows', 'gameRows', 'bottomScreen', 'cover', 'version', 'menu', 'quickRow', 'menuRows'):
+        for f in ('menu', 'panelOf', 'backupRow', 'quickRow', 'menuRows', 'menuStop', 'rightPanel', 'rightRows', 'gameRows', 'cover', 'version'):
             self.assertRegex(r, rf'\b{f} = null;', f'{f} reset')
-        self.assertIn('x == a && panelOf == panel', self.panel, "the old screen's end does not close the new one's bottom menu")
 
     def test_the_left_edge_reads_the_layout_only_when_it_may_have_changed(self):
         self.assertIn('registerDisplayListener(displays, UI)', self.panel)
@@ -290,36 +291,11 @@ class ReviewFixes(unittest.TestCase):
         self.assertIn('made.width(menuWidth(a, r - l))', self.panel)
         self.assertIn('public void width(int px)', (INGAME / 'GameMenu.java').read_text(encoding='utf-8'))
 
-    def test_the_bottom_edge_passes_taps_on(self):
-        m = (INGAME / 'BottomMenu.java').read_text(encoding='utf-8')
-        self.assertIn('public boolean onInterceptTouchEvent(MotionEvent e) { return swipe(e); }', m, 'taken only once it is the swipe')
-        self.assertNotIn('setOnTouchListener', m, 'no strip over the page that takes every touch')
-        self.assertNotIn('BottomMenu.edge(', (APP / 'main/java/dev/peanuts/ui/GameScreen.java').read_text(encoding='utf-8'))
-
     def test_the_layout_question(self):
         q = (APP / 'main/java/dev/peanuts/ui/LayoutChoice.java').read_text(encoding='utf-8')
         offer = q[q.index('public static void offer'):q.index('private static boolean padAttached')]
         self.assertLess(offer.index('setOnShowListener'), offer.index('PeanutsPrefs.menuLayoutAsked(a, PeanutsPrefs.menuLayoutAsked(a) + 1)'), 'counted once it shows')
         self.assertIn('uptimeMillis() - shownAt[0] < INPUT_DELAY_MS) return;', offer, 'a button already on its way picks nothing')
-
-    def test_bottom_screen_focus_frame_with_keys(self):
-        # The Thor run: on the bottom screen Android refuses to leave touch mode ("Touch mode switch rejected": its window never has the focus), so the
-        # panel drew no frame after the first opening and its first D-pad press only found a focus. Keys now drive it out of touch mode in SidePanel's eyes
-        side = (LAUNCHER / 'SidePanel.java').read_text(encoding='utf-8')
-        self.assertTrue(marked(side, '@Override public boolean isInTouchMode() { return super.isInTouchMode() && !InGamePanel.keyDriven(this); }'))
-        self.assertIn('static boolean keyDriven(SidePanel p) { return bottomKeys && p != null && p == bottomPanel; }', self.panel)
-        self.assertIn('if (down && o == bottomPanel) bottomKeys = true;', self.body('static boolean menuKey('), 'a key to the bottom menu: keys drive it')
-        ob = self.body('static void openBottom(')
-        self.assertLess(ob.index('bottomKeys = pad;'), ob.index('show(bottomPanel, gameRows, onGame, pad);'), 'opened with the controller: the frame at once')
-        self.assertIn('bottomKeys = false;', self.body('private static void bottomTouched()'))
-        self.assertIn('new dev.peanuts.ingame.BottomScreen(a, d, bottomPanel, InGamePanel::bottomTouched)', self.panel)
-        scr = (INGAME / 'BottomScreen.java').read_text(encoding='utf-8')
-        self.assertIn('if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && touched != null) touched.run();', scr, 'a touch gives it back to touch')
-        self.assertIn('bottomKeys = false;', self.body('private static void reset()'))
-        # SidePanel's own touch-mode checks are the ones the override changes: the frame, the first move, the focus at opening
-        for s in ('if (now == null || !inside(now) || isInTouchMode()) return;', 'if (f == null || isInTouchMode()) { ensureFocus(); return; }',
-                  'post(() -> { if (open && !isInTouchMode()) focusFirst(); });'):
-            self.assertIn(s, side)
 
     def test_bottom_menu_focus_listeners_follow_its_window(self):
         # The Thor run, again: the bottom screen's menu joins a new window at each opening, and a focus listener added while it had no window stayed with

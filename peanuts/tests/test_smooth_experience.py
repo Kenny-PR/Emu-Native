@@ -178,7 +178,7 @@ class StartScreen(unittest.TestCase):
     def test_bottom_screen_in_step(self):
         g = read(UI / 'GameScreen.java')
         self.assertIn('boolean starting = mode != LOADING && StartCover.waiting();', g)
-        self.assertIn('start.status(starting ? "Starting the game" : ', g)
+        self.assertIn('start.status(loading ? "Starting the game" : ', g)
 
 
 class Copy(unittest.TestCase):

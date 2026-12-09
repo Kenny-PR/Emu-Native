@@ -83,7 +83,7 @@ final class SidePanel extends FrameLayout {
         scroll.addView(box);
         LinearLayout sh = new LinearLayout(a);   // the tab bar fixed at the top, the tab's rows scrolling under it
         sh.setOrientation(LinearLayout.VERTICAL);
-        sh.setBackgroundColor(0xF0202124);
+        sh.setBackground(dev.peanuts.ui.PUi.glassSheet(a, 16));   // strong frosted glass: the game and its controls must not show through (the rail sets it again)
         tabs = new LinearLayout(a);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         tabs.setBackgroundColor(0xFF2D2E31);

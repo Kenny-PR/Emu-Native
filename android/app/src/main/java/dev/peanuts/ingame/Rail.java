@@ -56,7 +56,7 @@ public final class Rail {
         this.content = rows;
         sheet.removeAllViews();
         sheet.setOrientation(LinearLayout.HORIZONTAL);
-        sheet.setBackgroundColor(Look.SHEET);
+        sheet.setBackground(dev.peanuts.ui.PUi.glassSheet(c, 16));   // strong frosted glass: the game and its controls must not show through
 
         box = new FrameLayout(c) {
             // Right from the rail goes into the rows beside it (the first one in sight), not to the header's Back (the nearer one by the default search)
@@ -116,7 +116,7 @@ public final class Rail {
         b.setScaleType(ImageView.ScaleType.FIT_CENTER);
         int p = Look.dp(c, 7);
         b.setPadding(p, p, p, p);
-        b.setBackground(Look.round(Look.ROW, Look.dp(c, 8)));
+        b.setBackground(dev.peanuts.ui.PUi.glass(c, 8));   // a glass pill, as the premium look
         b.setFocusable(true);
         b.setClickable(true);
         b.setDefaultFocusHighlightEnabled(false);   // the panel's yellow frame alone shows the focus (no grey veil over the button)
@@ -181,7 +181,8 @@ public final class Rail {
         ic.setScaleType(ImageView.ScaleType.CENTER);
         Drawable d = Look.icon(c, icon, Look.Ink.REST);
         if (d != null) ic.setImageDrawable(d);
-        item.addView(ic, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ic.setBackground(dev.peanuts.ui.PUi.glass(c, 12));   // the icon in a small frosted-glass square
+        item.addView(ic, new FrameLayout.LayoutParams(Look.dp(c, 40), Look.dp(c, 40), Gravity.CENTER));
         item.setFocusable(true);
         item.setClickable(true);
         item.setDefaultFocusHighlightEnabled(false);   // the yellow frame alone, over the peanut block

@@ -288,9 +288,16 @@ public final class PeanutsPrefs {
     /** Home's Sort: true (default) = Ready, Build needed and Not supported yet stay apart in All, the order applies inside each; false = one list */
     public static boolean librarySortGrouped(Context c) { return of(c).getBoolean("library_sort_grouped", true); }
     public static void librarySortGrouped(Context c, boolean on) { of(c).edit().putBoolean("library_sort_grouped", on).apply(); }
-    /** Home's view (the View button, Settings › App › Look › Home view): "grid" (default), "row", "compact", "carousel" or "covers" (dev.peanuts.ui.HomeViews) */
-    public static String homeView(Context c) { return of(c).getString("home_view", "grid"); }
+    /** Home's view (the View button, Settings › App › Look › Home view): "spotlight" (default), "grid", "row", "compact", "carousel" or "covers" (dev.peanuts.ui.HomeViews) */
+    public static String homeView(Context c) { homeViewMigrate(c); return of(c).getString("home_view", "spotlight"); }
     public static void homeView(Context c, String key) { of(c).edit().putString("home_view", key).apply(); }
+    /** Once, for the Spotlight-first Home: a stored view from before becomes Spotlight the first time the Home view is read after this build, and the
+     *  flag keeps it from running again, so a later choice of another view always sticks */
+    private static void homeViewMigrate(Context c) {
+        SharedPreferences p = of(c);
+        if (p.getBoolean("home_view_spotlight_migrated", false)) return;
+        p.edit().putBoolean("home_view_spotlight_migrated", true).putString("home_view", "spotlight").apply();
+    }
 
     /** Columns a pinch added to (or took from) a view's grid, by view key (Grid, Covers) */
     public static int homeZoom(Context c, String view) { return of(c).getInt("home_zoom_" + view, 0); }
@@ -381,6 +388,10 @@ public final class PeanutsPrefs {
     /** Settings › App › Beta updates: the update check offers pre-releases too (dev.nxnative.android.UpdateCheck.pick); off by default */
     public static boolean betaUpdates(Context c) { return of(c).getBoolean("beta_updates", false); }
     public static void betaUpdates(Context c, boolean on) { of(c).edit().putBoolean("beta_updates", on).apply(); }
+
+    /** Settings › App › Fetch banner art: a wide banner from Nlib (api.nlib.cc, a TitleDB mirror, no key) for a game with no banner, for the home screen's hero; on by default */
+    public static boolean nlibBanners(Context c) { return of(c).getBoolean("nlib_banners", true); }
+    public static void nlibBanners(Context c, boolean on) { of(c).edit().putBoolean("nlib_banners", on).apply(); }
 
     /** Settings › App › Mods tab: the in-game panel's Mods tab for every game; on by default */
     public static boolean modsTabAll(Context c) { return of(c).getBoolean("mods_tab", true); }

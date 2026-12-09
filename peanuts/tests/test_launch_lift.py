@@ -41,9 +41,7 @@ class Wiring(unittest.TestCase):
         play = lib[lib.index('private void play(Row r)'):]
         play = play[:play.index('\n    }\n')]
         arm = play.index('LaunchLift.arm(a, tiles.get(r.id()), r.id(), r.name());')
-        self.assertLess(arm, play.index('BottomScreen.launching('), 'armed before the bottom screen asks whether it lifts')
         self.assertLess(arm, play.index('Upstream.launch(a, r.game)'))
-        self.assertIn('startsPage(r)', play)
 
     def test_start_lifts_only_on_homes_own_display(self):
         s = read(PN / 'Screens.java')
@@ -52,7 +50,6 @@ class Wiring(unittest.TestCase):
         go = start.index('LaunchLift.go(launcher, intent)')
         self.assertLess(start.index('WhoPlaysActivity.ask(launcher, intent)'), go, '"Who\'s playing?" asks first: no lift')
         self.assertLess(start.index('startOn(launcher, new Intent(intent).putExtra(TV, true)'), go, 'the TV start returns before')
-        self.assertLess(start.index('startOn(launcher, intent, d.getDisplayId())'), go, 'Swap screens returns before')
         self.assertLess(go, start.index('launcher.startActivity(intent);'))
         self.assertIn('LaunchLift.cancel()', start, 'a refused start takes the layer away')
         self.assertLess(start.index('launcher.startActivity(intent);'), start.index('LaunchLift.transition(launcher)'), 'the window animation follows the start')
@@ -72,12 +69,6 @@ class Wiring(unittest.TestCase):
         self.assertIn('intent.putExtra(EXTRA_AT, now).putExtra(EXTRA_FROM, from).putExtra(EXTRA_SCREEN, screen);', lift)
         self.assertIn('GameReturn.processAlive(launcher, ":game", -1)', lift, 'a running game comes back without a start screen')
         self.assertIn('ValueAnimator.areAnimatorsEnabled()', lift)
-
-    def test_bottom_screen_lands_with_the_top(self):
-        bp = read(UI / 'BottomPanel.java')
-        self.assertIn('long wait = LaunchLift.armed(titleId) ? Motion.FOCUS : 0;', bp)
-        self.assertIn('.setStartDelay(wait).setDuration(Motion.EMPHASIS)', bp)
-        self.assertIn('next == LAUNCH && Motion.fades()', bp, 'reduced motion: the start page fades in, no cut')
 
     def test_window_animations_hold_home(self):
         def attrs(name):

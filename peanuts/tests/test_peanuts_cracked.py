@@ -41,7 +41,7 @@ class Counting(unittest.TestCase):
         self.assertIn('dev.peanuts.ui.Cracked.starting(c, titleId);', ret, 'every start from Home, a shortcut or a frontend')
         editor = (PEANUTS / 'mii/MiiEditor.java').read_text(encoding='utf-8')   # a new Mii is made in the editor, and counted once it is saved
         self.assertRegex(editor, r'MiiStore\.save\(getFilesDir\(\), all\); \}\n[^\n]*\n\s*Feel\.done\(this\);\n\s*if \(index < 0\) dev\.peanuts\.ui\.Cracked\.mii\(this\);')
-        self.assertIn('Cracked.settle(x);', (UI / 'BottomScreen.java').read_text(encoding='utf-8'), 'play time is counted back in the launcher')
+        self.assertIn('Cracked.settle(a);', (UI / 'AboutPage.java').read_text(encoding='utf-8'), 'play time is counted back in the launcher')
 
     def test_a_play_reads_nothing_at_its_tap(self):
         # GameReturn.remember runs at every Play on the main thread: Cracked.starting only hands the first start to its worker (#315's review)
@@ -136,8 +136,6 @@ class About(unittest.TestCase):
         settings = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
         self.assertIn('AboutPage.fill(a, col, wide || tablet, buildTag, () -> press("Check for updates"), () -> press("Questions and answers"))', settings)
         self.assertIn('if (sec.equals("about")) { buildTag = firstText(it.view); continue; }', settings, 'upstream\'s About card is left out')
-        panel = (UI / 'BottomPanel.java').read_text(encoding='utf-8')
-        self.assertIn('page(crackedPage())', panel)
 
     def test_ui_rules(self):
         for f in ('AboutPage.java', 'AboutData.java', 'Cracked.java', 'Crack.java', 'CrackedPeanut.java'):

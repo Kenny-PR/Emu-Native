@@ -1,10 +1,13 @@
 package dev.nxnative.android;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -15,6 +18,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.OvershootInterpolator;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -59,6 +63,7 @@ public final class MainActivity extends Activity {
     private File pendingGame;   // a game folder (or .nup) waiting for its pack folder
     private String pendingId;
     private File pendingPackPick;   // the pack folder the user just picked (remembered in Prefs once it is accepted)
+    private View splashView;   // the launch splash, while it shows (a cold start only)
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -77,11 +82,75 @@ public final class MainActivity extends Activity {
         setContentView(frame);
         PadFocus.watch(getWindow());   // a controller: the focus frame (PadFocus)
         build();
+        if (saved == null) splash(frame);   // a cold start: the launch splash, once (not a fold or a rotation, which build the page again)
         if (!onHome()) dev.peanuts.ui.PagePlace.restore(saved, pageScroll());   // PEANUTS: made again (a fold, dark mode, Android ended the process): the page where it was (dev.peanuts.ui.PagePlace)
         if (saved == null) { setIntent(gated(getIntent())); fromIntent(getIntent()); if (!dev.peanuts.GameReturn.back(this, getIntent())) dev.peanuts.users.WhoPlaysActivity.appOpened(this, getIntent()); /* PEANUTS: Home made anew by the app's icon while a game runs (GameReturn); else, opened by the icon, "Who's playing?" first with two users or more (dev.peanuts.users) */ }   // start() reads no_pause from getIntent() too
         GpuGl.probe(this, () -> { if (!isFinishing() && settingsGame != null) gameSettingsAgain(); });   // the GPU's name and, before any readiness check, the system driver's facts for the recommendations
         Updater.onStart(this);   // the release app: a newer release on GitHub opens the update popup (once per process start: not on a resume or a rotation)
         dev.peanuts.ctl.Ctl.attach(this);   // PEANUTS: control commands that waited for this screen run now (they come from dev.peanuts.ctl's own queue, never from this intent)
+    }
+
+    /** The launch splash: the app's mark on its gradient, once, on a cold start; it fades by itself and never shows again for this start */
+    private void splash(FrameLayout frame) {
+        if (!ValueAnimator.areAnimatorsEnabled()) return;   // the system's animations off: straight to Home
+        FrameLayout cover = new FrameLayout(this);
+        cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF2E7CF6, 0xFF6A5CFF, 0xFFA855F7}));
+        cover.setClickable(true);   // taps wait for the splash instead of landing on Home under it
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.setGravity(Gravity.CENTER_HORIZONTAL);
+        FrameLayout icon = new FrameLayout(this);
+        GradientDrawable box = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF2E7CF6, 0xFF6A5CFF, 0xFFA855F7});
+        box.setCornerRadius(dp(26));
+        icon.setBackground(box);
+        icon.setElevation(dp(8));
+        ImageView emu = new ImageView(this);
+        emu.setImageResource(R.drawable.ic_banana_happy);
+        emu.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        emu.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        icon.addView(emu, new FrameLayout.LayoutParams(dp(80), dp(80), Gravity.CENTER));
+        mid.addView(icon, new LinearLayout.LayoutParams(dp(104), dp(104)));
+        TextView name = new TextView(this);
+        name.setText("Emu Native");
+        name.setTextSize(22);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setTextColor(0xFFFFFFFF);
+        name.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        np.topMargin = dp(18);
+        mid.addView(name, np);
+        TextView tag = new TextView(this);
+        tag.setText("PLAY YOUR GAMES NATIVELY");
+        tag.setTextSize(12);
+        tag.setTextColor(0xD9FFFFFF);
+        tag.setLetterSpacing(0.2f);
+        tag.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tp.topMargin = dp(4);
+        mid.addView(tag, tp);
+        cover.addView(mid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        frame.addView(cover, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        splashView = cover;
+        icon.setScaleX(0.45f);
+        icon.setScaleY(0.45f);
+        icon.setAlpha(0f);
+        name.setAlpha(0f);
+        name.setTranslationY(dp(12));
+        tag.setAlpha(0f);
+        tag.setTranslationY(dp(12));
+        icon.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(1200).setInterpolator(new OvershootInterpolator(2.0f)).start();
+        name.animate().alpha(1f).translationY(0f).setDuration(600).setStartDelay(1250).start();
+        tag.animate().alpha(1f).translationY(0f).setDuration(600).setStartDelay(1250).start();
+        cover.animate().alpha(0f).setDuration(400).setStartDelay(2600).withEndAction(() -> { if (splashView == cover) { dropSplash(); dev.peanuts.ui.Library.enterAfterSplash(); } }).start();
+    }
+
+    /** The splash gone (its fade done, or the window going away): its animations stop with it */
+    private void dropSplash() {
+        if (splashView == null) return;
+        View v = splashView;
+        splashView = null;
+        v.animate().cancel();
+        if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
@@ -572,6 +641,7 @@ public final class MainActivity extends Activity {
     /** The bananas stop while the screen is covered (a game, the self-test, settings) or off */
     @Override protected void onPause() {
         resumed = false;
+        dropSplash();   // the window going away with the splash still up: it never shows again for this start
         bananas.setRunning(false);
         Ondevice.pause(this);
         ExitWatch.pause();

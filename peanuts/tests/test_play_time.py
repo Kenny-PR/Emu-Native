@@ -90,18 +90,18 @@ class Hooks(unittest.TestCase):
         main = (JAVA / 'dev/nxnative/android/MainActivity.java').read_text(encoding='utf-8')
         self.assertRegex(main, r'dev\.peanuts\.launch\.PlayTime\.line\(this, g\.titleId\);.*"Played".*// PEANUTS:')
 
-    def test_bottom_screen_card_shows_it_and_reads_it_again_at_resume(self):
+    def test_top_screen_card_shows_it_and_reads_it_again_at_resume(self):
         lib = (JAVA / 'dev/peanuts/ui/Library.java').read_text(encoding='utf-8')
-        self.assertIn('k.play = play(r.id());', lib)
         cell = lib.split('private View coverCell(Row r, int cellDp, boolean named) {', 1)[1].split('return cell;', 1)[0]
-        self.assertNotIn('PlayLedger', cell)                         # the covers stay as they were: the total is on the bottom screen
+        self.assertNotIn('PlayLedger', cell)                         # the covers stay as they were: the total is on the top screen's card
         resumed = lib.split('public void onActivityResumed(Activity x) {', 1)[1].split('String id = played;', 1)[0]
         self.assertIn('l.playTimesAgain();', resumed)                # in place, before the focus-landing early returns
-        panel = (JAVA / 'dev/peanuts/ui/BottomPanel.java').read_text(encoding='utf-8')
-        self.assertIn('cardStats = stats(c);', panel)
-        bind = panel.split('private void bindCard(BottomScreen.Card k) {', 1)[1].split('\n    }\n', 1)[0]
-        self.assertIn('PlayLedger.compact(k.play.ms)', bind)
-        self.assertIn('PlayLedger.compact(k.play.lastRun)', bind)
+        card = lib.split('private View continueCard(Row r) {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('dev.peanuts.launch.PlayLedger.Entry e = play(r.id());', card)
+        self.assertIn('HomeViews.playLine(e.ms, e.lastRun)[0] + " played"', card)
+        pane = lib.split('private void fillPane(Cover k, boolean fade) {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('dev.peanuts.launch.PlayLedger.Entry e = play(k.r.id());', pane)
+        self.assertIn('PUi.add(paneBox, playText(e), 4);', pane)
 
     def test_session_toast_only_after_stop(self):
         own = (JAVA / 'dev/peanuts/launch/PlayTime.java').read_text(encoding='utf-8')

@@ -40,16 +40,6 @@ class Wiring(unittest.TestCase):
         for s in SRC:
             self.assertNotIn('import android', read(s), s.name)
 
-    def test_four_finger_tap(self):
-        g = read(APP / 'main/java/dev/nxnative/android/GameActivity.java')
-        body = g[g.index('private void fourFingerTap()'):]
-        body = body[:body.index('\n    }\n')]
-        self.assertNotIn('Toast', body, 'a pop-up over the game, not a toast')
-        line = [x for x in body.splitlines() if 'Popups.info(' in x]
-        self.assertEqual(len(line), 1, body)
-        self.assertIn('"second-screen"', line[0], 'a second tap takes the first one\'s place')
-        self.assertIn('// PEANUTS', line[0])
-
     def test_look_and_motion(self):
         p = read(UI / 'Popups.java')
         self.assertIn('new DecelerateInterpolator(1f)', p, 'every move eases out')

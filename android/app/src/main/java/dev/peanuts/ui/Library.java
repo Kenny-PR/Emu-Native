@@ -74,7 +74,7 @@ import java.util.function.Predicate;
 /**
  * Banana's Home is the library (SPEC.md, SPEC3.md): {@link #fill} is the one call MainActivity.refresh makes for its game box. It lays out the tabs (All,
  * Building, Ready, Build needed, Not Supported Yet: words with the accent's bar, as a game's page; a tab only for a state with games, no tabs when one
- * state has them all: HomeFilters), then the games in the view the player chose (HomeViews: Grid, Row, Compact, Carousel or Covers; the View button and
+ * state has them all: HomeFilters), then the games in the view the player chose (HomeViews: Grid, Row, Compact, Carousel, Covers or Spotlight; the View button and
  * Settings › App › Look), ordered Building → Ready by last played → Build needed A to Z → Not Supported Yet A to Z, no sections. Find, Sort, View and Build all
  * are buttons in the header beside FAQ and Settings ({@link #headerTools}), or on a phone held upright in the dock at the bottom (HomeDock). Each cover
  * carries its state as a mark (CoverMarks: a round mark top right, the yellow pill with the hammer while it builds, the NO SUPPORT tape); the words are in
@@ -195,10 +195,13 @@ public final class Library {
     private int view = HomeViews.GRID;   // the view this render drew
     private boolean dual;                // always false now: no second screen; the split-layout math below still reads it
     private String chosenId;             // the chosen game: the strip's, or the cover a controller was on last; kept across views, tabs and rebuilds
-    private HomeShelf shelf;             // Row's and Carousel's strip, null in the other views
+    private HomeShelf shelf;             // Row's, Carousel's and Spotlight's strip, null in the other views
     private List<Cover> shelfCovers = Collections.emptyList();
+    private FrameLayout hero;            // Spotlight's hero frame, null in the other views
+    private int heroGen;                 // the hero's art, so a banner that lands late does not go on another game
+    private View heroScrim, heroPills;   // the hero's bottom scrim and its status pills, rebuilt with its art
     private LinearLayout facts;          // the chosen game's facts at the large cover
-    private LinearLayout stage;          // Row and Carousel: the strip and its facts, between the tabs and the key bar (stageBox)
+    private LinearLayout stage;          // Row, Carousel and Spotlight: the strip and its facts, between the tabs and the key bar (stageBox)
     private boolean stageLocked;         // the stage holds the page at its top (stageBox; let go when even the least cover does not fit, fit)
     private LinearLayout keyBar;         // Row and Carousel on a wide screen with a controller: what A and Y do, at the bottom as on a console's home
     // ---- What a rebuild keeps (the grid is torn down and built again by every render that changes something) ----
@@ -209,6 +212,7 @@ public final class Library {
     private boolean restoring;   // the focus is being put back by code: no focus animation, the scale is set
     private boolean animateNext;   // the next rebuild was caused by the user (a filter, Find): its rows enter (Motion.enterRows)
     private int lastCells = -1;   // how many cells the last rebuild showed (-1 before the first): the grid's first appearance after an empty one enters too
+    private int enterFirstRow;   // the grid's first row in the box (Motion.enterRows), for the splash's reveal
     private boolean hadNote;   // the last rebuild showed the scan's or the empty library's line (it fades in only when it is new)
     private Cover crackFor; private View crackMark;   // the cover whose build just ended, and its check, while the peanut cracks on it
     private String popReady;   // the title whose build just ended well: its Ready check pops in at the rebuild that shows it
@@ -328,7 +332,7 @@ public final class Library {
         LinearLayout column = new LinearLayout(a);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setGravity(Gravity.CENTER_HORIZONTAL);
-        column.addView(PUi.iconButton(a, iconRes, description, PUi.Kind.TONAL, action));
+        column.addView(PUi.iconButton(a, iconRes, description, PUi.Kind.GLASS, action));
 
         TextView caption = PUi.text(a, label, 10, R.color.bn_accent, 700);
         caption.setSingleLine(true);
@@ -614,6 +618,7 @@ public final class Library {
                 UI.post(() -> { icons.put(x.titleId, b); TextView tile = tiles.get(x.titleId); if (tile != null) Motion.cover(tile, b); });
             }
             GamePictures.sync(a, t, list);   // the frontend's covers and banners (Settings › Library › Frontend pictures), after the game's own are kept
+            GamePictures.maybeFetchBanners(a, t, list);   // Nlib's banners for the games with none (Settings › App › Fetch banner art)
             for (LibraryScanner.Title x : t)   // the fonts and build id every ready game's env needs (GameEnv)
                 if (x.status == LibraryScanner.Status.READY && x.launch != null) { GameEnv.ensureFonts(a, x.titleId); GameEnv.ensureBuildId(a, x.titleId, x.launch); }
         } catch (RuntimeException e) {   // a failed scan must not leave the library "scanning" for good
@@ -880,8 +885,27 @@ public final class Library {
         });
     }
 
+    /** Nlib (GamePictures): a banner landed for a game; the hero takes it at once when it shows that game. Any thread */
+    static void bannerChanged(String titleId) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            Library l = current;
+            if (l == null || l.hero == null || l.view != HomeViews.SPOTLIGHT) return;
+            if (l.chosenId == null || !l.chosenId.equalsIgnoreCase(titleId)) return;
+            for (int i = 0; i < l.shelfCovers.size(); i++) {
+                if (l.shelfCovers.get(i).r.id().equalsIgnoreCase(titleId)) { l.setHero(l.shelfCovers.get(i), true); return; }
+            }
+        });
+    }
+
     static Library of(Activity a) { return current != null && current.a == a ? current : null; }
     static Library now() { return current; }
+
+    /** Home is revealed after the launch splash: its covers enter staggered, as after a filter change */
+    public static void enterAfterSplash() {
+        Library l = now();
+        if (l == null || l.box == null) return;
+        Motion.enterRows(l.box, l.enterFirstRow);
+    }
 
     /** The activity this library draws in */
     Activity activity() { return a; }
@@ -1288,7 +1312,7 @@ public final class Library {
             Motion.clear();
             if (lazy != null) { lazy.stop(); lazy = null; }
             tiles.clear(); keyed.clear(); coverOf.clear(); gridPos.clear(); showNow = Collections.emptyList(); shown = null; lastCells = 0; hadNote = false;
-            paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); facts = null; stage = null; keyBar = null; firstCover = null;
+            paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; firstCover = null;
             stageBox(false);   // and what Home floats over its page: the name bar, the letter rail, the header's and the dock's buttons
             HomeDock.nameBar(frame(), null, null, null);
             LetterRail.show(frame(), null, 0, 0, null);
@@ -1372,7 +1396,7 @@ public final class Library {
         lostKey = null; restoreKey = null;   // the removal above is not a focus lost to restore at the next rebuild
         buildStatus = null; buildBody = null; buildPct = null; buildBar = null; buildGoOn = null; coverPill = null; coverMark = null; coverWords = null; factsBuild = null;
         firstCover = null;
-        shelf = null; shelfCovers = Collections.emptyList(); facts = null; stage = null; keyBar = null;
+        shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null;
         stageBox(false);   // shelf() takes the window's height for Row and Carousel again
         HomeDock.nameBar(frame(), null, null, null);
         if (ondeviceCard != null && ondeviceCard.getParent() instanceof ViewGroup) ((ViewGroup) ondeviceCard.getParent()).removeView(ondeviceCard);
@@ -1450,6 +1474,7 @@ public final class Library {
         hadNote = note != null;
         if (last != null && docked() && !HomeViews.shelf(view) && filter != BUILDING) PUi.add(box, continueCard(last), 6);   // a phone upright: a card over the games
         int firstRow = box.getChildCount();   // the grid's first row in the box (Motion.enterRows)
+        enterFirstRow = firstRow;
 
         // the Building filter: the full cards, two per row
         if (filter == BUILDING) {
@@ -1480,6 +1505,7 @@ public final class Library {
         }
 
         if (show.isEmpty() && !find.isEmpty()) noHit();   // Find matched nothing: a sentence and Clear, not an empty page
+        else if (view == HomeViews.SPOTLIGHT) spotlight(show);   // before the shelf branch: shelf() is true for Spotlight too
         else if (HomeViews.shelf(view)) shelf(show);
         else if (view == HomeViews.COMPACT) {
             splitStart();
@@ -2626,6 +2652,298 @@ public final class Library {
         fit(sh, view, beside, upright ? big : Math.round(content * (carousel ? 0.34f : 0.36f)));
     }
 
+    // ---- Spotlight: the chosen game's art as a hero, its facts, and the covers in a strip ----
+
+    /** The least hero on a stage, in dp: a phone upright with the facts and the strip under it still holds it */
+    private static final int SPOTLIGHT_LEAST = 180;
+
+    /**
+     * Spotlight (HomeViews.SPOTLIGHT): the chosen game's art as a hero over its facts, with the covers in a strip under them. The strip is Row's
+     * (the chosen cover at the left edge); the hero is this view's own: the game's banner when it has one, else its cover, else its letter tile.
+     * The Continue card is skipped for shelf views, so the hero is the focused game, not a second copy of it. The strip's covers keep their marks;
+     * the chosen one carries the glow ring.
+     */
+    private void spotlight(List<Row> show) {
+        if (show.isEmpty()) return;
+        int content = Math.min(widthDp(), 900) - 40;
+        int big = PUi.dp(a, 104), small = PUi.dp(a, 96), gap = PUi.dp(a, 14);
+        List<Cover> ks = new ArrayList<>();
+        List<View> views = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        for (Row r : show) {
+            Cover k = cover(r, 96, 4, true);   // the frame less the 4 dp the glow ring needs on each side, as a grid cell's
+            ks.add(k); views.add(k.frame); ids.add(r.id());
+        }
+        shelfCovers = ks;
+        int at = HomeViews.indexOf(ids, chosenId);
+        HomeShelf[] made = new HomeShelf[1];
+        HomeShelf sh = new HomeShelf(a, false, new HomeShelf.Listener() {
+            @Override public void chosen(int i, boolean byUser) {
+                if (shelf != made[0] || i < 0 || i >= ks.size()) return;
+                Cover k = ks.get(i);
+                boolean same = k.r.id().equals(chosenId);   // the strip calls it again when it gains the focus: the hero stays
+                chosenId = k.r.id();
+                if (!same) { setHero(k, true); setRing(ks, i); }
+                fillFacts(k);
+            }
+            @Override public void tap(int i) {
+                if (i < 0 || i >= ks.size()) return;
+                Cover k = ks.get(i);
+                Haptics.play(made[0], k.plays ? Haptics.Word.HEAVY : Haptics.Word.CLICK);
+                k.tap.run();
+            }
+            @Override public void hold(int i) { if (i >= 0 && i < ks.size()) ks.get(i).hold.run(); }
+            @Override public CharSequence describe(int i) { return i >= 0 && i < ks.size() ? ks.get(i).description() + ", " + HomeViews.NAMES[view] : ""; }
+        });
+        made[0] = sh;
+        shelf = sh;
+        sh.set(views, at, big, small, gap);
+        for (Cover k : ks) k.frame.setElevation(PUi.dp(a, 4));   // a soft drop shadow under each strip cover
+        chosenId = ids.get(at);
+        sh.setFocusedByDefault(true);   // a controller's first focus on Home: the strip (homeHeader)
+        if (firstCover == null) firstCover = sh;
+        track(sh, "shelf", null);
+        sh.setOnKeyListener((v, code, ev) -> {
+            if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_Y) {
+                Haptics.play(v, Haptics.Word.HEAVY);
+                ks.get(sh.chosen()).second().run();
+                return true;
+            }
+            return shoulders.onKey(v, code, ev);
+        });
+        facts = new LinearLayout(a);
+        facts.setOrientation(LinearLayout.VERTICAL);
+        stageBox(true);
+        stage = new LinearLayout(a);   // the hero, its facts and the strip in the middle of the room the tabs and the key bar leave
+        stage.setOrientation(LinearLayout.VERTICAL);
+        stage.setGravity(Gravity.CENTER_VERTICAL);
+        stage.setClipChildren(false);
+        LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        if (box.getChildCount() > 0) stl.topMargin = PUi.dp(a, 8);
+        box.addView(stage, stl);
+        hero = heroBox();
+        int heroPx = Math.min(PUi.dp(a, 240), Math.round(content * 0.62f * a.getResources().getDisplayMetrics().density));
+        PUi.add(stage, hero, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heroPx));
+        PUi.add(stage, facts, 12);
+        factsKeys = facts;
+        PUi.add(stage, sh, 12);
+        if (!docked() && Pads.connected(a)) {   // a wide screen with a controller: what the keys do, at the bottom, as a console's home says it
+            keyBar = new LinearLayout(a);
+            keyBar.setOrientation(LinearLayout.HORIZONTAL);
+            keyBar.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+            keyBar.setMinimumHeight(PUi.dp(a, 40));
+            keyBar.setBackground(keyBarLine());
+            LinearLayout.LayoutParams klp = PUi.fill();
+            klp.topMargin = PUi.dp(a, 8);
+            box.addView(keyBar, klp);
+        }
+        unclip(sh);
+        setHero(ks.get(at), false);
+        setRing(ks, at);
+        fillFacts(ks.get(at));
+        fitHero(sh, HomeViews.SPOTLIGHT);
+    }
+
+    /** The hero's frame: rounded 16 dp, the art clipped to it; the game is named by the strip, so it says nothing to a screen reader */
+    private FrameLayout heroBox() {
+        FrameLayout f = new FrameLayout(a);
+        f.setBackground(PUi.round(PUi.col(a, R.color.bn_card), PUi.dp(a, 16), 0, 0));
+        f.setClipToOutline(true);
+        f.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return f;
+    }
+
+    /** The hero's picture: the art cropped to the frame, as a cover's tile crops its icon */
+    private ImageView heroImage(Bitmap b) {
+        ImageView iv = new ImageView(a);
+        iv.setImageBitmap(b);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return iv;
+    }
+
+    /**
+     * The hero's art for a game: its banner when it has one, else its cover, else its letter tile enlarged. The banner is read off the main thread
+     * (a wide picture: up to 1920 px) and fades in when it lands, only when the hero still shows that game.
+     */
+    private void setHero(Cover k, boolean fade) {
+        if (hero == null) return;
+        heroGen++;
+        int gen = heroGen;
+        hero.removeAllViews();
+        Bitmap icon = icons.get(k.r.id());
+        View art;
+        if (icon != null) {
+            art = heroImage(icon);
+        } else {
+            TextView tile = PUi.tile(a, k.name, 200);   // the letter tile enlarged: a big letter on banana yellow
+            tile.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            art = tile;
+        }
+        hero.addView(art, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        heroOverlay(k);
+        if (fade) heroFade(art);
+        File banner = GamePictures.banner(a, k.r.id());
+        if (!banner.isFile()) { GamePictures.maybeFetchBanner(a, k.r.id()); return; }   // no banner yet: Nlib's, when the switch is on and nothing stands in the way
+        new Thread(() -> {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(banner.getPath(), o);
+            o.inJustDecodeBounds = false;
+            o.inSampleSize = Math.max(1, Math.round(o.outWidth / 1024f));
+            Bitmap b = BitmapFactory.decodeFile(banner.getPath(), o);
+            if (b == null) return;
+            UI.post(() -> {
+                if (gen != heroGen || hero == null || view != HomeViews.SPOTLIGHT) return;   // another game is the hero now, or Home left Spotlight
+                hero.removeAllViews();
+                View iv = heroImage(b);
+                hero.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                heroOverlay(k);
+                heroFade(iv);
+            });
+        }, "peanuts-spotlight-banner").start();
+    }
+
+    /** The hero's art fades in (ENTER; SNAP under reduced motion, as a cover's art does): at once when nothing animates */
+    private void heroFade(View v) {
+        if (!Motion.fades()) { v.setAlpha(1f); return; }
+        long d = Motion.on() ? Motion.ENTER : Motion.SNAP;
+        v.setAlpha(0f);
+        v.animate().alpha(1f).setDuration(d).setInterpolator(Motion.OUT).start();
+        for (View o : new View[] {heroScrim, heroPills}) {   // the scrim and the pills fade with the art
+            if (o == null) continue;
+            o.setAlpha(0f);
+            o.animate().alpha(1f).setDuration(d).setInterpolator(Motion.OUT).start();
+        }
+    }
+
+    /** The hero's bottom scrim and its status pills, over its art: the state's line and the play time as glass pills, now the only place that says them */
+    private void heroOverlay(Cover k) {
+        if (hero == null) return;
+        if (heroScrim != null && heroScrim.getParent() instanceof ViewGroup) ((ViewGroup) heroScrim.getParent()).removeView(heroScrim);
+        if (heroPills != null && heroPills.getParent() instanceof ViewGroup) ((ViewGroup) heroPills.getParent()).removeView(heroPills);
+        heroScrim = null; heroPills = null;
+        GradientDrawable scrim = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x00000000, 0x00000000, 0xB3000000});
+        View s = new View(a);
+        s.setBackground(scrim);
+        s.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        hero.addView(s, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        heroScrim = s;
+        LinearLayout pills = new LinearLayout(a);
+        pills.setOrientation(LinearLayout.HORIZONTAL);
+        pills.setGravity(Gravity.CENTER);
+        pills.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        boolean any = false;
+        dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
+        if (!k.building && k.r.status() == READY && k.r.game != null) {
+            long last = e != null && e.last > 0 ? e.last : k.r.used();
+            String pub = k.r.title != null && k.r.title.base != null ? k.r.title.base.publisher : null;   // the publisher rides in the first pill: the facts below no longer say it
+            pills.addView(heroPill(PUi.joined(k.state, pub, HomeViews.played(last, System.currentTimeMillis())), true));
+            any = true;
+        }
+        if (e != null && e.ms > 0) {
+            String[] pl = HomeViews.playLine(e.ms, e.lastRun);
+            View p = heroPill(pl[0] + pl[1] + (pl[2].isEmpty() ? "" : " • " + pl[2] + pl[3]), false);
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (any) plp.leftMargin = PUi.dp(a, 8);
+            pills.addView(p, plp);
+            any = true;
+        }
+        if (!any) return;   // no status to say: the scrim alone
+        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        pp.bottomMargin = PUi.dp(a, 12);
+        hero.addView(pills, pp);
+        heroPills = pills;
+    }
+
+    /** One glass pill over the hero: a check before the state's line, plain text for the play time */
+    private View heroPill(CharSequence text, boolean check) {
+        LinearLayout p = new LinearLayout(a);
+        p.setOrientation(LinearLayout.HORIZONTAL);
+        p.setGravity(Gravity.CENTER_VERTICAL);
+        p.setBackground(PUi.glass(a, 999));
+        int hp = PUi.dp(a, 10), vp = PUi.dp(a, 6);
+        p.setPadding(hp, vp, hp, vp);
+        if (check) {
+            ImageView ok = round(16, R.color.bn_leaf, 0, "check", R.color.bn_on_leaf);
+            LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(PUi.dp(a, 16), PUi.dp(a, 16));
+            olp.rightMargin = PUi.dp(a, 6);
+            p.addView(ok, olp);
+        }
+        TextView t = PUi.text(a, text, 12, R.color.bn_text, 600);
+        t.setSingleLine(true);
+        p.addView(t, PUi.wrap());
+        return p;
+    }
+
+    /** The glow ring follows the chosen cover: the chosen one carries it, the others have none */
+    private void setRing(List<Cover> ks, int at) {
+        for (int i = 0; i < ks.size(); i++) ks.get(i).frame.setForeground(i == at ? glowRing() : null);
+    }
+
+    /**
+     * The chosen strip cover's glow: a soft halo 10 dp outside it at 55 % accent, a wider 18 % halo outside that, and a 3 dp banana ring at its edge,
+     * as a grid cell's focus ring. The halos are the accent in bands outside the cover; the ring is the banana ring of a focused cover.
+     */
+    private Drawable glowRing() {
+        int accent = PUi.col(a, R.color.bn_accent);
+        GradientDrawable outer = new GradientDrawable();
+        outer.setColor(Color.TRANSPARENT);
+        outer.setStroke(PUi.dp(a, 16), (Math.round(0.18f * 255) << 24) | (accent & 0x00FFFFFF));
+        outer.setCornerRadius(PUi.dp(a, 28));
+        GradientDrawable halo = new GradientDrawable();
+        halo.setColor(Color.TRANSPARENT);
+        halo.setStroke(PUi.dp(a, 10), (Math.round(0.55f * 255) << 24) | (accent & 0x00FFFFFF));
+        halo.setCornerRadius(PUi.dp(a, 24));
+        GradientDrawable ring = PUi.round(Color.TRANSPARENT, PUi.dp(a, 20), PUi.col(a, R.color.bn_banana), PUi.dp(a, 3));
+        LayerDrawable d = new LayerDrawable(new Drawable[] {outer, halo, ring});
+        d.setLayerInset(0, -PUi.dp(a, 8), -PUi.dp(a, 8), -PUi.dp(a, 8), -PUi.dp(a, 8));
+        d.setLayerInset(1, -PUi.dp(a, 4), -PUi.dp(a, 4), -PUi.dp(a, 4), -PUi.dp(a, 4));
+        return d;
+    }
+
+    /**
+     * Once laid out, the hero takes the stage's room less the facts and the strip, no taller than 0.62 of its width and no shorter than 180 dp; so the
+     * facts and the strip always fit the window and the page never scrolls. A low window with large type lets the page scroll again, as fit() does.
+     */
+    private void fitHero(HomeShelf sh, int forView) {
+        FrameLayout h = hero;
+        LinearLayout st = stage;
+        if (h == null || st == null) return;
+        android.view.ViewTreeObserver vto = h.getViewTreeObserver();
+        vto.addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override public void onGlobalLayout() {
+                if (vto.isAlive()) vto.removeOnGlobalLayoutListener(this);
+                if (shelf != sh || stage != st || st == null || view != forView || facts == null || sh.count() == 0 || st.getHeight() == 0 || hero != h) return;
+                int under = facts.getHeight() + sh.getHeight() + PUi.dp(a, 24);   // the facts and the strip, and the 12 dp gaps above each
+                android.widget.ScrollView pg = page();
+                if (pg != null && pg.getScrollY() != 0) pg.scrollTo(0, 0);   // a focus before this layout may have moved it
+                // the stage's room is what the window leaves under its top, not the stage's own height: the page measures its content unbounded, so a
+                // stage whose hero is too tall stands as tall as the hero, and the page would scroll by the difference
+                int stH = st.getHeight();
+                if (pg != null) {
+                    int[] p = new int[2], s = new int[2];
+                    pg.getLocationInWindow(p);
+                    st.getLocationInWindow(s);
+                    int keys = keyBar != null && keyBar.getParent() != null ? keyBar.getHeight() + PUi.dp(a, 8) : 0;
+                    int avail = pg.getHeight() - pg.getPaddingBottom() - keys - (s[1] - p[1]);
+                    if (avail > 0) stH = Math.min(stH, avail);
+                }
+                int room = stH - under - PUi.dp(a, 12);   // a little air above and below
+                int least = PUi.dp(a, SPOTLIGHT_LEAST), most = Math.round(st.getWidth() * 0.62f);
+                int want = Math.max(least, Math.min(most, room));
+                if (room < least && pg != null && stageLocked) {   // large type in a low window: even the least hero leaves no room, so the page
+                    pg.setOnScrollChangeListener(null);            // scrolls again and nothing is out of reach
+                    stageLocked = false;
+                }
+                if (Math.abs(want - h.getHeight()) <= PUi.dp(a, 4)) return;
+                ViewGroup.LayoutParams lp = h.getLayoutParams();
+                lp.height = want;
+                h.setLayoutParams(lp);
+            }
+        });
+    }
+
     /**
      * Once laid out, the large cover takes the stage's height (the room the window leaves between the tabs and the key bar: a status bar, a navigation
      * bar, the header's height and large type all differ), less what stands under it, up to widest; HomeViews guessed it first, and the strip is laid out
@@ -2744,7 +3062,7 @@ public final class Library {
         facts.removeAllViews();
         if (factsKeys != null && factsKeys != facts) factsKeys.removeAllViews();
         factsBuild = null;
-        boolean carousel = view == HomeViews.CAROUSEL, upright = heightDp() > widthDp();
+        boolean carousel = view == HomeViews.CAROUSEL, upright = heightDp() > widthDp(), spotlight = view == HomeViews.SPOTLIGHT;
         int along = carousel ? Gravity.CENTER_HORIZONTAL : Gravity.START;
         facts.setGravity(along);
         String p = k.primaryLabel(), q = k.secondLabel();
@@ -2761,23 +3079,25 @@ public final class Library {
         n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the strip says it
         facts.addView(n, PUi.wrap());
 
-        LinearLayout line = PUi.row(a);
+        LinearLayout line = PUi.row(a);   // in Spotlight it stays empty: the hero's pills say the state and the play time, and a wide screen's buttons still need this row
         line.setGravity(Gravity.CENTER_VERTICAL | along);
         int st = k.r.status();
-        if (!k.building && st == READY && k.found == null) {
-            ImageView ok = round(20, R.color.bn_leaf, 0, "check", R.color.bn_on_leaf);
-            LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(PUi.dp(a, 20), PUi.dp(a, 20));
-            olp.rightMargin = PUi.dp(a, 8);
-            ok.setElevation(0);
-            line.addView(ok, olp);
+        if (!spotlight) {
+            if (!k.building && st == READY && k.found == null) {
+                ImageView ok = round(20, R.color.bn_leaf, 0, "check", R.color.bn_on_leaf);
+                LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(PUi.dp(a, 20), PUi.dp(a, 20));
+                olp.rightMargin = PUi.dp(a, 8);
+                ok.setElevation(0);
+                line.addView(ok, olp);
+            }
+            TextView sw = PUi.text(a, k.state, 15, k.stateColor, 600);
+            sw.setSingleLine(true);
+            sw.setEllipsize(TextUtils.TruncateAt.END);
+            line.addView(sw, PUi.wrap());
+            if (k.ownBuild) factsBuild = sw;
         }
-        TextView sw = PUi.text(a, k.state, 15, k.stateColor, 600);
-        sw.setSingleLine(true);
-        sw.setEllipsize(TextUtils.TruncateAt.END);
-        line.addView(sw, PUi.wrap());
-        if (k.ownBuild) factsBuild = sw;
         dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
-        if (!k.building && st == READY && k.r.game != null) {
+        if (!spotlight && !k.building && st == READY && k.r.game != null) {
             long last = e != null && e.last > 0 ? e.last : k.r.used();
             TextView when = PUi.text(a, HomeViews.played(last, System.currentTimeMillis()), 15, R.color.bn_text_2, 400);
             when.setSingleLine(true);
@@ -2791,7 +3111,7 @@ public final class Library {
         facts.addView(line, lineLp);
         if (dual) return;   // the bottom screen's card has the rest
 
-        if (e != null && e.ms > 0) {   // the play time, the numbers bold: its own line upright, on the state's line on a wide screen (room is in height there)
+        if (!spotlight && e != null && e.ms > 0) {   // the play time, the numbers bold: its own line upright, on the state's line on a wide screen (room is in height there); Spotlight's pills say it already
             TextView pt = playText(e);
             if (upright) {
                 pt.setGravity(along);
@@ -2813,8 +3133,9 @@ public final class Library {
             if (p != null) {
                 PUi.Action act = PUi.action(a, k.primaryIcon(), p, PUi.Kind.PRIMARY, v -> { Haptics.play(v, k.plays ? Haptics.Word.HEAVY : Haptics.Word.CLICK); primary.run(); });
                 pb = act;
+                glowPrimary(pb);
             }
-            if (q != null) qb = PUi.button(a, q, PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> second.run()));
+            if (q != null) qb = PUi.button(a, q, PUi.Kind.GLASS, Haptics.on(Haptics.Word.CLICK, v -> second.run()));
             LinearLayout.LayoutParams blp = PUi.fill();
             blp.topMargin = PUi.dp(a, 16);
             if (pb != null && qb != null) {
@@ -2864,9 +3185,17 @@ public final class Library {
         return beside ? Math.max(Math.round(big * 0.45f), Math.min(small, big - PUi.dp(a, 70))) : small;
     }
 
-    /**
-     * The large cover's A and Y on a wide screen: with a controller its key's glyph before the words, quiet (the keys are the way, the buttons are there for
-     * a finger too); without one a real button, Play in yellow with its icon, the other one tonal
+    /** The primary Play button's brand gradient and glow, as the splash's: it lifts with a violet shadow */
+    private void glowPrimary(View b) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF2E7CF6, 0xFF6A5CFF, 0xFFA855F7});
+        g.setCornerRadius(PUi.dp(a, 16));
+        b.setBackground(PUi.ripple(a, g));
+        b.setElevation(PUi.dp(a, 8));
+        if (android.os.Build.VERSION.SDK_INT >= 28) b.setOutlineSpotShadowColor(0xFF6A5CFF);
+    }
+
+    /** The large cover's A and Y on a wide screen: with a controller its key's glyph before the words, quiet (the keys are the way, the buttons are there for
+     * a finger too); without one a real button, Play in the brand gradient with its icon, the other one glass
      */
     private Button keyButton(String key, String label, Runnable r, boolean heavy, boolean first, int icon) {
         View.OnClickListener l = v -> { Haptics.play(v, heavy ? Haptics.Word.HEAVY : Haptics.Word.CLICK); r.run(); };
@@ -2878,8 +3207,9 @@ public final class Library {
             b.setCompoundDrawablesRelativeWithIntrinsicBounds(new KeyGlyph(a, key, PUi.col(a, R.color.bn_accent), PUi.col(a, R.color.bn_bg), 26), null, null, null);
             b.setCompoundDrawablePadding(PUi.dp(a, 8));
         } else {
-            PUi.Kind kind = first ? PUi.Kind.PRIMARY : PUi.Kind.TONAL;
+            PUi.Kind kind = first ? PUi.Kind.PRIMARY : PUi.Kind.GLASS;
             b = PUi.button(a, label, kind, l);
+            if (first) glowPrimary(b);
             if (icon != 0) {
                 b.setCompoundDrawablesRelativeWithIntrinsicBounds(PUi.icon(a, icon, first ? R.color.bn_on_banana : R.color.bn_text), null, null, null);
                 b.setCompoundDrawablePadding(PUi.dp(a, 8));

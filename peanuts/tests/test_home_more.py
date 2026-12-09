@@ -1,4 +1,4 @@
-"""Home, part 2 (on top of the five views): the key glyphs follow the controller (dev.peanuts.ui.PadGlyphs, Pads), "New" and the jump by letter
+"""Home, part 2 (on top of the six views): the key glyphs follow the controller (dev.peanuts.ui.PadGlyphs, Pads), "New" and the jump by letter
 (HomeOrder; on the JVM with android/app/src/jvmtest's HomeOrderJvmTest and PadGlyphsJvmTest, skipped without a JDK), Home's colours from the
 chosen cover in every view, Continue, the strip's tick per game, the covers' glide and their flight into a game's page (FlipCovers), a pinch
 (HomePinch), the split for a tablet, the layout report for peanuts/scripts/home_layout.py, and long lists (LazyGrid builds and draws only the
@@ -44,8 +44,8 @@ class Wiring(unittest.TestCase):
         self.render = method(self.lib, 'private void render() {')
 
     def test_glyphs_in_one_place(self):
-        panel = (UI / 'BottomPanel.java').read_text(encoding='utf-8')
-        self.assertIn('this.key = PadGlyphs.shape(Pads.style(c), key);', panel, 'every key glyph asks the pad in use')
+        lib = (UI / 'Library.java').read_text(encoding='utf-8')
+        self.assertIn('this.key = PadGlyphs.shape(Pads.style(c), key);', lib, 'every key glyph asks the pad in use')
         pads = (UI / 'Pads.java').read_text(encoding='utf-8')
         self.assertIn('if (d.isExternal()) return d;', pads, "an external pad before a handheld's own")
         self.assertIn('Pads.watch(a.getApplicationContext(), PADS);', self.lib)
@@ -98,6 +98,28 @@ class Wiring(unittest.TestCase):
             self.assertIn('showCover(', method(self.lib, at), 'a jump, the pane and the focus put back build their cover first')
         tape = (UI / 'CoverMarks.java').read_text(encoding='utf-8')
         self.assertIn('                paint(new Canvas(b), w, h);', tape, 'the tape is drawn once a size')
+
+    def test_spotlight(self):
+        spot = method(self.lib, 'private void spotlight(List<Row> show) {')
+        self.assertIn('new HomeShelf(a, false,', spot, 'the strip is Row-style: the chosen cover at the left edge')
+        self.assertIn('fillFacts(k);', spot, "the chosen game's facts at its hero")
+        self.assertIn('setRing(ks, ', spot, 'the glow ring follows the chosen cover')
+        self.assertIn('stageBox(true);', spot, 'Spotlight holds still like Row and Carousel')
+        self.assertIn('fitHero(', spot, 'the hero takes the room the facts and the strip leave')
+        self.assertIn('GamePictures.banner(a, ', self.lib, 'the hero is the banner when the game has one')
+        facts = method(self.lib, 'private void fillFacts(Cover k) {')
+        self.assertIn('spotlight = view == HomeViews.SPOTLIGHT;', facts, 'Spotlight skips the state line: the hero pills say it')
+        self.assertIn('if (!spotlight && e != null && e.ms > 0) {', facts, 'Spotlight skips the play-time line too')
+        overlay = method(self.lib, 'private void heroOverlay(Cover k) {')
+        self.assertIn('PUi.joined(k.state, pub, HomeViews.played(', overlay, 'the first pill names the publisher too')
+
+    def test_nlib_banner_refreshes_the_hero(self):
+        hero = method(self.lib, 'private void setHero(Cover k, boolean fade) {')
+        self.assertIn('GamePictures.maybeFetchBanner(a, k.r.id());', hero, 'a hero with no banner asks Nlib for one, lazily')
+        changed = method(self.lib, 'static void bannerChanged(String titleId) {')
+        self.assertIn('l.view != HomeViews.SPOTLIGHT', changed, 'only the hero takes a banner that lands')
+        self.assertIn('l.chosenId.equalsIgnoreCase(titleId)', changed, 'only when it shows that game')
+        self.assertIn('l.setHero(l.shelfCovers.get(i), true);', changed, 'the hero is drawn again, with a fade')
 
     def test_recent_games(self):
         recent = (REPO / 'android/app/src/main/java/dev/peanuts/launch/RecentGames.java').read_text(encoding='utf-8')

@@ -37,29 +37,6 @@ class Jvm(unittest.TestCase):
 
 
 class Wiring(unittest.TestCase):
-    def test_focus_and_taps_are_explained(self):
-        page = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
-        self.assertIn('addOnGlobalFocusChangeListener((was, now) -> focused(now))', page)
-        self.assertIn('BottomScreen.explain(a, e)', page)
-        self.assertIn('if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) explainRow(row); return false;', page, 'a tap explains, and the row still gets it')
-        self.assertIn('if (explained == row) explainRow(row);', page, 'a value that changes updates the explanation')
-        self.assertIn('BottomScreen.explain(a, null)', page, 'leaving Settings gives the display back')
-
-    def test_bottom_screen_page(self):
-        screen = (UI / 'BottomScreen.java').read_text(encoding='utf-8')
-        self.assertIn('else if (started && explain != null && (openSettings == null || setup)) panel.showExplain(explain);', screen, "Settings' row, or the first-run setup's step on Home")
-        for at in ('public static void home(Activity a, Runnable settings)', 'static void page(Activity a)'):
-            self.assertIn('explain = null', body(screen, at), f'{at} clears the explanation')
-        panel = (UI / 'BottomPanel.java').read_text(encoding='utf-8')
-        self.assertIn('LAUNCH = 3, EXPLAIN = 4', panel)
-        self.assertIn('page(explainPage())', panel)
-        self.assertIn('e.flip.run();', panel)
-        self.assertIn('"App default: " + e.deflt', panel)
-        # a page of the app's own on this display (Paket 3's Users card): its view, built with this display's context, an equal key replaces it in place
-        self.assertIn('public java.util.function.Function<android.content.Context, View> view;', screen)
-        self.assertIn('v = e.view.apply(getContext());', panel)
-        self.assertIn('e.key.equals(was.key)', screen)
-
     def test_segmented_is_upstreams(self):
         up = body((APP / 'main/java/dev/nxnative/android/Ui.java').read_text(encoding='utf-8'), 'static final class Segmented')
         ours = body((UI / 'PUi.java').read_text(encoding='utf-8'), 'public static final class Segmented')

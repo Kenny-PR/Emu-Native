@@ -33,6 +33,19 @@ class MediaJvm(unittest.TestCase):
             self.assertEqual(r.stdout.strip(), 'ok')
 
 
+@unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
+class NlibJvm(unittest.TestCase):
+    def test_banner_parse(self):
+        art = JAVA / 'ui/NlibArt.java'
+        test = APP / 'jvmtest/java/dev/peanuts/ui/NlibArtJvmTest.java'
+        with tempfile.TemporaryDirectory() as d:
+            c = subprocess.run(['javac', '-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', d, str(art), str(test)], capture_output=True, text=True)
+            self.assertEqual(c.returncode, 0, c.stderr)
+            r = subprocess.run(['java', '-cp', d, 'dev.peanuts.ui.NlibArtJvmTest'], capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertRegex(r.stdout, r'^ok \d+')
+
+
 class Wiring(unittest.TestCase):
     def test_no_android_and_no_network_in_the_matcher(self):
         src = read(MEDIA)
@@ -58,7 +71,6 @@ class Wiring(unittest.TestCase):
         lib = read(JAVA / 'ui/Library.java')
         scan = lib[lib.index('private void scan()'):lib.index('private void staleCheck()')]
         self.assertLess(scan.index('LibraryScanner.icon(a, x)'), scan.index('GamePictures.sync(a, t, list);'))
-        self.assertLess(scan.index('GamePictures.sync(a, t, list);'), scan.index('CompanionPort.fetch()'))   # not behind the network
 
     def test_a_stand_in_is_never_kept_beside_a_nup(self):
         self.assertIn('NupIcon.keep(t.base.file, GamePictures.gameIcon(c, t.titleId))', read(JAVA / 'ui/LibraryScanner.java'))
@@ -75,6 +87,43 @@ class Wiring(unittest.TestCase):
     def test_settings_row_and_help(self):
         self.assertIn('r("Frontend pictures", "picture")', read(JAVA / 'ui/SettingsSections.java'))
         self.assertIn('put(m, "Frontend pictures",', read(JAVA / 'ui/SettingsHelp.java'))
+
+    def test_nlib_banner_is_fetched_not_taken(self):
+        """Nlib's banner (Settings › App › Fetch banner art): the only download in the pictures flow, gated so it never replaces the player's own
+        picture, the frontend's, or a removal, and never overwritten by the frontend's sync."""
+        pics = read(JAVA / 'ui/GamePictures.java')
+        art = read(JAVA / 'ui/NlibArt.java')
+        self.assertNotIn('import android', art, 'the fetch and the parse are plain Java, for the JVM test')
+        self.assertIn('api.nlib.cc', art)
+        self.assertIn('"EmuNative"', art, 'the fetch says who it is')
+        self.assertIn('h.setConnectTimeout(CONNECT_MS);', art)
+        self.assertIn('h.setReadTimeout(READ_MS);', art)
+        # the gate: the switch, a banner already there, and every marker that is not Nlib's own
+        self.assertIn('PeanutsPrefs.nlibBanners(c)', pics)
+        self.assertIn('if (banner(c, idU).isFile()) return;', pics)
+        self.assertIn('m.startsWith(NLIB_MARK)', pics)
+        self.assertIn('"unknownAt_" + idU', pics, 'Nlib does not know this game yet: not asked again for two weeks')
+        self.assertIn('"failedAt_" + idU', pics, 'a failed fetch waits ten minutes')
+        self.assertIn('NLIB_FETCHING.add(idU)', pics, 'the same game is never fetched twice at once')
+        self.assertIn('mark(from(c, id, "banner"), NLIB_MARK + System.currentTimeMillis());', pics)
+        self.assertIn('Library.bannerChanged(id);', pics, 'a banner that lands refreshes the hero showing that game')
+        # the frontend's sync never touches an Nlib banner: its condition only takes a missing marker or the frontend's own
+        sync = pics[pics.index('static void sync('):pics.index('\n    }\n', pics.index('static void sync('))]
+        self.assertNotIn('nlib', sync)
+        self.assertIn('if (m == null ? !banner(c, id).isFile() : m.startsWith(FRONTEND)) frontend(c, id, t.name, names, false, m, banners);', sync)
+        # the scan fetches after the frontend's sync, and the hero fetches lazily when it has no banner
+        lib = read(JAVA / 'ui/Library.java')
+        scan = lib[lib.index('private void scan()'):lib.index('private void staleCheck()')]
+        self.assertLess(scan.index('GamePictures.sync(a, t, list);'), scan.index('GamePictures.maybeFetchBanners(a, t, list);'))
+        self.assertIn('GamePictures.maybeFetchBanner(a, k.r.id());', lib)
+        # the row says where the banner came from, and the switch lives next to the beta-updates toggle, on by default
+        self.assertIn('"From Nlib"', pics)
+        self.assertIn('public static boolean nlibBanners(Context c) { return of(c).getBoolean("nlib_banners", true); }', read(JAVA / 'PeanutsPrefs.java'))
+        settings = read(JAVA / 'ui/LibrarySettings.java')
+        self.assertIn('"Fetch banner art"', settings)
+        self.assertIn('PeanutsPrefs.nlibBanners(a)', settings)
+        self.assertLess(settings.index('Beta updates'), settings.index('Fetch banner art'))
+        self.assertIn('put(m, "Fetch banner art",', read(JAVA / 'ui/SettingsHelp.java'))
 
 
 if __name__ == '__main__':

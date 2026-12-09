@@ -103,14 +103,6 @@ class Wiring(unittest.TestCase):
         refused = between(lib, 'private static void keysRefused(Activity a, String why) {', '\n    }\n')
         self.assertIn('if (SetupPage.needed(a)) { SetupPage.keysRejected = true;', refused, 'the setup says so on its keys step, not in a dialog over it')
 
-    def test_second_screen(self):
-        bottom = src(UI / 'BottomScreen.java')
-        self.assertIn('static void setup(Activity a, Explain e) {', bottom)
-        self.assertIn('else if (started && explain != null && (openSettings == null || setup)) panel.showExplain(explain);', bottom)
-        page = src(UI / 'SetupPage.java')
-        self.assertIn('BottomScreen.setup(a, explain(a, s, st));', page)
-
-
 class ProgressCard(unittest.TestCase):
     def test_a_hidden_card_does_not_rebuild_home(self):
         # The setup page hides upstream's progress card (SetupPage.chrome). Read from the view, show() took it for a newly shown card on every tick

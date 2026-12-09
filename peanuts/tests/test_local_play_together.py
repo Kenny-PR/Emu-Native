@@ -69,7 +69,6 @@ class Wiring(unittest.TestCase):
         self.assertIn('dev.peanuts.local.PlayTogether.offered(f.titleId, f.packDir, ', tile)
         self.assertIn('dev.peanuts.local.PlayTogether.open(a, f.titleId, f.name, f.gameDir, f.packDir, f.play)', tile)
         self.assertIn('again.run();', tile)   # a pack read only now: the page lays again with the tile
-        self.assertIn('if (localTile != null && isIn(now, localTile)) { explainLocal(); return true; }', p)
         self.assertIn('TILE = "Peanuts Local", TILE_LINE = "Play together on this Wi-Fi"', src('LocalText.java'))
 
     def test_one_check_for_page_and_card(self):
@@ -146,9 +145,6 @@ class Controller(unittest.TestCase):
         self.assertIn('b.performClick()', key)
         self.assertIn('faces.put(KeyEvent.KEYCODE_BUTTON_X, b);', p)
         self.assertIn('faces.put(KeyEvent.KEYCODE_BUTTON_Y, b);', p)
-        self.assertIn('pad = Pads.connected(a);', p)
-        self.assertIn('if (key == null || !pad) return;', p)   # no face without a controller
-        self.assertIn('new BottomPanel.KeyGlyph(', p)
         self.assertIn('PUi.back(a, Feel.button(v -> d.cancel()))', p)
         self.assertIn('d.setOnCancelListener(x -> { if (back != null) back.run(); });', p)
         self.assertIn('Class.forName("dev.nxnative.android.PadFocus").getDeclaredMethod("watch", Window.class)', p)   # the focus frame

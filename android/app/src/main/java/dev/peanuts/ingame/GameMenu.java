@@ -19,6 +19,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import dev.peanuts.ui.MenuFeel;
+import dev.peanuts.ui.PUi;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +42,7 @@ public final class GameMenu extends FrameLayout {
         final List<TextView> values = new ArrayList<>();   // the value at the row's end, in each menu that shows the row (the game menu, the bottom screen's Game)
         String valueText;
         boolean valueBad;
+        Drawable pill;   // the row's own background when it is a pill (Back to the game, Stop the game), else null
 
         public Item(String icon, String title, boolean chevron, Runnable run) { this.icon = icon; this.title = title; this.chevron = chevron; this.run = run; }
 
@@ -98,7 +100,7 @@ public final class GameMenu extends FrameLayout {
 
         sheet = new LinearLayout(c);
         sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setBackgroundColor(Look.SHEET);
+        sheet.setBackground(PUi.glassSheet(c, 16));   // strong frosted glass: the game and its controls must not show through
         sheet.setElevation(Look.dp(c, 16));
         sheet.setPadding(Look.dp(c, 10), Look.dp(c, 12), Look.dp(c, 10), Look.dp(c, 10));
         sheet.setClickable(true);   // a touch on the sheet's empty part does not reach the scrim or the game
@@ -130,7 +132,7 @@ public final class GameMenu extends FrameLayout {
         line.setGravity(Gravity.CENTER_VERTICAL);
         line.setPadding(0, Look.dp(c, 5), 0, 0);
         version = label(c, 12, Look.TEXT, Typeface.NORMAL);
-        version.setBackground(Look.round(Look.CHIP, Look.dp(c, 999)));
+        version.setBackground(PUi.glass(c, 999));
         version.setPadding(Look.dp(c, 9), Look.dp(c, 3), Look.dp(c, 9), Look.dp(c, 3));
         version.setVisibility(GONE);
         line.addView(version);
@@ -204,24 +206,39 @@ public final class GameMenu extends FrameLayout {
         list.removeAllViews();
         for (Item it : rows) {
             items.add(it);
-            it.row = row(it);
+            it.pill = pillFor(getContext(), it);
+            it.row = row(it, it.pill);
+            if (it.pill != null) {   // a pill is its own width, centered in the sheet
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.gravity = Gravity.CENTER_HORIZONTAL;
+                it.row.setLayoutParams(lp);
+            }
             list.addView(it.row);
         }
         stop = stopItem;
-        stopRow = row(stopItem);
+        stop.pill = pillFor(getContext(), stop);
+        stopRow = row(stop, stop.pill);
         bottom.removeAllViews();
-        bottom.addView(stopRow);
+        bottom.addView(stopRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         sel = 0;
         paint();
     }
 
-    private View row(Item it) {
+    /** A row's pill: Back to the game in purple glass, Stop the game in red glass, the rest none */
+    static Drawable pillFor(Context c, Item it) {
+        if ("Back to the game".equals(it.title)) return PUi.glassTint(c, 999);
+        if ("Stop the game".equals(it.title)) return PUi.glassDanger(c, 999);
+        return null;
+    }
+
+    private View row(Item it, Drawable pill) {
         Context c = getContext();
         LinearLayout r = new LinearLayout(c);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(rowPx);
-        r.setPadding(Look.dp(c, 8), 0, Look.dp(c, 8), 0);
+        r.setPadding(Look.dp(c, pill != null ? 16 : 8), 0, Look.dp(c, pill != null ? 16 : 8), 0);
+        if (pill != null) r.setBackground(pill);
         ImageView ic = new ImageView(c);
         Drawable d = Look.icon(c, it.icon, Look.Ink.MENU);
         if (d != null) ic.setImageDrawable(d);
@@ -234,7 +251,8 @@ public final class GameMenu extends FrameLayout {
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(Look.dp(c, 10), 0, Look.dp(c, 8), 0);
-        r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        r.addView(t, pill != null ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView value = label(c, 13, Look.QUIET, Typeface.NORMAL);
         value.setSingleLine(true);
         r.addView(value);
@@ -320,7 +338,8 @@ public final class GameMenu extends FrameLayout {
         Context c = getContext();
         for (int i = 0; i <= items.size(); i++) {
             View r = i < items.size() ? items.get(i).row : stopRow;
-            if (r != null) r.setBackground(pad && !asking && i == sel ? Look.focus(c, 12) : null);
+            Drawable pill = i < items.size() ? items.get(i).pill : (stop != null ? stop.pill : null);
+            if (r != null) r.setBackground(pad && !asking && i == sel ? Look.focus(c, 12) : pill);
         }
         if (asking && keep != null) {
             keep.setBackground(pad && askSel == 0 ? withRing(c) : Look.round(Look.ROW, Look.dp(c, 10)));
