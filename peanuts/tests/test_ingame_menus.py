@@ -130,6 +130,33 @@ class Menus(unittest.TestCase):
                     self.assertNotIn('!', s, f'{f.name}: an exclamation mark in "{s}"')
 
 
+class Premium(unittest.TestCase):
+    def test_the_menus_are_frosted_glass(self):
+        gm = (INGAME / 'GameMenu.java').read_text(encoding='utf-8')
+        self.assertIn('sheet.setBackground(PUi.glass(c, 16))', gm, 'the game menu: frosted glass')
+        self.assertIn('version.setBackground(PUi.glass(c, 999))', gm, 'the version pill: glass')
+        self.assertIn('static Drawable pillFor(Context c, Item it)', gm, 'Back to the game and Stop the game are pills')
+        self.assertIn('if ("Back to the game".equals(it.title)) return PUi.glassTint(c, 999);', gm, 'Back to the game: purple glass')
+        self.assertIn('if ("Stop the game".equals(it.title)) return PUi.glassDanger(c, 999);', gm, 'Stop the game: red glass')
+        self.assertIn('lp.gravity = Gravity.CENTER_HORIZONTAL;', gm, 'a pill is centered in the sheet')
+        self.assertIn('Look.focus(c, 12) : pill', gm, 'the selection still shows, and the pill comes back after it')
+        rows = (INGAME / 'GameRows.java').read_text(encoding='utf-8')
+        self.assertIn('version.setBackground(PUi.glass(c, 999))', rows, "Game's version pill: glass")
+        self.assertIn('it.pill = GameMenu.pillFor(getContext(), it);', rows, "Game's rows: the same pills")
+        rail = (INGAME / 'Rail.java').read_text(encoding='utf-8')
+        self.assertIn('sheet.setBackground(dev.peanuts.ui.PUi.glass(c, 16))', rail, 'the quick menu: frosted glass')
+        self.assertIn('b.setBackground(dev.peanuts.ui.PUi.glass(c, 8))', rail, 'the header back button: a glass pill')
+        self.assertIn('ic.setBackground(dev.peanuts.ui.PUi.glass(c, 12))', rail, 'each rail icon in a small glass square')
+        panel = (LAUNCHER / 'SidePanel.java').read_text(encoding='utf-8')
+        self.assertIn('sh.setBackground(dev.peanuts.ui.PUi.glass(a, 16))', panel, 'the sheet: frosted glass')
+        pp = (APP / 'main/java/dev/peanuts/ui/PanelPolish.java').read_text(encoding='utf-8')
+        self.assertIn('GradientDrawable halo = new GradientDrawable();', pp, 'the chosen radio: a soft glow around its ring')
+        self.assertIn('ring(dp, ACCENT, true)', pp, 'the chosen one: a yellow ring with its dot')
+        pui = (APP / 'main/java/dev/peanuts/ui/PUi.java').read_text(encoding='utf-8')
+        self.assertIn('public static GradientDrawable glassDanger(Context c, float radiusDp)', pui, 'the red glass, next to the purple one')
+        self.assertIn('R.color.bn_danger', pui, "the danger colour is the palette's own, no new colour")
+
+
 class Feel(unittest.TestCase):
     def test_the_menus_feel(self):
         f = (APP / 'main/java/dev/peanuts/ui/MenuFeel.java').read_text(encoding='utf-8')

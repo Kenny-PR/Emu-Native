@@ -68,6 +68,11 @@ public final class PUi {
         return round(0x338B7CFF, dp(c, radiusDp), 0x47FFFFFF, dp(c, 1));
     }
 
+    /** The same glass with the danger colour in it, for the Stop the game pill */
+    public static GradientDrawable glassDanger(Context c, float radiusDp) {
+        return round((col(c, R.color.bn_danger) & 0x00FFFFFF) | 0x33000000, dp(c, radiusDp), 0x47FFFFFF, dp(c, 1));
+    }
+
     /** A touch ripple in peel brown over a shape (the shape is its mask) */
     public static Drawable ripple(Context c, GradientDrawable shape) {
         GradientDrawable mask = new GradientDrawable();   // an opaque copy of the shape: a transparent button (QUIET) still shows its ripple

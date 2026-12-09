@@ -16,6 +16,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import dev.peanuts.ui.PUi;
+
 import java.util.List;
 
 /**
@@ -63,7 +65,7 @@ public final class GameRows extends LinearLayout {
         line.setGravity(Gravity.CENTER_VERTICAL);
         line.setPadding(0, Look.dp(c, 4), 0, 0);
         version = text(c, 12, Look.TEXT, false);
-        version.setBackground(Look.round(Look.CHIP, Look.dp(c, 999)));
+        version.setBackground(PUi.glass(c, 999));
         version.setPadding(Look.dp(c, 9), Look.dp(c, 3), Look.dp(c, 9), Look.dp(c, 3));
         version.setVisibility(GONE);
         line.addView(version);
@@ -99,15 +101,25 @@ public final class GameRows extends LinearLayout {
 
     /** The rows, top to bottom, and Stop */
     public void items(List<GameMenu.Item> rows, GameMenu.Item stopItem) {
-        for (GameMenu.Item it : rows) addView(row(it, () -> it.run()));
+        for (GameMenu.Item it : rows) {
+            it.pill = GameMenu.pillFor(getContext(), it);
+            View r = row(it, () -> it.run());
+            if (it.pill != null) {   // a pill is its own width, centered in the rows
+                LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.gravity = Gravity.CENTER_HORIZONTAL;
+                r.setLayoutParams(lp);
+            }
+            addView(r);
+        }
         View hair = new View(getContext());
         hair.setBackgroundColor(Look.HAIRLINE);
         LayoutParams hl = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Look.dp(getContext(), 1)));
         hl.topMargin = hl.bottomMargin = Look.dp(getContext(), 6);
         footer.addView(hair, hl);
         stop = stopItem;
+        stop.pill = GameMenu.pillFor(getContext(), stop);
         stopRow = row(stopItem, this::askStop);
-        bottom.addView(stopRow);
+        bottom.addView(stopRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         footer.addView(bottom);
     }
 
@@ -117,8 +129,8 @@ public final class GameRows extends LinearLayout {
         r.setOrientation(HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(rowPx);
-        r.setPadding(Look.dp(c, 8), 0, Look.dp(c, 8), 0);
-        r.setBackground(Look.round(0, Look.dp(c, 12)));
+        r.setPadding(Look.dp(c, it.pill != null ? 16 : 8), 0, Look.dp(c, it.pill != null ? 16 : 8), 0);
+        r.setBackground(it.pill != null ? it.pill : Look.round(0, Look.dp(c, 12)));
         ImageView ic = new ImageView(c);
         Drawable d = Look.icon(c, it.icon(), Look.Ink.MENU);
         if (d != null) ic.setImageDrawable(d);
@@ -131,7 +143,8 @@ public final class GameRows extends LinearLayout {
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(Look.dp(c, 10), 0, Look.dp(c, 8), 0);
-        r.addView(t, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        r.addView(t, it.pill != null ? new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                : new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView value = text(c, 13, Look.QUIET, false);
         value.setSingleLine(true);
         r.addView(value);

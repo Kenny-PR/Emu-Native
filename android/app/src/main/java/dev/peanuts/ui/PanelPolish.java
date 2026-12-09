@@ -158,7 +158,7 @@ public final class PanelPolish {
         }
     }
 
-    /** A list choice's mark: a ring 18 dp across, a dot in it when chosen; the panel's yellow when chosen, grey when free, faint when it cannot be chosen */
+    /** A list choice's mark: a ring 18 dp across, a dot in it when chosen with a soft glow around it; the panel's yellow when chosen, grey when free, faint when it cannot be chosen */
     private static android.graphics.drawable.Drawable radioMark(float dp, int left) {
         StateListDrawable s = new StateListDrawable();
         s.addState(new int[] {android.R.attr.state_checked, android.R.attr.state_enabled}, ring(dp, ACCENT, true));
@@ -169,18 +169,29 @@ public final class PanelPolish {
     }
 
     private static android.graphics.drawable.Drawable ring(float dp, int color, boolean dot) {
-        int size = Math.round(18 * dp);
+        int size = Math.round(24 * dp);   // the mark with room for the chosen one's soft glow around it, the same for every state so the text does not move when a choice is picked
+        GradientDrawable halo = new GradientDrawable();
+        halo.setShape(GradientDrawable.OVAL);
+        halo.setStroke(Math.round(2 * dp), dot ? (ACCENT & 0x00FFFFFF) | 0x33000000 : Color.TRANSPARENT);
+        halo.setSize(size, size);
         GradientDrawable r = new GradientDrawable();
         r.setShape(GradientDrawable.OVAL);
         r.setStroke(Math.round(2 * dp), color);
-        r.setSize(size, size);
-        if (!dot) return r;
+        r.setSize(Math.round(18 * dp), Math.round(18 * dp));
+        int i = Math.round(3 * dp);
+        if (!dot) {   // the ring alone, centered in the same 24 dp
+            android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {r});
+            l.setLayerInset(0, i, i, i, i);
+            return l;
+        }
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.OVAL);
         d.setColor(color);
-        android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {r, d});
-        int i = Math.round(5 * dp);
+        d.setSize(Math.round(8 * dp), Math.round(8 * dp));
+        android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {halo, r, d});
         l.setLayerInset(1, i, i, i, i);
+        int j = i + Math.round(5 * dp);
+        l.setLayerInset(2, j, j, j, j);
         return l;
     }
 
