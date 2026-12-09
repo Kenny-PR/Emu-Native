@@ -108,7 +108,10 @@ class Wiring(unittest.TestCase):
         self.assertIn('fitHero(', spot, 'the hero takes the room the facts and the strip leave')
         self.assertIn('GamePictures.banner(a, ', self.lib, 'the hero is the banner when the game has one')
         facts = method(self.lib, 'private void fillFacts(Cover k) {')
-        self.assertIn('if (view == HomeViews.SPOTLIGHT) {', facts, 'the state line names the publisher in Spotlight only')
+        self.assertIn('spotlight = view == HomeViews.SPOTLIGHT;', facts, 'Spotlight skips the state line: the hero pills say it')
+        self.assertIn('if (!spotlight && e != null && e.ms > 0) {', facts, 'Spotlight skips the play-time line too')
+        overlay = method(self.lib, 'private void heroOverlay(Cover k) {')
+        self.assertIn('PUi.joined(k.state, pub, HomeViews.played(', overlay, 'the first pill names the publisher too')
 
     def test_nlib_banner_refreshes_the_hero(self):
         hero = method(self.lib, 'private void setHero(Cover k, boolean fade) {')

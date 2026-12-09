@@ -2817,7 +2817,7 @@ public final class Library {
         }
     }
 
-    /** The hero's bottom scrim and its status pills, over its art: the state's line and the play time as glass pills, as the facts below say them */
+    /** The hero's bottom scrim and its status pills, over its art: the state's line and the play time as glass pills, now the only place that says them */
     private void heroOverlay(Cover k) {
         if (hero == null) return;
         if (heroScrim != null && heroScrim.getParent() instanceof ViewGroup) ((ViewGroup) heroScrim.getParent()).removeView(heroScrim);
@@ -2837,7 +2837,8 @@ public final class Library {
         dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
         if (!k.building && k.r.status() == READY && k.r.game != null) {
             long last = e != null && e.last > 0 ? e.last : k.r.used();
-            pills.addView(heroPill(PUi.joined(k.state, HomeViews.played(last, System.currentTimeMillis())), true));
+            String pub = k.r.title != null && k.r.title.base != null ? k.r.title.base.publisher : null;   // the publisher rides in the first pill: the facts below no longer say it
+            pills.addView(heroPill(PUi.joined(k.state, pub, HomeViews.played(last, System.currentTimeMillis())), true));
             any = true;
         }
         if (e != null && e.ms > 0) {
@@ -3061,7 +3062,7 @@ public final class Library {
         facts.removeAllViews();
         if (factsKeys != null && factsKeys != facts) factsKeys.removeAllViews();
         factsBuild = null;
-        boolean carousel = view == HomeViews.CAROUSEL, upright = heightDp() > widthDp();
+        boolean carousel = view == HomeViews.CAROUSEL, upright = heightDp() > widthDp(), spotlight = view == HomeViews.SPOTLIGHT;
         int along = carousel ? Gravity.CENTER_HORIZONTAL : Gravity.START;
         facts.setGravity(along);
         String p = k.primaryLabel(), q = k.secondLabel();
@@ -3078,31 +3079,25 @@ public final class Library {
         n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the strip says it
         facts.addView(n, PUi.wrap());
 
-        LinearLayout line = PUi.row(a);
+        LinearLayout line = PUi.row(a);   // in Spotlight it stays empty: the hero's pills say the state and the play time, and a wide screen's buttons still need this row
         line.setGravity(Gravity.CENTER_VERTICAL | along);
         int st = k.r.status();
-        if (!k.building && st == READY && k.found == null) {
-            ImageView ok = round(20, R.color.bn_leaf, 0, "check", R.color.bn_on_leaf);
-            LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(PUi.dp(a, 20), PUi.dp(a, 20));
-            olp.rightMargin = PUi.dp(a, 8);
-            ok.setElevation(0);
-            line.addView(ok, olp);
-        }
-        TextView sw = PUi.text(a, k.state, 15, k.stateColor, 600);
-        sw.setSingleLine(true);
-        sw.setEllipsize(TextUtils.TruncateAt.END);
-        if (view == HomeViews.SPOTLIGHT) {   // the state's line names the publisher too, as the game's page does; the other views keep theirs
-            String pub = k.r.title != null && k.r.title.base != null ? k.r.title.base.publisher : null;
-            if (pub != null && !pub.isEmpty()) {
-                SpannableString s = new SpannableString(PUi.joined(k.state, pub));   // the bar between the values, as PUi.joined draws it
-                s.setSpan(new ForegroundColorSpan(PUi.col(a, R.color.bn_text_2)), s.length() - pub.length(), s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                sw.setText(s);
+        if (!spotlight) {
+            if (!k.building && st == READY && k.found == null) {
+                ImageView ok = round(20, R.color.bn_leaf, 0, "check", R.color.bn_on_leaf);
+                LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(PUi.dp(a, 20), PUi.dp(a, 20));
+                olp.rightMargin = PUi.dp(a, 8);
+                ok.setElevation(0);
+                line.addView(ok, olp);
             }
+            TextView sw = PUi.text(a, k.state, 15, k.stateColor, 600);
+            sw.setSingleLine(true);
+            sw.setEllipsize(TextUtils.TruncateAt.END);
+            line.addView(sw, PUi.wrap());
+            if (k.ownBuild) factsBuild = sw;
         }
-        line.addView(sw, PUi.wrap());
-        if (k.ownBuild) factsBuild = sw;
         dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
-        if (!k.building && st == READY && k.r.game != null) {
+        if (!spotlight && !k.building && st == READY && k.r.game != null) {
             long last = e != null && e.last > 0 ? e.last : k.r.used();
             TextView when = PUi.text(a, HomeViews.played(last, System.currentTimeMillis()), 15, R.color.bn_text_2, 400);
             when.setSingleLine(true);
@@ -3116,7 +3111,7 @@ public final class Library {
         facts.addView(line, lineLp);
         if (dual) return;   // the bottom screen's card has the rest
 
-        if (e != null && e.ms > 0) {   // the play time, the numbers bold: its own line upright, on the state's line on a wide screen (room is in height there)
+        if (!spotlight && e != null && e.ms > 0) {   // the play time, the numbers bold: its own line upright, on the state's line on a wide screen (room is in height there); Spotlight's pills say it already
             TextView pt = playText(e);
             if (upright) {
                 pt.setGravity(along);
