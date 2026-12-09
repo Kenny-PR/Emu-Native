@@ -133,7 +133,8 @@ class Menus(unittest.TestCase):
 class Premium(unittest.TestCase):
     def test_the_menus_are_frosted_glass(self):
         gm = (INGAME / 'GameMenu.java').read_text(encoding='utf-8')
-        self.assertIn('sheet.setBackground(PUi.glass(c, 16))', gm, 'the game menu: frosted glass')
+        self.assertIn('sheet.setBackground(PUi.glassSheet(c, 16))', gm, 'the game menu: strong frosted glass')
+        self.assertNotIn('sheet.setBackground(PUi.glass(c, 16))', gm, 'the game menu sheet: no see-through glass')
         self.assertIn('version.setBackground(PUi.glass(c, 999))', gm, 'the version pill: glass')
         self.assertIn('static Drawable pillFor(Context c, Item it)', gm, 'Back to the game and Stop the game are pills')
         self.assertIn('if ("Back to the game".equals(it.title)) return PUi.glassTint(c, 999);', gm, 'Back to the game: purple glass')
@@ -144,17 +145,22 @@ class Premium(unittest.TestCase):
         self.assertIn('version.setBackground(PUi.glass(c, 999))', rows, "Game's version pill: glass")
         self.assertIn('it.pill = GameMenu.pillFor(getContext(), it);', rows, "Game's rows: the same pills")
         rail = (INGAME / 'Rail.java').read_text(encoding='utf-8')
-        self.assertIn('sheet.setBackground(dev.peanuts.ui.PUi.glass(c, 16))', rail, 'the quick menu: frosted glass')
+        self.assertIn('sheet.setBackground(dev.peanuts.ui.PUi.glassSheet(c, 16))', rail, 'the quick menu: strong frosted glass')
+        self.assertNotIn('sheet.setBackground(dev.peanuts.ui.PUi.glass(c, 16))', rail, 'the quick menu sheet: no see-through glass')
         self.assertIn('b.setBackground(dev.peanuts.ui.PUi.glass(c, 8))', rail, 'the header back button: a glass pill')
         self.assertIn('ic.setBackground(dev.peanuts.ui.PUi.glass(c, 12))', rail, 'each rail icon in a small glass square')
         panel = (LAUNCHER / 'SidePanel.java').read_text(encoding='utf-8')
-        self.assertIn('sh.setBackground(dev.peanuts.ui.PUi.glass(a, 16))', panel, 'the sheet: frosted glass')
+        self.assertIn('sh.setBackground(dev.peanuts.ui.PUi.glassSheet(a, 16))', panel, 'the sheet: strong frosted glass')
+        self.assertNotIn('sh.setBackground(dev.peanuts.ui.PUi.glass(a, 16))', panel, 'the sheet: no see-through glass')
         pp = (APP / 'main/java/dev/peanuts/ui/PanelPolish.java').read_text(encoding='utf-8')
         self.assertIn('GradientDrawable halo = new GradientDrawable();', pp, 'the chosen radio: a soft glow around its ring')
         self.assertIn('ring(dp, ACCENT, true)', pp, 'the chosen one: a yellow ring with its dot')
         pui = (APP / 'main/java/dev/peanuts/ui/PUi.java').read_text(encoding='utf-8')
         self.assertIn('public static GradientDrawable glassDanger(Context c, float radiusDp)', pui, 'the red glass, next to the purple one')
         self.assertIn('R.color.bn_danger', pui, "the danger colour is the palette's own, no new colour")
+        self.assertIn('public static GradientDrawable glassSheet(Context c, float radiusDp)', pui, 'the sheets over the game: their own strong glass')
+        self.assertIn('0xE6202124', pui, 'the sheet fill: the sheet dark at 90 %, so the game behind does not show through')
+        self.assertIn('0x47FFFFFF', pui, 'the sheet keeps the glass hairline')
 
 
 class Feel(unittest.TestCase):

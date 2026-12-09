@@ -73,6 +73,11 @@ public final class PUi {
         return round((col(c, R.color.bn_danger) & 0x00FFFFFF) | 0x33000000, dp(c, radiusDp), 0x47FFFFFF, dp(c, 1));
     }
 
+    /** A sheet over the live game: the sheet's own dark fill at 90 % with the glass hairline, so the game and its touch controls do not show through (a plain drawable cannot blur what is behind it, so the strong fill is the frost; Home and Settings keep the light glass, they sit over the dark gradient, not the game) */
+    public static GradientDrawable glassSheet(Context c, float radiusDp) {
+        return round(0xE6202124, dp(c, radiusDp), 0x47FFFFFF, dp(c, 1));
+    }
+
     /** A touch ripple in peel brown over a shape (the shape is its mask) */
     public static Drawable ripple(Context c, GradientDrawable shape) {
         GradientDrawable mask = new GradientDrawable();   // an opaque copy of the shape: a transparent button (QUIET) still shows its ripple

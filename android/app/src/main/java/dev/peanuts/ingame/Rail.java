@@ -56,7 +56,7 @@ public final class Rail {
         this.content = rows;
         sheet.removeAllViews();
         sheet.setOrientation(LinearLayout.HORIZONTAL);
-        sheet.setBackground(dev.peanuts.ui.PUi.glass(c, 16));   // frosted glass, the premium look
+        sheet.setBackground(dev.peanuts.ui.PUi.glassSheet(c, 16));   // strong frosted glass: the game and its controls must not show through
 
         box = new FrameLayout(c) {
             // Right from the rail goes into the rows beside it (the first one in sight), not to the header's Back (the nearer one by the default search)

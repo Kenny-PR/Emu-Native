@@ -100,7 +100,7 @@ public final class GameMenu extends FrameLayout {
 
         sheet = new LinearLayout(c);
         sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setBackground(PUi.glass(c, 16));   // frosted glass, the premium look
+        sheet.setBackground(PUi.glassSheet(c, 16));   // strong frosted glass: the game and its controls must not show through
         sheet.setElevation(Look.dp(c, 16));
         sheet.setPadding(Look.dp(c, 10), Look.dp(c, 12), Look.dp(c, 10), Look.dp(c, 10));
         sheet.setClickable(true);   // a touch on the sheet's empty part does not reach the scrim or the game
