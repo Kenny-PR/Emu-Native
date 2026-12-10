@@ -227,8 +227,8 @@ final class Overlay {
             else s.append(String.format(Locale.ROOT, "%.0f fps", rate[0]));
         }
         if (fps && fresh) line(s, String.format(Locale.ROOT, "%.1f ms", rate[2]));
-        if (fps && (rate[3] == 1 || rate[3] == 2)) line(s, "LSFG");
-        if (fps && rate[3] < 0) line(s, "no LSFG");
+        if (fps && (rate[3] == 1 || rate[3] == 2)) line(s, Native.frameGenEngine() == 1 ? "EmuFlow FG" : "LSFG");   // the engine in use (the own chain generates nothing in stage 1, so its fps line reads the same on both sides)
+        if (fps && rate[3] < 0) line(s, "no FG");
         if (gpu && fresh && rate[5] >= 0) line(s, String.format(Locale.ROOT, "GPU %.1f ms", rate[5]));
         if (cpu) caps(s);
         if (soc) dev.peanuts.overlay.SocTemp.append(s);   // PEANUTS: SoC temperature line (SocTemp)
