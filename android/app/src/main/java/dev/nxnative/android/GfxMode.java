@@ -37,9 +37,6 @@ final class GfxMode {
 
     static String name(int mode) { return mode == CUSTOM ? "Custom" : NAMES[mode]; }
 
-    /** A game without the row: its profile has a render_cfg row (its own Resolution and Upscaling quality), like ResScale */
-    static boolean hidden(String id) { return ResScale.hidden(id); }
-
     static boolean own(Context c, String id) { return Prefs.of(c).contains(Prefs.gameKey(KEY, id)); }
 
     /** The mode a game runs with, or Custom */
@@ -77,10 +74,9 @@ final class GfxMode {
         e.commit();
     }
 
-    /** The game's row in Picture, or null for a game without one */
+    /** The game's row in Picture */
     static Ui.Setting row(MainActivity a, Game g, Runnable done) {
         String id = g.titleId;
-        if (hidden(id)) return null;
         Ui.Setting s = new Ui.Setting(a, "⚡", "Graphics mode", v -> {
             int cur = infer(a, id);
             String[] labels = new String[NAMES.length + 1];
