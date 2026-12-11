@@ -10,6 +10,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Outline;
+import android.graphics.Paint;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewOutlineProvider;
@@ -157,6 +158,8 @@ public final class PrepareCover extends FrameLayout {
      */
     private static final class Peanut extends View {
         private final PeanutArt art = new PeanutArt();
+        private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int ringWidth, ringGap;
         private float open, shown;   // the progress asked for, and the one drawn (eased towards it)
         private float rock;
         private ValueAnimator anim;
@@ -164,6 +167,8 @@ public final class PrepareCover extends FrameLayout {
         Peanut(Context c) {
             super(c);
             setLayerType(LAYER_TYPE_SOFTWARE, null);   // clipPath of the halves, on every device
+            ring.setStyle(Paint.Style.STROKE); ring.setStrokeCap(Paint.Cap.ROUND); ring.setColor(0xFF8B7CFF);   // EMU NATIVE: the loading ring's lavender
+            ringWidth = PUi.dp(c, 4); ringGap = PUi.dp(c, 6);
         }
 
         void open(float p) { open = Math.max(0f, Math.min(1f, p)); if (anim == null) { shown = open; invalidate(); } }
@@ -190,6 +195,11 @@ public final class PrepareCover extends FrameLayout {
             float deg = 30f * swing * swing * (3 - 2 * swing);   // eased
             art.draw(c, crackT, swing, deg, 255);
             c.restore();
+            if (PeanutArt.EMU) {   // EMU NATIVE: a spinning ring around the logo while shaders load (indeterminate, one turn per rock cycle)
+                float r = 35 * s + ringGap;
+                ring.setStrokeWidth(ringWidth);
+                c.drawArc(getWidth() / 2f - r, getHeight() / 2f - r, getWidth() / 2f + r, getHeight() / 2f + r, (float) Math.toDegrees(rock), 270, false, ring);
+            }
         }
     }
 }
