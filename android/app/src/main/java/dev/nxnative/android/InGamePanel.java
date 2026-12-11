@@ -105,6 +105,7 @@ public final class InGamePanel {
         menu.items(rows, stop);
         menuRows = rows;
         menuStop = stop;
+        InGamePeanuts.attach(a); // the quick menu's Peanuts tab: this session measured, Battery target, Save guard
         // PEANUTS begin: amiibo (#582): the stand watched while the game is in front; its card and the quick menu's amiibo tab (dev.peanuts.amiibo.AmiiboWatch)
         dev.peanuts.amiibo.AmiiboWatch.attach(a, root, new dev.peanuts.amiibo.AmiiboWatch.Host() {
             @Override public boolean menuOpen() { SidePanel p = panel(a); return one() != null || p != null && p.isOpen() || menu != null && menu.isOpen(); }
