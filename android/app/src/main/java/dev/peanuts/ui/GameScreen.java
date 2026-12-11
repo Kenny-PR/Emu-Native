@@ -147,7 +147,7 @@ public final class GameScreen extends Presentation {
         stats.setVisibility(live ? android.view.View.VISIBLE : android.view.View.GONE);
         stats.setRunning(live);
         start.bind(name, icon);
-        start.status(starting ? "Starting the game" : loading ? "Starting the companion" : "Now playing");
+        start.status(loading ? "Starting the game" : "Now playing");
         if (grip != null) grip.setVisibility(!loading && !live && !off ? android.view.View.VISIBLE : android.view.View.GONE);
         start.quiet(!loading);
         start.setAnimating(loading);

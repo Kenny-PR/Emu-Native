@@ -276,7 +276,7 @@ Switch game of a game this app runs as its Nintendo Switch 2 Edition, the page s
 - A game whose profile needs no code of its own can also come with the releases' build kits, without an app update. It shows
   from the next start of the app.
 - If no version includes it, wait for a later version. Requests for new games, other versions or DLC are not taken as
-  issues: the [Supported games](../../../README.md#supported-games) list says what the app runs.
+  issues: the [Supported games](../../project/README.github.md#supported-games) list says what the app runs.
 
 How the three labels differ:
 
@@ -307,7 +307,7 @@ and the game comes back when a scan finds its file again.
 
 ### Which games are supported?
 
-The [Supported games](../../../README.md#supported-games) table of the project's README lists every game, with the game
+The [Supported games](../../project/README.github.md#supported-games) table of the project's README lists every game, with the game
 version each one builds. Settings › About › **Games** lists the games of the app you have installed. A game's page there has
 **What you need**, **How it runs**, **Supported** and **Known issues**.
 

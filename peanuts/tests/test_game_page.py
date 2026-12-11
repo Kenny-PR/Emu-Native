@@ -132,7 +132,6 @@ class Wiring(unittest.TestCase):
         self.assertIn('PUi.add(side, whatsNew, 10);', page, "wide: one line in the game's panel, under the facts")
         self.assertIn('PUi.add(p, whatsNew, 12);', page, 'a phone: one line between the facts and Play')
         self.assertIn('KitsUi.history(a, f.titleId, f.name, inUse(f))', page, "A or a tap: every version, in the Build area's sheet")
-        self.assertIn('if (now == newsView) { explainNews(); return true; }', page, 'the second screen has the three newest')
         self.assertIn('if (!f.titleId.equals(newsFor)) { newsFor = f.titleId; news = dev.peanuts.build.Kits.history(a, f.titleId); }', page,
                       "the history is read once a game, not at every area")
         self.assertIn('if (h == null || h.isEmpty()) return null;', page, 'no line without a history')

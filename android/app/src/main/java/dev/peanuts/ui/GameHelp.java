@@ -40,6 +40,7 @@ public final class GameHelp {
         m.put("Hidden layers off", "Skips layers the picture covers anyway. Faster; turn it off if something is missing from the picture.");
         m.put("Link Play", "Plays together with a PC that hosts the game.");
         m.put("Game language", "The language the game starts in. Default follows the phone's language where the game has it.");
+        m.put("Time of day", "The time of day the game sees. Some games change their events, shops and weather with it.");
         // Controls
         m.put("Rumble", "Lets this game rumble the controller, or the phone when no controller is connected.");
         m.put("Button mapping", "Which button of your controller presses which Switch button, for this game. Default follows Settings.");

@@ -110,8 +110,7 @@ class OneScreen(unittest.TestCase):
         for page, builder in (('MiiActivity.java', 'this::actions'), ('../users/PictureActivity.java', 'this::panel'), ('../users/WhoPlaysActivity.java', 'this::panel')):
             src = (self.MII / page).read_text(encoding='utf-8')
             self.assertIn('bottom.set(Bottom.onSecondScreen(this) ? ' + builder + ' : null)', src, page)
-        users = (USERS / 'UsersPage.java').read_text(encoding='utf-8')
-        self.assertIn("if (!Bottom.onSecondScreen(a)) return;   // one screen: the chosen user's box is in the page already", users)
+        # UsersPage has no second-screen guard: the fork removed the second screen, and the chosen user's box is in the page already
 
     def test_the_box_is_on_the_page(self):
         users = (USERS / 'UsersPage.java').read_text(encoding='utf-8')

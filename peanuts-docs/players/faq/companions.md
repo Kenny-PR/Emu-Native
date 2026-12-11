@@ -31,7 +31,7 @@ A game without a companion leaves the companion's place to the app's own pages o
 
 Open Settings › Screens › **Dual-screen companions**. It shows the catalog: **Your games** first, each with its
 companion or "No dual-screen companion for this game yet", then **For games you have not added yet**. The Companion
-column of the [supported games](../../../README.md#supported-games) table says which games are in the catalog.
+column of the [supported games](../../project/README.github.md#supported-games) table says which games are in the catalog.
 
 The catalog is read from the internet each time you open the page (**Refresh** reads it again), so it can change
 without an app update.

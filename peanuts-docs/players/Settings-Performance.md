@@ -8,6 +8,11 @@ Not every game shows every row. A row appears only when the game's profile has t
 
 ## Picture
 
+### Graphics mode
+- **What it does:** sets the resolution and upscaler together in one choice: **Speed** (0.5x, Bilinear), **Normal** (1x, SGSR 1), **Quality** (1.5x, SGSR 1). Picking a mode overwrites the Resolution and Upscaler rows' values; only the upscaler applies at once, the resolution applies after restarting the game.
+- **When to toggle:** Speed when the frame rate is too low, Quality when you have GPU time to spare and want a sharper picture.
+- **Default:** Normal, per game or as the global default.
+
 ### Resolution
 - **What it does:** sets the size of the picture the game draws. Which form you see depends on the game:
   - Most games: the window size, from the list **Original** (the game's own size), **Phone 1440p**, **Phone 1080p**, **Phone 720p**, **Phone 540p**, **Phone 480p**. Games that do not have the lever show no row.

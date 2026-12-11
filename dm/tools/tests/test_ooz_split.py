@@ -128,6 +128,7 @@ class Fallback(Env):
     """shader_split.main with split_once, the comparison and the writing stood in for"""
     def run_main(self, results, used=True, decoder=True, differs=None):
         import shader_split, ooz_split
+        shader_split.GAME = shader_split._game.load()   # GAME loads once at import: an earlier test may have loaded another game's profile (whose shader_versions make single_shader_version read the fake main)
         os.environ['DM_OODLE_OOZ'] = str(self.fake)
         os.environ['PN_REUSE_DIR'] = str(self.tmp / 'reuse'); os.makedirs(self.tmp / 'reuse', exist_ok=True)
         if decoder: os.environ.update(DM_UE_HOST=sys.executable, DM_UE_HOST_LIB='libgame.so', DM_UE_MODULES=str(self.tmp))

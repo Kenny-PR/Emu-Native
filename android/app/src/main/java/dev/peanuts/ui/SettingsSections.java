@@ -75,7 +75,7 @@ public final class SettingsSections {
                     new Group("TV", r("TV and monitors", "tv")),
                     new Group("Display", r("Screen rotation", "screen-landscape"), r("Keep the screen on while preparing", "awake"))),
             new Section("users", "Users", "user", "Who plays, and the Miis and amiibo games can use.",
-                    new Group("Users", r("Users", "user")),
+                    new Group("Users", r("Users", "user"), r("Add a user", "user")),
                     new Group("Miis", r("Miis", "mii")),
                     new Group("amiibo", r("amiibo", "amiibo"), r("amiibo pictures", "amiibo"))),
             new Section("app", "App", "settings", "How the app looks and feels, its pop-ups, its in-game panel, and its updates.",

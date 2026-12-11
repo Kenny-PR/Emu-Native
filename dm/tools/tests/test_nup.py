@@ -27,8 +27,11 @@ DLC = TID + 0x1001
 
 
 def have_zstd():
-    try: nup.zstd(); return True
-    except nup.Error: return False
+    # NupJvmTest runs nup_pack.py as `python -I`, which ignores PYTHONPATH and user site: only a zstd the isolated interpreter itself sees counts
+    # (backports.zstd in user site would make nup.zstd() succeed here yet fail there). Python 3.14's compression.zstd is stdlib, so it counts.
+    for code in ('import zstandard', 'from compression import zstd', 'from backports import zstd'):
+        if subprocess.run([sys.executable, '-I', '-c', code], capture_output=True).returncode == 0: return True
+    return False
 
 
 def npdm(tid):

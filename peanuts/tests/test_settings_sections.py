@@ -109,7 +109,7 @@ class Values(unittest.TestCase):
         """Each start of a value BY_VALUE knows is how Settings starts that row's value line (after an upstream change of that text the row would only
         keep the table's icon; this says so); a row with "on" and "off" has a switch"""
         rules = by_value()
-        self.assertGreaterEqual(len(rules), 4)
+        self.assertGreaterEqual(len(rules), 3)   # the fork removed the companion rules and upstream removed "Show / hide button": 3, not 4
         built = set(built_rows())
         src = ''.join((MAIN.parent / f).read_text(encoding='utf-8') for f in ('MainActivity.java', 'ScreenMode.java'))
         src += (UI / 'LibrarySettings.java').read_text(encoding='utf-8')
@@ -217,7 +217,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('facts.add(new String[] {"Games", String.valueOf(lib.gamesShown())});', page, "Library's card counts as Home's All and Rescan do")
         self.assertIn('if (!wide) h.addView(PUi.back(a, v -> { if (direct && !tablet) back(a); else toHub(); }));', between(page, 'private static View top(', '\n    }\n'))
         self.assertIn('if (wide || atHub || (direct && !tablet) || a != owner', between(page, 'public static boolean onBack(Activity a) {', '\n    }\n'))
-        self.assertIn('h.addView(PUi.back(a, v -> back(a)));', hub, "the cards' Back: Home")
+        self.assertIn('h.addView(PUi.iconButton(a, R.drawable.ic_back, "Back", PUi.Kind.GLASS, v -> back(a)));', hub, "the cards' Back: Home (the fork's glass button, not PUi.back)")
         self.assertNotIn('openDrawer', page)
         glance = between((UI / 'SettingsSections.java').read_text(encoding='utf-8'), 'private static final String[][] GLANCE = {', '};')
         built = set(built_rows())
@@ -243,7 +243,7 @@ class Lifetime(unittest.TestCase):
         held = re.findall(r'^    private static (?:final )?([\w.<>, ]+?) (\w+)(?: = [^;]+)?;', page, re.M)
         views = re.compile(r'\b(Activity|View|LinearLayout|Dialog|AlertDialog|CharSequence)\b')
         names = [n for t, n in held if views.search(t)]
-        self.assertGreaterEqual(len(names), 12, names)
+        self.assertGreaterEqual(len(names), 11, names)   # the drawer is gone by design (the overview hub has no drawer), so 11, not upstream's 12
         forget = between(page, 'static void forget(Activity a) {', '\n    }\n')
         for n in names:
             self.assertRegex(forget, r'\b' + n + r'(?: = null;|\.clear\(\);)', n + " still holds the gone activity's views")

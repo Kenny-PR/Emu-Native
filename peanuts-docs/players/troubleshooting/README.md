@@ -110,7 +110,7 @@ Open an [issue](https://github.com/igawa6/peanuts-native/issues/new/choose) and 
 | **Feature request** | One idea per post. Search first, and add a 👍 to an existing one. |
 | **Question, device report or development topic** | "Ask how something works, tell how a game runs on your device, or discuss how to build or contribute something". |
 
-Requests for new games, or for another version or DLC of a game, are not accepted as issues and are closed. The games and versions the app supports are in the README's [Supported games](../../../README.md#supported-games).
+Requests for new games, or for another version or DLC of a game, are not accepted as issues and are closed. The games and versions the app supports are in the README's [Supported games](../../project/README.github.md#supported-games).
 
 A companion's page that shows something wrong goes to the [companions' own issues](https://github.com/igawa6/eden-duo-companions/issues). A companion that does not install or start is a **Setup or app problem**.
 

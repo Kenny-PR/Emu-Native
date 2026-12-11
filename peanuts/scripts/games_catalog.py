@@ -32,7 +32,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[2]
 APP_COPY = 'android/app/src/peanuts/res/raw/peanuts_games.json'
 GAMES = 'peanuts/games.tsv'
-READMES = ('peanuts/docs/README.github.md',)
+READMES = ('peanuts-docs/project/README.github.md',)   # the Supported games table lives in the GitHub README, not the app's README
 TABLE_BEGIN = ('<!-- PEANUTS begin: the Supported games table, written by peanuts/scripts/games_catalog.py from peanuts/games.tsv, '
                'peanuts/release-titles.txt and the profiles. Edit peanuts/games.tsv, not this table -->')
 TABLE_END = '<!-- PEANUTS end: the Supported games table -->'

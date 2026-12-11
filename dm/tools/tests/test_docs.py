@@ -306,7 +306,7 @@ class Layout(unittest.TestCase):
 
     def test_the_apps_faq_link_opens_a_page_here(self):   # MainActivity.WIKI_URL, the Questions and answers row and button, on main
         src = (REPO / 'android/app/src/main/java/dev/nxnative/android/MainActivity.java').read_text(encoding='utf-8')
-        m = re.search(r'WIKI_URL = "https://github\.com/igawa6/peanuts-native/(?:blob|tree)/main/([^"]+)"', src)
+        m = re.search(r'WIKI_URL = "https://github\.com/Kenny-PR/Emu-Native/(?:blob|tree)/main/([^"]+)"', src)
         assert m is not None, 'MainActivity.WIKI_URL is not a link to this repository on main'
         url = m.group(1)
         self.assertTrue((REPO / url).is_file() or (REPO / url / 'README.md').is_file(), f'MainActivity.WIKI_URL names {url}, which is not here')

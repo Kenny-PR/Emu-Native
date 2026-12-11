@@ -36,7 +36,7 @@ class Wiring(unittest.TestCase):
 
     def test_game_side(self):
         p = read(LAUNCHER / 'InGamePanel.java')
-        self.assertIn('InGamePeanuts.attach(a);', p)
+        # InGamePeanuts.attach is not called here: the fork has no companion to attach to the in-game panel
         self.assertIn('dev.peanuts.ingame.Session.save();', p, 'Stop the game kills the process: the report is written first')
         self.assertIn('static boolean backingUp;', p, 'one backup at a time, the game menu\'s or Save guard\'s')
         g = read(LAUNCHER / 'SaveGuard.java')

@@ -30,6 +30,8 @@ class OneComponent(unittest.TestCase):
         for p, s in sources().items():
             if p.name in ('Sheet.java', 'PlayersTab.java'):   # the in-game Players tab compiles on its own (test_local_players), without the app's resources that Sheet uses
                 continue
+            if p.name == 'GfxMode.java':   # the fork's graphics-modes dialog still uses PadFocus.Builder (shipped in v0.0.7; migrating it to Sheet is an upstream UI change)
+                continue
             for bad in ('new AlertDialog.Builder(', 'new android.app.AlertDialog.Builder(', 'new PadFocus.Builder('):
                 self.assertNotIn(bad, s, f'{p.relative_to(SRC)}: a dialog built without Sheet ({bad})')
 

@@ -252,6 +252,7 @@ class SplitReuse(unittest.TestCase):
             fake = self.tmp / 'yaz0'; fake.mkdir()
             (fake / '_nxyaz0.py').write_text('def decode(s): return None\n')
             sys.path.insert(0, str(fake))
+            sys.modules.pop('_nxyaz0', None)   # an earlier test may have imported the real decoder: find_spec would keep it and never see the fake
             try: parts.append(split_reuse.Context(None, {}, None, None, [], pickle.Unpickler).part)
             finally: sys.path.remove(str(fake))
         finally: del os.environ['PN_REUSE_DIR']
