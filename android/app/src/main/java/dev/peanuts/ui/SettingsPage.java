@@ -330,7 +330,7 @@ public final class SettingsPage {
         c.addView(chevron(a));
         Runnable g = () -> {
             long n = Cracked.total(a);
-            line.setText(n > 0 ? AboutPage.number(n) + (n == 1 ? " peanut cracked" : " peanuts cracked") : SettingsSections.brief(s));
+            line.setText(n > 0 ? AboutPage.number(n) + (n == 1 ? " egg cracked" : " eggs cracked") : SettingsSections.brief(s));
             c.setContentDescription(s.label + ", Emu Native. " + line.getText());
         };
         g.run();

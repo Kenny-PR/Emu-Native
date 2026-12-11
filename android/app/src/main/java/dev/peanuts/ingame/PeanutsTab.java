@@ -28,7 +28,7 @@ import dev.peanuts.ui.GameStats;
 
 /**
  * The quick menu's Peanuts tab: what only Peanuts does, for the running game. From the top: this session (time, frame rate, power, battery and time left,
- * the SoC, the peanuts cracked), Battery target (three profiles and a play-time goal, Power), the bottom screen chosen live, Save guard (beta), Smoother next
+ * the SoC, the eggs cracked), Battery target (three profiles and a play-time goal, Power), the bottom screen chosen live, Save guard (beta), Smoother next
  * start (experimental, ShaderWatch) and the session report with Export and Share (Session). Built as the panel builds its own tabs (headings, notes, short
  * choices, check boxes, sliders), so PanelPolish gives it the menus' look; the session card and the report are its own. Its live lines refresh once a second,
  * only while the tab is in sight. dev.nxnative.android.ModsPanel puts it first on the rail and hands it the panel's box (InGamePeanuts.build).
@@ -175,7 +175,7 @@ public final class PeanutsTab extends LinearLayout {
         TextView played = text(a, 20, Look.TEXT, true);
         col.addView(played);
         top.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        // The peanuts cracked: the app's cracked peanut, small, and the count
+        // The eggs cracked: the app's emu disc, small, and the count
         LinearLayout nuts = new LinearLayout(a);
         nuts.setOrientation(HORIZONTAL);
         nuts.setGravity(Gravity.CENTER_VERTICAL);
@@ -195,7 +195,7 @@ public final class PeanutsTab extends LinearLayout {
             played.setText(GameStats.duration((int) (Session.playedMs() / 60000)));
             long total = dev.peanuts.ui.Cracked.total(a);
             count.setText(String.format(Locale.getDefault(), "%,d", total));
-            nuts.setContentDescription(total + " peanuts cracked");
+            nuts.setContentDescription(total + " eggs cracked");
             float f = Session.fps(), l = Session.low1(), w = Session.watts();
             fps[0].setText(Float.isNaN(f) ? NONE : String.format(Locale.ROOT, "%.0f", f));
             fps[1].setText(Float.isNaN(l) ? "" : String.format(Locale.ROOT, "1%% low %.0f", l));
