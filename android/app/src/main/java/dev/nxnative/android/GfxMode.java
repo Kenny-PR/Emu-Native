@@ -82,7 +82,7 @@ final class GfxMode {
             String[] labels = new String[NAMES.length + 1];
             labels[0] = "Default (Settings: " + name(inferGlobal(a)) + ")";
             for (int i = 0; i < NAMES.length; i++) labels[i + 1] = NAMES[i] + " (" + SHORT[i] + ")";
-            new PadFocus.Builder(a).setTitle("Graphics mode · " + g.name).setSingleChoiceItems(labels, own(a, id) ? (cur == CUSTOM ? -1 : cur + 1) : 0, (x, w) -> {
+            new dev.peanuts.ui.Sheet(a).setTitle("Graphics mode · " + g.name).setSingleChoiceItems(labels, own(a, id) ? (cur == CUSTOM ? -1 : cur + 1) : 0, (x, w) -> {
                 if (w == 0) clear(a, id); else apply(a, id, w - 1);
                 x.dismiss();
                 done.run();
@@ -98,7 +98,7 @@ final class GfxMode {
             int cur = inferGlobal(a);
             String[] labels = new String[NAMES.length];
             for (int i = 0; i < NAMES.length; i++) labels[i] = NAMES[i] + " (" + SHORT[i] + ")";
-            new PadFocus.Builder(a).setTitle("Graphics mode").setSingleChoiceItems(labels, cur == CUSTOM ? -1 : cur, (d, w) -> {
+            new dev.peanuts.ui.Sheet(a).setTitle("Graphics mode").setSingleChoiceItems(labels, cur == CUSTOM ? -1 : cur, (d, w) -> {
                 applyGlobal(a, w);
                 s[0].value(name(inferGlobal(a)));
                 d.dismiss();
