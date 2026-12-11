@@ -105,11 +105,15 @@ final class Updater {
 
     static final String PEANUTS_REPO = "igawa6/peanuts-native";   // PEANUTS: where the Peanuts app's releases are published
 
+    /** Whether this build is Emu Native, the fork (its own package beside the test app) */
+    private static boolean emuNative() { return BuildConfig.APPLICATION_ID.equals("dev.nxnative.android.emunative"); }   // EMU NATIVE
+
     /** The sources this app asks, in order: UpdateCheck.SOURCES in the release app, those update.txt names in a test app (none without it) */
     static List<UpdateCheck.Source> sources(Context c) {
         java.util.Map<String, String> o = override(c);
         List<UpdateCheck.Source> l = new ArrayList<>();
         if (o.isEmpty() && !BuildConfig.NX_PEANUTS_ID.isEmpty() && BuildConfig.APPLICATION_ID.equals("dev.nxnative.android.peanuts")) { l.add(UpdateCheck.github(PEANUTS_REPO)); return l; }   // PEANUTS: official APKs update the standard package; side-by-side builds need update.txt
+        if (o.isEmpty() && emuNative()) return UpdateCheck.SOURCES;   // EMU NATIVE: this fork's own releases (Kenny-PR/Emu-Native), asked like the Peanuts app asks its own
         if (o.containsKey("repo")) l.add(UpdateCheck.github(o.get("repo")));
         if (o.containsKey("forgejo")) l.add(UpdateCheck.forgejo(o.get("forgejo")));
         if (o.containsKey("dir")) l.add(UpdateCheck.github("test/test"));   // PEANUTS: a release in a folder (dev.peanuts.update.TestRelease)
@@ -349,7 +353,7 @@ final class Updater {
 
     private static dev.peanuts.update.Offer offer(UpdateCheck.Update u) {
         UpdateCheck.Source s = u.release.source;
-        return new dev.peanuts.update.Offer(u.tag(), UpdateCheck.text(u.version), u.release.body, u.apk.name, u.apk.url, u.apk.size, u.sha256, s.name, s.page, u.release.prerelease, url -> UpdateCheck.allowedAsset(url, s));
+        return new dev.peanuts.update.Offer(u.tag(), UpdateCheck.text(u.version), u.release.body, u.apk.name, u.apk.url, u.apk.size, u.sha256, s.name, s.page, u.release.prerelease && !emuNative(), url -> UpdateCheck.allowedAsset(url, s));   // EMU NATIVE: a pre-release is this fork's release, not a beta offer to drop
     }
 
     private static dev.peanuts.update.Updates.Source peanuts(Context c) {
@@ -370,7 +374,7 @@ final class Updater {
                 if (got.isEmpty() && wrong != null) throw wrong;
                 int[] cur = UpdateCheck.appVersion(version(app));
                 ownBeta = UpdateCheck.ownBeta(got, cur);
-                UpdateCheck.Update u = UpdateCheck.pickAll(got, cur, dev.peanuts.PeanutsPrefs.betaUpdates(app));
+                UpdateCheck.Update u = UpdateCheck.pickAll(got, cur, dev.peanuts.PeanutsPrefs.betaUpdates(app) || emuNative());   // EMU NATIVE: every release of this fork is a pre-release, so they count without the beta toggle
                 if (u != null) from = u.release.source;
                 return u == null ? null : offer(u);
             }

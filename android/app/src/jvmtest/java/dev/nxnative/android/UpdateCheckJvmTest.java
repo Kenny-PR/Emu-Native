@@ -102,10 +102,10 @@ public final class UpdateCheckJvmTest {
     static void sources(String fixture) throws java.io.IOException {
         eq(1, UpdateCheck.SOURCES.size(), "one source");
         eq("GitHub", GH.name, "GitHub first");
-        eq("https://api.github.com/repos/igawa6/peanuts-native/releases?per_page=10", GH.api, "GitHub's API");
+        eq("https://api.github.com/repos/Kenny-PR/Emu-Native/releases?per_page=10", GH.api, "GitHub's API");   // EMU NATIVE: this fork's repo
         eq("git.eden-emu.dev", FJ.name, "then the Forgejo mirror");
-        eq("https://git.eden-emu.dev/api/v1/repos/igawa6/peanuts-native/releases?limit=10", FJ.api, "Forgejo's API");
-        eq("https://git.eden-emu.dev/igawa6/peanuts-native/releases", FJ.page, "Forgejo's release page");
+        eq("https://git.eden-emu.dev/api/v1/repos/Kenny-PR/Emu-Native/releases?limit=10", FJ.api, "Forgejo's API");
+        eq("https://git.eden-emu.dev/Kenny-PR/Emu-Native/releases", FJ.page, "Forgejo's release page");
 
         // Forgejo's real answer (v0.2.0)
         String json = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(fixture)), java.nio.charset.StandardCharsets.UTF_8);
