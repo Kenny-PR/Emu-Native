@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/release-0.0.5-brightgreen"> <!-- PEANUTS -->
+  <img alt="status" src="https://img.shields.io/badge/release-0.0.7-brightgreen"> <!-- PEANUTS -->
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2013%2B-green">
 </p>
@@ -33,7 +33,7 @@ a game, tap Build, and play — everything happens on your phone.
 What we focus on is simple: more of your games working, and working well. The app's library shows every game that's
 supported — if you see it there, you can build it and play it.
 
-0.1.11 was checked on an AYN Thor (Adreno 740): the update kept every built game and setting and opened straight on Home. Tomodachi Life: Living the Dream was built on the phone, stopped, stayed stopped through a restart of the app, and then finished, and the build kit download, Build all and Free up space did what they say. <!-- PEANUTS: what this release was checked on -->
+0.2.0 was checked on an AYN Thor (Adreno 740): the update from 0.1.11 kept every built game and setting and opened straight on Home. Super Mario Odyssey and Mario Kart 8 Deluxe were built and played at 60 fps, the Controllers page and the on-screen controller worked, and the build kits came from the new kits-0.2 line.
 
 ## Features <!-- PEANUTS -->
 
@@ -52,7 +52,7 @@ What Emu Native has beyond running a game, and who made it. Everyone's work is u
 | App updates | A page with the whole notes, a download that goes on where it stopped, every failure in words, and a Changelog in Settings. Hotfix versions and a Beta channel: the update page marks a beta, and the switch works at once. | [davdxpx](https://github.com/davdxpx) | #1344, #1345, #1481, #1502 |
 | Build from the game page | Base, update and DLC as cards, the Builds page that follows every build, a percent that follows the time, Only while charging and Overnight. | [davdxpx](https://github.com/davdxpx) | #1037, #1039, #1131 |
 | Build kit versions | Every game's build kit says what each of its versions brought and who made it. | [davdxpx](https://github.com/davdxpx) | #1347 |
-| Build kits | Each game's tables as a signed kit with no code in it, fetched only once the player allows it, for an app of 35 MB instead of 86. | [davdxpx](https://github.com/davdxpx) | #1104, #1140, #1228, #1261 |
+| Build kits | Each game's tables as a signed kit with no code in it, fetched only once the player allows it, for an app of 35 MB instead of 86. From 0.2.0 each app line reads its own kits release, each kit names the oldest app that reads it, and an unsigned kit brings no code. | [davdxpx](https://github.com/davdxpx) | #1104, #1140, #1228, #1261, #1845, #2097, #2063 |
 | Build queue | Games build one after the other while you are away, wait for heat, battery and play, and a game that crashes, hangs or fills the storage never holds the next one. | [davdxpx](https://github.com/davdxpx) | #448, #555, #813 |
 | Building from .nsz and .xcz | Compressed files in the app and in the desktop builder, rebuilt below the reader. | [davdxpx](https://github.com/davdxpx) | #186 |
 | Cheats after a game update | A cheat file keeps working on a newer version of the game: each place is found again by the code around it and checked before a cheat writes there. | [davdxpx](https://github.com/davdxpx) | #677 |
@@ -60,6 +60,7 @@ What Emu Native has beyond running a game, and who made it. Everyone's work is u
 | Code mods with hooks | exlaunch modules start, their hooks work and the Mods card says so (Pokémon Compass), and Cobalt for Fire Emblem Engage gets an SD card and its plugins. | [davdxpx](https://github.com/davdxpx) | #1101, #1133, #1497 |
 | Companion versions | A page for each version with its notes as text, and a companion screen without system bars or a frozen Back. | [davdxpx](https://github.com/davdxpx) | #104, #191 |
 | Companions on every device | From the in-game menu, beside the game with a controller, on a TV, and Settings, Screens that fits the device. | [davdxpx](https://github.com/davdxpx) | #1134, #1146, #1200 |
+| Controllers | Each controller drawn as it really looks and live, every controller in one place with Test every button, and a Players window: the handheld is player 1, and a friend joins with L and R. | [davdxpx](https://github.com/davdxpx) | #2015, #2043, #2044 |
 | Crash-safe saves | A save is written in place with a recovery journal, and only changed files are copied. | [vhoxha08](https://github.com/vhoxha08) | #732, #733 |
 | CTGP Deluxe in Mario Kart 8 Deluxe | Converts the original download on the device: all 64 tracks, 16 extra cups beside the game's own, title screen, speedometer, second music, song titles, records and trophies of their own. Add again and a picked atmosphere folder never make a second copy. | [davdxpx](https://github.com/davdxpx) | #1135, #1256, #1489, #1493 |
 | DLC mods and the order of mods | A mod for a DLC changes that DLC, and you choose which mod wins. | [davdxpx](https://github.com/davdxpx) | #1091, #1253 |
@@ -79,29 +80,33 @@ What Emu Native has beyond running a game, and who made it. Everyone's work is u
 | Load NSP and XCI directly | Uncompressed files build and play in place, without a second copy. | [tapionallanaire](https://github.com/tapionallanaire) | #1183 |
 | Menu sounds | A soft tone for each step, choice and Play, with one switch shared with the in-game menus. | [davdxpx](https://github.com/davdxpx) | #1019 |
 | Mod kits | A ported mod's conversion as a signed kit with versions, What's new, Update and Go back, CTGP Deluxe first. | [davdxpx](https://github.com/davdxpx) | #1343 |
-| Peanuts Local | Local wireless play on the same Wi-Fi: the co-op module, the host's side, player IDs, rooms to host and join, the Players tab with Remove, and the guide. Big packets go over the room's own link, and every player runs on the host's clock, so phones with different screens stay in step. | [davdxpx](https://github.com/davdxpx) | #1221 to #1226, #1483, #1505 |
+| On-screen controller | Every button, stick and the D-pad on its own: drag it, size it from 0.5x to 4x, hide it or reset it, with touches that feel right between buttons and on the D-pad. A settings page with a live preview, a layout for each game, colours and a flat, bold look, sticks that sit under your thumb or turn the camera with a swipe, controls that hide while a controller is in use, Home, Capture and buttons that press several at once, a game's own settings, and layouts shared as .pnc files or brought over from RetroArch. | [davdxpx](https://github.com/davdxpx) | #2302, #2303, #2309, #2419 to #2423, #2426, #2427 |
+| Online play in the host | Mario Kart 8 Deluxe signs in, matches and finishes races on Nextendo Network, Animal Crossing: New Horizons signs in and hosts, each host's certificate pinned, and network waits that never hold the game's core. The Nextendo provider is switched off for now, since Nextendo has shut down its servers, and its code stays. | [elliott-groves](https://github.com/elliott-groves) | #2267 |
+| Peanuts Local | Local wireless play on the same Wi-Fi: the co-op module, the host's side, player IDs, rooms to host and join, the Players tab with Remove, and the guide. Big packets go over the room's own link, and every player runs on the host's clock, so phones with different screens stay in step. Just press Play, then make or join a room in the game, for every game Home shows. | [davdxpx](https://github.com/davdxpx) | #1221 to #1226, #1483, #1505, #1663, #2173 |
+| Peanuts Online | Online play on Nextendo Network with each user's own account. The game page and the quick menu's Online card say whether and as whom a game plays online, and your Nextendo friends, play history and what friends see are in the app. Mario Kart 8 Deluxe is the first game. The Nextendo provider is switched off for now, since Nextendo has shut down its servers, and its code stays. | [davdxpx](https://github.com/davdxpx) | #2267, #2269 to #2276 |
 | Play beside other apps' sound | Music or a video goes on while a game runs. | [beep124214eaw](https://github.com/beep124214eaw) | #819 |
-| Pop-ups | Short messages that slide in over the game and go on their own. | [davdxpx](https://github.com/davdxpx) | #1139 |
+| Pop-ups | Short messages that slide in over the game and go on their own, with a second line, ones that stay until you act, and the app's look. Every dialog has the same clean spacing and edges. | [davdxpx](https://github.com/davdxpx) | #1139, #1868, #2432, #2433 |
 | Save cheats as a ZIP | The cheats you added leave the app again, byte for byte, in the folders a Switch with Atmosphère reads. | [davdxpx](https://github.com/davdxpx) | #1330 |
 | Saves for each user | The Saves tab and Settings work on the save of the user you pick, and a save can be copied to another user. | [davdxpx](https://github.com/davdxpx) | #432, #442 |
-| Settings | Ten sections, one search, the bottom screen that explains each row, About with Peanuts cracked, and an icon of its own for every row and folder. | [davdxpx](https://github.com/davdxpx) | #312, #315, #405, #827, #1118 |
+| Settings | Ten sections, one search, the bottom screen that explains each row, About with Peanuts cracked, and an icon of its own for every row and folder. On a phone every section is on one screen with what it is set to. | [davdxpx](https://github.com/davdxpx) | #312, #315, #405, #827, #1118, #2359 |
 | Several game folders | Games, updates and DLC from the phone and the SD card in one library. | [davdxpx](https://github.com/davdxpx) | #696, #1024 |
+| Shader updates | After an app update, a game with a shader delta prepares only the shaders that changed: Tomodachi Life kept 14,271 of its 14,469 on an AYN Thor. | [davdxpx](https://github.com/davdxpx) | #1812, #2072 |
 | Share build log | One zip with everything a build left. | [davdxpx](https://github.com/davdxpx) | #139 |
 | Smooth Experience | Games start with their cover instead of logs and notices, and tester messages only in Developer view. | [davdxpx](https://github.com/davdxpx) | #852 |
 | Sort on Home | By last played, name, recently added and play time. | [intermission88](https://github.com/intermission88) | #557 |
-| Stats on the bottom screen | Play time, the stats page, its console mode and frame rate cap, and its new look. | [intermission88](https://github.com/intermission88) | #282, #289, #523, #955 to #957, #1410 |
+| Stats on the bottom screen | Play time, the stats page, its console mode and frame rate cap, its new look, frame generation's pill and a pause button. It follows the app's theme. | [intermission88](https://github.com/intermission88) | #282, #289, #523, #955 to #957, #1410, #1789, #1853, #2457 |
 | Swap screens | The game on the other display and the companion on the built-in one, also after Recents. | [davdxpx](https://github.com/davdxpx) | #136 |
 | The builder for PC, Mac and Linux | With packs on every thread on Windows, and Oodle and Unreal shaders on macOS and Apple Silicon. | [intermission88](https://github.com/intermission88) | #13, #70, #72, #328, #481, #889 |
 | The cover lifts into the game | It grows out of Home into the start screen. | [davdxpx](https://github.com/davdxpx) | #1099 |
 | The CRT filter | Scanlines, CRT and Curved CRT, live from the in-game menu. | [danielcamilo1](https://github.com/danielcamilo1) | #397 |
 | The launcher on the second screen | The focused game, its build or the logo on the bottom screen, with motion, a start page and the pad's buttons. | [davdxpx](https://github.com/davdxpx) | #94 |
 | The overlay | A live frame-time graph, 1% low and chip temperature. | [intermission88](https://github.com/intermission88) |  |
-| The overlay's pill | And an overlay that hides while the stats page shows, the in-game menu's look, and its settings on one row each. | [intermission88](https://github.com/intermission88) | #516, #538, #1201, #1419 |
-| Themes and pictures | Ten themes beside Classic over both screens, and a cover and banner of your own for every game. | [davdxpx](https://github.com/davdxpx) | #1095, #1107 |
+| The overlay's pill | And an overlay that hides while the stats page shows, the in-game menu's look, its settings on one row each, and the table in the same look. | [intermission88](https://github.com/intermission88) | #516, #538, #1201, #1419, #1658 |
+| Themes and pictures | Ten themes beside Classic over both screens, and a cover and banner of your own for every game. Themes can redesign almost every part of the app, with a Glass switch and the Lens look, and the bottom screen's start frame and stats follow the theme. | [davdxpx](https://github.com/davdxpx) | #1095, #1107, #1938, #2324, #2457 |
 | TV and monitors | A TV is never taken for the second screen, Play on the TV is a choice, and the AYN Odin 2's hidden screen is not used. | [davdxpx](https://github.com/davdxpx) | #407, #1217, #1342 |
 | Update found | A newer update or DLC beside a built game says so on its cover, and one tap builds it in. | [davdxpx](https://github.com/davdxpx) | #150 |
-| Users and Miis | Users with pictures, Miis drawn from your own firmware, an editor, import from other emulators, and the question Who's playing? at the start. | [davdxpx](https://github.com/davdxpx) | #321, #400 |
-| Xenoblade Chronicles | Definitive Edition, 2 and 3 on Android. | [tapionallanaire](https://github.com/tapionallanaire) | #639 to #642, #645 |
+| Users and Miis | Users with pictures, Miis drawn from your own firmware, an editor, import from other emulators, and the question Who's playing? at the start. Built for one screen and a controller, and a Mii editor with no dead ends. | [davdxpx](https://github.com/davdxpx) | #321, #400, #1809, #1903 |
+| Xenoblade Chronicles | Definitive Edition, 2 and 3 on Android. Xenoblade Chronicles 2 and Definitive Edition at 60 fps. | [tapionallanaire](https://github.com/tapionallanaire) | #639 to #642, #645, #1538, #1539 |
 
 <!-- PEANUTS end: the features -->
 
@@ -110,7 +115,8 @@ What Emu Native has beyond running a game, and who made it. Everyone's work is u
 ## What you need
 
 - An Android phone or handheld.
-- Android 13 or later, a Snapdragon GPU with Vulkan 1.3, and 12 GB of RAM or more. A Turnip Vulkan driver is
+- Android 13 or later, a Snapdragon GPU with Vulkan 1.3, and 12 GB of RAM recommended (less is fine
+  when the game runs fine on your phone). A Turnip Vulkan driver is
   recommended; the app can download one.
 - Android 12 (experimental): the app installs and opens, and the library, settings, imports and saves work, but games
   need Android 13. Starting a game says so. <!-- PEANUTS: Android 12 support (app only) -->
@@ -148,8 +154,11 @@ After an app update, rebuilding every game is strongly recommended: hold the cov
   and **Play** waits for it, so a modded save never opens without its mod. <!-- PEANUTS: issue #514 -->
 - **Saves**: back up, restore, import and **Delete save data** on the game's **Saves** tab.
 
-A game can also be built on a computer and pushed to the device: see [BUILDER.md](peanuts/docs/BUILDER.md). The builder is tested
-on macOS and Linux. <!-- PEANUTS: builder paragraph trimmed -->
+A game can also be built on a computer and copied to the device. On Windows and Linux,
+[Peanuts Native Builder](https://github.com/davdxpx/peanuts-native-builder), the official Peanuts Native Builder, does it
+in one window: drop the game on it, and it builds the game and copies it to the device over USB. Get it from its
+[latest release](https://github.com/davdxpx/peanuts-native-builder/releases/latest). On macOS a script does the
+same: see [BUILDER.md](peanuts-docs/development/BUILDER.md). <!-- PEANUTS: builder paragraph trimmed -->
 
 ## FAQ
 
@@ -167,7 +176,7 @@ More questions and troubleshooting: [FAQ.md](peanuts/docs/FAQ.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](peanuts/docs/CONTRIBUTING.md) for adding a game, fixing a bug and testing on a device. Run
+See [CONTRIBUTING.md](CONTRIBUTING.md) for adding a game, fixing a bug and testing on a device. Run
 `sh peanuts/scripts/install-hooks.sh` once after cloning.
 
 ## Credits and license
@@ -177,7 +186,8 @@ Emu Native is a fork of [Peanuts Native](https://github.com/igawa6/peanuts-nativ
 [nxnative](https://github.com/seedds/nxnative) by seedds (MIT). The companion runtime and package format come from
 [Eden Duo](https://github.com/igawa6/eden-duo).
 
-Some fixes are adapted from [nx2android](https://github.com/shirai91/nx2android) (MIT). Miis are drawn with
+Some fixes are adapted from [nx2android](https://github.com/shirai91/nx2android) (MIT). Cheat files use the `.mncf` format
+library of [Mistel](https://github.com/davdxpx/mistel) by davdxpx and the Mistel contributors (MIT). Miis are drawn with
 [vee](https://github.com/j0lol/vee) and [bcdec](https://github.com/iOrange/bcdec) (both MIT). Animal Crossing: New
 Horizons' 60 fps choice uses [ACNH 60 FPS + SpeedFix](https://github.com/tmouh/acnh-60fps) v1.4.5 by tmouh
 (CC BY-NC 4.0). Frame generation is ported from Eden and lsfg-vk. <!-- PEANUTS: credits trimmed 2026-12-01 -->
@@ -188,36 +198,40 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 
 <!-- PEANUTS begin: the contributors, written by peanuts/scripts/credits.py from peanuts/contributors.tsv. Edit that file, not this part -->
 
-#### [intermission88](https://github.com/intermission88)
+#### [@intermission88](https://github.com/intermission88) | Core team & community manager
 
-- **Brought to Emu Native:** 13 Sentinels: Aegis Rim, Advance Wars 1+2: Re-Boot Camp, Captain Toad: Treasure Tracker, Digimon Story Time Stranger, EA Sports FC 27, Kirby and the Forgotten Land, Kirby Star Allies, Kirby's Return to Dream Land Deluxe, LEGO 2K Drive, LEGO CITY UNDERCOVER, LEGO MARVEL Super Heroes, Mario Kart 8 Deluxe, Minecraft Dungeons II, STORY OF SEASONS: Grand Bazaar, Super Mario 3D World + Bowser's Fury, Super Mario RPG, Tetris Effect: Connected, Tomodachi Life: Living the Dream, WarioWare: Get It Together!
+- **Brought to Emu Native:** 13 Sentinels: Aegis Rim, Advance Wars 1+2: Re-Boot Camp, AO Tennis 2, Captain Toad: Treasure Tracker, Digimon Story Time Stranger, EA Sports FC 27, Kirby and the Forgotten Land, Kirby Star Allies, Kirby's Return to Dream Land Deluxe, LEGO 2K Drive, LEGO CITY UNDERCOVER, LEGO MARVEL Super Heroes, Mario Kart 8 Deluxe, Minecraft Dungeons II, STORY OF SEASONS: Grand Bazaar, Super Mario 3D World + Bowser's Fury, Super Mario RPG, Tetris Effect: Connected, Tomodachi Life: Living the Dream, WarioWare: Get It Together!
 - **The builder for PC, Mac and Linux:** With packs on every thread on Windows, and Oodle and Unreal shaders on macOS and Apple Silicon. (#13, #70, #72, #328, #481, #889)
-- **Stats on the bottom screen:** Play time, the stats page, its console mode and frame rate cap, and its new look. (#282, #289, #523, #955 to #957, #1410)
-- **The overlay's pill:** And an overlay that hides while the stats page shows, the in-game menu's look, and its settings on one row each. (#516, #538, #1201, #1419)
+- **Stats on the bottom screen:** Play time, the stats page, its console mode and frame rate cap, its new look, frame generation's pill and a pause button. It follows the app's theme. (#282, #289, #523, #955 to #957, #1410, #1789, #1853, #2457)
+- **The overlay's pill:** And an overlay that hides while the stats page shows, the in-game menu's look, its settings on one row each, and the table in the same look. (#516, #538, #1201, #1419, #1658)
 - **Sort on Home:** By last played, name, recently added and play time. (#557)
 - **Graphics:** The CRT filter's Dot matrix and LCD3x looks, and the filter on the bottom screen's companion too. (#1543, #1548)
-- **Project:** The guide for adding a game (`peanuts/docs/NEW-GAME.md`). (#34)
+- **Project:** The guide for adding a game (`peanuts-docs/development/NEW-GAME.md`). (#34)
 - **Graphics:** Multisample resolves into a smaller texture, Resolution scale for integer targets, images viewed in the format the shader declares, and movie colours by the stream. (#629, #734, #962, #1094)
 - **Speed:** Kirby and the Forgotten Land's frame limits on its own clock, caps for games that pace by whole refreshes, and a lock that can spin before it sleeps. (#624, #963, #992)
 - **Games:** LEGO MARVEL Super Heroes' streets, EA SPORTS FC 27's second controller, names in STORY OF SEASONS: Grand Bazaar, small Unreal heap blocks, and the release notes popup on Android 13. (#35, #551, #729)
 - **Tools:** The on-device packer keeps ptcl shaders, the Unreal shader step on exFAT drives, the NVN sampler builder's getters, and a title's icon beside its .nup. (#37, #38, #71, #268)
 - **The overlay:** A live frame-time graph, 1% low and chip temperature.
 - **Games:** Kirby's frame stalls through texture placement, Mario Kart 8 Deluxe packs with update 4.0.1, Tomodachi Life on the AYN Thor, Digimon Story Time Stranger's errors and Tetris Effect's launch crash. (#40, #86, #114)
+- **Games:** EA SPORTS FC 27's black pictures and its update at 60 fps, Frostbite games no longer held at 30 Hz, Minecraft Dungeons II's GPU hang at the boat, and AO Tennis 2's white crowd. (#2402, #2447, #2448, #2451, #2466)
 
-#### [davdxpx](https://github.com/davdxpx)
+#### [@davdxpx](https://github.com/davdxpx) | Co-maintainer & release manager
 
 - **Brought to Emu Native:** Tomodachi Life: Living the Dream
-- **Peanuts Local:** Local wireless play on the same Wi-Fi: the co-op module, the host's side, player IDs, rooms to host and join, the Players tab with Remove, and the guide. Big packets go over the room's own link, and every player runs on the host's clock, so phones with different screens stay in step. (#1221 to #1226, #1483, #1505)
+- **Peanuts Local:** Local wireless play on the same Wi-Fi: the co-op module, the host's side, player IDs, rooms to host and join, the Players tab with Remove, and the guide. Big packets go over the room's own link, and every player runs on the host's clock, so phones with different screens stay in step. Just press Play, then make or join a room in the game, for every game Home shows. (#1221 to #1226, #1483, #1505, #1663, #2173)
+- **Peanuts Online:** Online play on Nextendo Network with each user's own account. The game page and the quick menu's Online card say whether and as whom a game plays online, and your Nextendo friends, play history and what friends see are in the app. Mario Kart 8 Deluxe is the first game. The Nextendo provider is switched off for now, since Nextendo has shut down its servers, and its code stays. (#2267, #2269 to #2276)
+- **Controllers:** Each controller drawn as it really looks and live, every controller in one place with Test every button, and a Players window: the handheld is player 1, and a friend joins with L and R. (#2015, #2043, #2044)
 - **CTGP Deluxe in Mario Kart 8 Deluxe:** Converts the original download on the device: all 64 tracks, 16 extra cups beside the game's own, title screen, speedometer, second music, song titles, records and trophies of their own. Add again and a picked atmosphere folder never make a second copy. (#1135, #1256, #1489, #1493)
 - **amiibo:** A stand of the host's own with no keys, the amiibo area of a game's page with import, and the card, tab and show while a game looks for one. (#711 to #713, #1329)
 - **Home:** Five views, the phone dock, filter tabs only where there are games, Continue and New, the jump by letter, the tablet split, the pad's own buttons, and long libraries that stay quick. (#897, #1115)
-- **Themes and pictures:** Ten themes beside Classic over both screens, and a cover and banner of your own for every game. (#1095, #1107)
+- **Themes and pictures:** Ten themes beside Classic over both screens, and a cover and banner of your own for every game. Themes can redesign almost every part of the app, with a Glass switch and the Lens look, and the bottom screen's start frame and stats follow the theme. (#1095, #1107, #1938, #2324, #2457)
 - **Incremental builds:** Each stage of a phone build keeps what an earlier build made, by its exact inputs, checks a sample byte for byte and makes again only what changed, with a full check later while the phone charges. An Import again of Animal Crossing: New Horizons went from 7 min 31 s to 1 min 2 s on an AYN Thor. (#150)
 - **Faster shader split and rewrite:** Yaz0 in C (Mario Kart 8 Deluxe's split from 8:09 to 16 s on the phone), the walk of a .nup by its nodes, and the code rewrite on the fast cores. (#150)
 - **Build queue:** Games build one after the other while you are away, wait for heat, battery and play, and a game that crashes, hangs or fills the storage never holds the next one. (#448, #555, #813)
 - **Build from the game page:** Base, update and DLC as cards, the Builds page that follows every build, a percent that follows the time, Only while charging and Overnight. (#1037, #1039, #1131)
 - **Update found:** A newer update or DLC beside a built game says so on its cover, and one tap builds it in. (#150)
-- **Build kits:** Each game's tables as a signed kit with no code in it, fetched only once the player allows it, for an app of 35 MB instead of 86. (#1104, #1140, #1228, #1261)
+- **Build kits:** Each game's tables as a signed kit with no code in it, fetched only once the player allows it, for an app of 35 MB instead of 86. From 0.2.0 each app line reads its own kits release, each kit names the oldest app that reads it, and an unsigned kit brings no code. (#1104, #1140, #1228, #1261, #1845, #2097, #2063)
+- **Shader updates:** After an app update, a game with a shader delta prepares only the shaders that changed: Tomodachi Life kept 14,271 of its 14,469 on an AYN Thor. (#1812, #2072)
 - **Build kit versions:** Every game's build kit says what each of its versions brought and who made it. (#1347)
 - **From the big app to the small one:** Built games keep playing without a kit and without internet, and the first build asks in plain words. (#1346)
 - **Building from .nsz and .xcz:** Compressed files in the app and in the desktop builder, rebuilt below the reader. (#186)
@@ -238,11 +252,12 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 - **DLC mods and the order of mods:** A mod for a DLC changes that DLC, and you choose which mod wins. (#1091, #1253)
 - **In-game menus:** The game menu for the session, the quick menu with its tabs, two menus, one menu or the bottom screen, and a quick menu button of your own. (#678 to #680)
 - **Smooth Experience:** Games start with their cover instead of logs and notices, and tester messages only in Developer view. (#852)
-- **Pop-ups:** Short messages that slide in over the game and go on their own. (#1139)
+- **Pop-ups:** Short messages that slide in over the game and go on their own, with a second line, ones that stay until you act, and the app's look. Every dialog has the same clean spacing and edges. (#1139, #1868, #2432, #2433)
+- **On-screen controller:** Every button, stick and the D-pad on its own: drag it, size it from 0.5x to 4x, hide it or reset it, with touches that feel right between buttons and on the D-pad. A settings page with a live preview, a layout for each game, colours and a flat, bold look, sticks that sit under your thumb or turn the camera with a swipe, controls that hide while a controller is in use, Home, Capture and buttons that press several at once, a game's own settings, and layouts shared as .pnc files or brought over from RetroArch. (#2302, #2303, #2309, #2419 to #2423, #2426, #2427)
 - **The cover lifts into the game:** It grows out of Home into the start screen. (#1099)
 - **Game page:** The game at the left and its areas at the right, the same on phones, explained on the second screen, opened with a quick Y, with the shader update as one quiet line. (#445 to #447, #704, #840)
-- **Settings:** Ten sections, one search, the bottom screen that explains each row, About with Peanuts cracked, and an icon of its own for every row and folder. (#312, #315, #405, #827, #1118)
-- **Users and Miis:** Users with pictures, Miis drawn from your own firmware, an editor, import from other emulators, and the question Who's playing? at the start. (#321, #400)
+- **Settings:** Ten sections, one search, the bottom screen that explains each row, About with Peanuts cracked, and an icon of its own for every row and folder. On a phone every section is on one screen with what it is set to. (#312, #315, #405, #827, #1118, #2359)
+- **Users and Miis:** Users with pictures, Miis drawn from your own firmware, an editor, import from other emulators, and the question Who's playing? at the start. Built for one screen and a controller, and a Mii editor with no dead ends. (#321, #400, #1809, #1903)
 - **Saves for each user:** The Saves tab and Settings work on the save of the user you pick, and a save can be copied to another user. (#432, #442)
 - **First-run setup:** One question at a time, and the peanut cracks open as you go. After an update Set up works and built games stay, and a phone whose folder picker shows nothing has a way past. (#698, #1464, #1504)
 - **Several game folders:** Games, updates and DLC from the phone and the SD card in one library. (#696, #1024)
@@ -256,26 +271,33 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 - **TV and monitors:** A TV is never taken for the second screen, Play on the TV is a choice, and the AYN Odin 2's hidden screen is not used. (#407, #1217, #1342)
 - **Companion versions:** A page for each version with its notes as text, and a companion screen without system bars or a frozen Back. (#104, #191)
 - **App:** Covers that outlive their NSP, controller focus on Home's filters, dump folders in every layout, mod folders kept out of the library, builds known by their build, and a wrong keys file that changes nothing. (#101, #105, #171, #249, #404, #862)
+- **App:** The Games page in About with search and a page for each game, the quick menu's Peanuts tab, the PC link to the desktop builder, Add mod from the browser, the second screen's brightness, decrypted amiibo dumps with their game data, the SD card and USB folder picker, and pages without the status bar in landscape, and a frame rate cap list that before a game's first run shows only the caps it takes. A game without Display Fill says so. (#1768, #1776, #1777, #2017, #2064, #2098, #2299, #2431, #2424, #2068)
 - **Sound:** Sound that follows the game's pace, so games that slow down no longer drop it. (#399)
 - **Speed:** The GPU clock floor that reaches 8 Gen 2 and 8 Gen 3, and pipelines and transform feedback captures learned and made before the next start. (#457, #710)
 - **Graphics:** Breath of the Wild's blocky glow. (#178)
 - **Games:** Tomodachi Life: Living the Dream: its clock through sleep and restarts, and its boot crash. (#336, #345, #365)
 - **Issue forms and the game catalog:** Seven forms and the Supported games table from one source, kept up to date by themselves. (#175)
 - **Project:** Reviews of pull requests and answers to issues, the publishing checks in CI and for a contributor's clone, the pull request template, tests that never reach the real repository, the list of protected files, the launcher icon, and this list. (#102, #1111 to #1113, #1129, #1262, #1337)
+- **Games:** A fix for Hades on Android 15 and later, for Super Smash Bros. Ultimate's Adventure crash, and for the stall of games whose sound renderer has no effects. (#1905, #1917, #2016)
 
-#### [tapionallanaire](https://github.com/tapionallanaire)
+#### [@tapionallanaire](https://github.com/tapionallanaire) | Core team & backend developer
 
-- **Brought to Emu Native:** Batman: Arkham Knight, CRISIS CORE –FINAL FANTASY VII– REUNION, Double Dragon Revive, DRAGON QUEST VII Reimagined, FANTASIAN Neo Dimension, FANTASY LIFE i: The Girl Who Steals Time, Hogwarts Legacy, NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS, NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS (US release), The Legend of Heroes: Trails through Daybreak II, Trails in the Sky 1st Chapter, Trails in the Sky 2nd Chapter, Xenoblade Chronicles 2, Xenoblade Chronicles 3, Xenoblade Chronicles: Definitive Edition
+- **Brought to Emu Native:** Batman: Arkham Knight, CRISIS CORE –FINAL FANTASY VII– REUNION, Double Dragon Revive, DRAGON QUEST VII Reimagined, FANTASIAN Neo Dimension, FANTASY LIFE i: The Girl Who Steals Time, Hogwarts Legacy, NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS, NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS (US release), The Legend of Heroes: Trails beyond the Horizon, The Legend of Heroes: Trails through Daybreak II, Trails in the Sky 1st Chapter, Trails in the Sky 2nd Chapter, Xenoblade Chronicles 2, Xenoblade Chronicles 3, Xenoblade Chronicles: Definitive Edition
 - **Load NSP and XCI directly:** Uncompressed files build and play in place, without a second copy. (#1183)
 - **Guest Vulkan:** The presentation path for games that bring their own Vulkan renderer. (#996)
 - **EGL and OpenGL ES:** Forwarded on Android and shared with NVN, for STORM CONNECTIONS. (#843, #844, #847, #850, #853)
-- **Xenoblade Chronicles:** Definitive Edition, 2 and 3 on Android. (#639 to #642, #645)
+- **Xenoblade Chronicles:** Definitive Edition, 2 and 3 on Android. Xenoblade Chronicles 2 and Definitive Edition at 60 fps. (#639 to #642, #645, #1538, #1539)
 - **Graphics:** Texture and sampler handles against the executing pools, bindless handles from local memory, 64 KB packaged tiles, small layered targets that wait for their pipeline, cheaper texel buffers, and no NaN in FINAL FANTASY RESONANCE's light. (#567, #572, #785, #838, #1079, #1172)
 - **Games:** Hogwarts Legacy with its thermal cap and Hogsmeade at 60 fps, the Trails games, FANTASY LIFE i, Batman: Arkham Knight's roads, and groundwork for Trails beyond the Horizon and Borderlands 3. (#513, #580, #657, #1157 to #1159, #1173)
 - **Import:** An update that carries the whole game imports over a base without its own, and a game starts in a language it has. (#639, #881)
 - **Tools:** Readers for Level-5 and PH3 archives, the APK built on Windows, and the pull request readiness checks. (#54, #836, #1000, #1128)
 - **Games:** FINAL FANTASY TACTICS 1.2.0, Advance Wars 1+2's memory pool, the Unreal 4.27 allocator's page alignment, new versions of Trails in the Sky 1st Chapter and FANTASY LIFE i, and code builds and notes for DRAGON QUEST VII, CRISIS CORE and FANTASIAN. (#228, #231, #236, #575, #578, #579, #783, #800)
 - **Host:** Occlusion and flush options, and pausing a thread that waits inside the system. (#818, #1214)
+- **Graphics:** Integers read as floats on Qualcomm's driver, freed and overwritten textures in the GPU pool, compute storage images through uniform buffers, descriptors updated when an image is replaced mid-frame, copies clamped to their mip level, and occlusion counts from the first report. (#1536, #1737, #1738, #1794, #1873, #1874)
+- **Builds:** Shaders found in Unreal Engine 3 packages, Oodle LZNA and Bitknit streams, Visual Concepts 2K and RAGE archives and unencrypted PAK v9 caches, code areas that flush after their control section, and the first launch's shader parts from a stated depth mode. (#1411, #1412, #1537, #1759, #1801, #1877, #2094, #2096)
+- **Sound:** Audio paced to the frame rate cap with the same-core handoff on Android, and an audio clock that counts real time for a game that steps by measured time. (#1535, #1945)
+- **Host:** SDK 19's symbol lookup and the offline web page's answer. (#1739, #1872)
+- **Project:** Device evidence tiers for a game's pull request, and pr_ready checks the device runs a pull request links. (#2089, #2090)
 
 <details>
 <summary><b>g0giberry</b></summary>
@@ -287,6 +309,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 - **Controls:** Stick anti-deadzone. (#1055)
 - **Host:** Frame generation pacing, unmounting add-on content, an unfenced sync, and quieter logs. (#526, #528, #976, #1144)
 - **Games:** Hyrule Warriors: Age of Calamity finds its Expansion Pass.
+- **App:** The overlay shows the power draw on battery and the GPU's load and clock. (#1796)
 
 </details>
 
@@ -296,6 +319,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 [github.com/elliott-groves](https://github.com/elliott-groves)
 
 - **Tools:** Development builds beside the app. (#60)
+- **Online play in the host:** Mario Kart 8 Deluxe signs in, matches and finishes races on Nextendo Network, Animal Crossing: New Horizons signs in and hosts, each host's certificate pinned, and network waits that never hold the game's core. The Nextendo provider is switched off for now, since Nextendo has shut down its servers, and its code stays. (#2267)
 
 </details>
 
@@ -409,6 +433,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 - **App:** Home-screen shortcuts with the whole cover, Fill only where it works, and the console's own controls that stay connected. (#701, #874, #875)
 - **Tools:** Shader libraries only with the package they were built from, and the upstream marker check. (#690, #708)
 - **Builds:** Hades and the other games without shader_groups build again, Polish and Thai only for a game that can list them, and each version once in the issue forms. (#1465, #1467, #1468)
+- **Import:** A file that is no dump names itself on the card, a dump whose last entry only looks cut off imports, a meta NCA that does not read says why, and Display Fill follows the build of the card you opened. The importer's check reads only inside the block. (#1319, #1561, #1563, #1928, #1935)
 
 </details>
 
@@ -420,6 +445,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 - **Brought to Emu Native:** OCTOPATH TRAVELER II, TRIANGLE STRATEGY
 - **Tools:** The importer and large .nup files on macOS. (#549, #1053)
 - **Speed:** A game's own default frame rate at its start. (#1052)
+- **Host:** Saving no longer hangs in Breath of the Wild, Super Mario Odyssey and Super Mario 3D World, multisample depth resolves and image-store passes draw right, the frame step's state page sits where it fits, and file reads keep retrying while they make progress. (#299, #1361 to #1364, #1449)
 
 </details>
 
@@ -437,10 +463,12 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 
 [github.com/Alliance-Sky](https://github.com/Alliance-Sky)
 
-- **Brought to Emu Native:** OCTOPATH TRAVELER, Sea of Stars, Untitled Goose Game
+- **Brought to Emu Native:** Monster Hunter Stories 2: Wings of Ruin, OCTOPATH TRAVELER, Persona 4 Golden, Sea of Stars, Untitled Goose Game
 - **Graphics:** Dynamic state and push descriptors on Qualcomm's driver before 512.800, and background pipelines as a recommended setting. (#767, #907, #981)
 - **Speed:** Frame rates up to 120 fps in Sea of Stars and up to 60 in OCTOPATH TRAVELER, memory given back without stalls, and the memory saving mode only where it is needed. (#886, #937, #1194, #1239)
 - **Games:** Persona 4 Golden's Android results.
+- **Builds:** Unreal IoStore shader libraries streamed to disk, and shader results written once per batch. (#1743, #1744)
+- **Controls:** The inline keyboard takes UTF-8 text. (#2383)
 
 </details>
 
@@ -472,6 +500,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 
 - **Brought to Emu Native:** Battle Brothers, DEAD OR ALIVE Xtreme 3 Scarlet
 - **Tools:** KTGL archives that carry their index. (#1244)
+- **Games:** DEAD OR ALIVE Xtreme 3 Scarlet's render thread starts in the right order. (#2215)
 
 </details>
 
@@ -501,7 +530,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 
 [github.com/ridhanwara](https://github.com/ridhanwara)
 
-- **Brought to Emu Native:** MotoGP 25
+- **Brought to Emu Native:** DreadOut 2, MotoGP 25
 - **Graphics:** Block-compressed copies only when a read needs them. (#824)
 
 </details>
@@ -520,8 +549,11 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 
 [github.com/Filip722](https://github.com/Filip722)
 
-- **Brought to Emu Native:** Bluey: The Videogame, K-Pop Rising - Dream to Shine, Mighty Morphin Power Rangers: Rita's Rewind, Paper Mario: The Thousand-Year Door
+- **Brought to Emu Native:** Bluey: The Videogame, Donkey Kong Country: Tropical Freeze, Doraemon Story of Seasons, Doraemon Story of Seasons: Friends of the Great Kingdom, K-Pop Rising - Dream to Shine, Katamari Damacy REROLL, Mario vs. Donkey Kong, Mighty Morphin Power Rangers: Rita's Rewind, Once Upon a Katamari, Paper Mario: The Thousand-Year Door, Story of Seasons: A Wonderful Life, Story of Seasons: Friends of Mineral Town, We Love Katamari REROLL + Royal Reverie
 - **Speed:** Attachment checks reused within a draw, and descriptor updates only for what was removed. (#1054, #1059)
+- **App:** The library keeps its place, its cover and the controller's focus when you come back from a game's page. (#1912)
+- **Builds:** Needle shaders read from PACx405 archives.
+- **Graphics:** Pokémon Sword's opening crowd at 60 fps, and compressed render targets past 16 shapes. (#2209, #2382)
 
 </details>
 
@@ -534,6 +566,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 - **Graphics:** Virtual-pool buffers across the GPU and CPU paths. (#883)
 - **Host:** The two-part gesture call. (#912)
 - **Games:** Mega Man Star Force Legacy Collection's launch crash in 0.1.10. (#1527)
+- **Builds:** Oodle Kraken streams with up to 63 entropy arrays, and games made of several programs as one card. (#2368, #2370)
 
 </details>
 
@@ -551,9 +584,10 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 
 [github.com/rossmessing](https://github.com/rossmessing)
 
-- **Brought to Emu Native:** BALL x PIT, Broforce, Dead Cells, Hollow Knight, Hollow Knight: Silksong, Pepper Grinder
+- **Brought to Emu Native:** BALL x PIT, Broforce, Brotato, Dead Cells, Hollow Knight, Hollow Knight: Silksong, Iconoclasts, Inscryption, Is This Seat Taken?, Pepper Grinder, TUNIC
 - **Import:** Good dumps with unused hash levels are no longer called damaged. (#1149)
 - **Host:** Touch history as on the console, the window's origin, the .hvp shader reader (groundwork for Brotato), and a game's own error text that no longer keeps the log open. (#1062, #1274 to #1276)
+- **Tools:** The control interface asks a game to stop itself, and answers the in-game menus question. (#2304, #2305)
 
 </details>
 
@@ -583,7 +617,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 
 [github.com/aaron4567891-prog](https://github.com/aaron4567891-prog)
 
-- **Brought to Emu Native:** Donkey Kong Country Returns HD, Mario & Luigi: Brothership
+- **Brought to Emu Native:** Crash Bandicoot 4: It's About Time, Donkey Kong Country Returns HD, Mario & Luigi: Brothership
 - **Host:** Movies in decode order with low latency, and Pokémon Scarlet and Violet's pace. (#998, #1308)
 - **Mods:** More memory for large mods in Pokémon Shining Pearl. (#1007)
 - **Tools:** Groundwork for Spyro Reignited Trilogy. (#1309, #1310)
@@ -596,6 +630,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 [github.com/delusional-png](https://github.com/delusional-png)
 
 - **Brought to Emu Native:** Dispatch
+- **Mods:** A code mod whose rtld sits beside main is taken whole. (#2116)
 
 </details>
 
@@ -626,6 +661,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 - **Speed:** The Vulkan replay's hot paths, and a frame rate cap that holds at once when it changes. (#1248, #1254)
 - **Controls:** Rumble, and the focus after pause and continue. (#1245, #1246)
 - **Games:** Pokémon Legends: Z-A's physics timing. (#1247)
+- **App:** Home's split pane stays at the top through a theme switch. (#2123)
 
 </details>
 
@@ -653,6 +689,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 
 [github.com/bombastompa](https://github.com/bombastompa)
 
+- **Brought to Emu Native:** Monster Hunter Rise
 - **Graphics:** Combined-handle tables beyond 32 entries. (#1167)
 - **Tools:** Compressed Retro shader records (Metroid Prime). (#1163)
 
@@ -691,7 +728,9 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 
 [github.com/ltkien0105](https://github.com/ltkien0105)
 
+- **Brought to Emu Native:** Ori and the Blind Forest: Definitive Edition
 - **Graphics:** Shader keys of copied programs and blending that keeps no NaN (Ori and the Will of the Wisps). (#914, #1211)
+- **Tools:** bananative.ps1 hands a whole word to the tool. (#1633)
 
 </details>
 
@@ -719,6 +758,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 [github.com/beep124214eaw](https://github.com/beep124214eaw)
 
 - **Play beside other apps' sound:** Music or a video goes on while a game runs. (#819)
+- **Graphics:** Occlusion queries finish on the completion thread. (#2390)
 
 </details>
 
@@ -754,6 +794,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 
 [github.com/jhuerta27](https://github.com/jhuerta27)
 
+- **Brought to Emu Native:** Mario + Rabbids Kingdom Battle
 - **Games:** Mario + Rabbids Kingdom Battle's Android results. (#1238)
 
 </details>
@@ -781,7 +822,7 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 
 [github.com/Shape6253](https://github.com/Shape6253)
 
-- **Tools:** ZIP packages with mixed path separators. (#1268)
+- **Tools:** ZIP packages with mixed path separators. NeoStation artwork for Switch games, and short tools and deferred Prepare starts one at a time. (#1268, #1434, #2296)
 
 </details>
 
@@ -808,7 +849,121 @@ Everyone who brought code, games and tools to Emu Native, with what they made. T
 
 [github.com/virizar](https://github.com/virizar)
 
+- **Brought to Emu Native:** Mario Tennis Aces
 - **Host:** Movies of older SDK 4 games. (#1302)
+
+</details>
+
+<details>
+<summary><b>JosiahHumphrey</b></summary>
+
+[github.com/JosiahHumphrey](https://github.com/JosiahHumphrey)
+
+- **Brought to Emu Native:** Steven Universe: Save the Light, Steven Universe: Unleash the Light
+
+</details>
+
+<details>
+<summary><b>pd-phuc</b></summary>
+
+[github.com/pd-phuc](https://github.com/pd-phuc)
+
+- **Brought to Emu Native:** Melatonin
+
+</details>
+
+<details>
+<summary><b>murizada1</b></summary>
+
+[github.com/murizada1](https://github.com/murizada1)
+
+- **Brought to Emu Native:** Batman: Arkham Asylum, Burnout Paradise Remastered, Outer Wilds
+- **Graphics:** Room past the command encoder's ring for Qualcomm's driver. (#2372)
+
+</details>
+
+<details>
+<summary><b>trustworthytroi</b></summary>
+
+[github.com/trustworthytroi](https://github.com/trustworthytroi)
+
+- **Brought to Emu Native:** INSIDE
+
+</details>
+
+<details>
+<summary><b>Coolaaron88</b></summary>
+
+[github.com/Coolaaron88](https://github.com/Coolaaron88)
+
+- **Brought to Emu Native:** Rhythm Heaven Groove
+
+</details>
+
+<details>
+<summary><b>Kyss007</b></summary>
+
+[github.com/Kyss007](https://github.com/Kyss007)
+
+- **Brought to Emu Native:** Mario vs. Donkey Kong
+- **Games:** Updates for Pikmin 4 (2.0.0), Super Mario Odyssey (1.3.0) and Super Mario Bros. Wonder (1.2.0), and Mario vs. Donkey Kong checked on Android. (#2192, #2194, #2216, #2243)
+
+</details>
+
+<details>
+<summary><b>stiben7</b></summary>
+
+[github.com/stiben7](https://github.com/stiben7)
+
+- **Brought to Emu Native:** Monster Hunter Rise
+- **Controls:** The text input box: the game's A confirms and its B cancels. (#1234)
+- **Graphics:** A storage buffer over several runs of a pool is bound as one. (#2398)
+
+</details>
+
+<details>
+<summary><b>KylerN45</b></summary>
+
+[github.com/KylerN45](https://github.com/KylerN45)
+
+- **Brought to Emu Native:** DRAGON QUEST I & II HD-2D Remake
+- **Speed:** Patches that only limit the frame rate follow the cap you picked. (#1550)
+
+</details>
+
+<details>
+<summary><b>giftederic</b></summary>
+
+[github.com/giftederic](https://github.com/giftederic)
+
+- **Brought to Emu Native:** DRAGON QUEST I & II HD-2D Remake
+
+</details>
+
+<details>
+<summary><b>tarikbc</b></summary>
+
+[github.com/tarikbc](https://github.com/tarikbc)
+
+- **Saves:** Import save finds the game's save inside a Switch emulator's save folder. (#1286)
+
+</details>
+
+<details>
+<summary><b>FrenklinFish</b></summary>
+
+[github.com/FrenklinFish](https://github.com/FrenklinFish)
+
+- **Games:** DRAGON BALL FighterZ builds update 1.33 and draws at your screen's shape, its UI laid out for it. (#1521)
+
+</details>
+
+<details>
+<summary><b>IbrahimMohamedAbouHalima</b></summary>
+
+[github.com/IbrahimMohamedAbouHalima](https://github.com/IbrahimMohamedAbouHalima)
+
+- **Controls:** Sticks under your thumb and a camera that turns with a swipe on the on-screen controller. (#2421)
 
 </details>
 

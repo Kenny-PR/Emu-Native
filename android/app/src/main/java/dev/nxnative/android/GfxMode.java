@@ -37,9 +37,6 @@ final class GfxMode {
 
     static String name(int mode) { return mode == CUSTOM ? "Custom" : NAMES[mode]; }
 
-    /** A game without the row: its profile has a render_cfg row (its own Resolution and Upscaling quality), like ResScale */
-    static boolean hidden(String id) { return ResScale.hidden(id); }
-
     static boolean own(Context c, String id) { return Prefs.of(c).contains(Prefs.gameKey(KEY, id)); }
 
     /** The mode a game runs with, or Custom */
@@ -77,16 +74,15 @@ final class GfxMode {
         e.commit();
     }
 
-    /** The game's row in Picture, or null for a game without one */
+    /** The game's row in Picture */
     static Ui.Setting row(MainActivity a, Game g, Runnable done) {
         String id = g.titleId;
-        if (hidden(id)) return null;
         Ui.Setting s = new Ui.Setting(a, "⚡", "Graphics mode", v -> {
             int cur = infer(a, id);
             String[] labels = new String[NAMES.length + 1];
             labels[0] = "Default (Settings: " + name(inferGlobal(a)) + ")";
             for (int i = 0; i < NAMES.length; i++) labels[i + 1] = NAMES[i] + " (" + SHORT[i] + ")";
-            new PadFocus.Builder(a).setTitle("Graphics mode · " + g.name).setSingleChoiceItems(labels, own(a, id) ? (cur == CUSTOM ? -1 : cur + 1) : 0, (x, w) -> {
+            new dev.peanuts.ui.Sheet(a).setTitle("Graphics mode · " + g.name).setSingleChoiceItems(labels, own(a, id) ? (cur == CUSTOM ? -1 : cur + 1) : 0, (x, w) -> {
                 if (w == 0) clear(a, id); else apply(a, id, w - 1);
                 x.dismiss();
                 done.run();
@@ -102,7 +98,7 @@ final class GfxMode {
             int cur = inferGlobal(a);
             String[] labels = new String[NAMES.length];
             for (int i = 0; i < NAMES.length; i++) labels[i] = NAMES[i] + " (" + SHORT[i] + ")";
-            new PadFocus.Builder(a).setTitle("Graphics mode").setSingleChoiceItems(labels, cur == CUSTOM ? -1 : cur, (d, w) -> {
+            new dev.peanuts.ui.Sheet(a).setTitle("Graphics mode").setSingleChoiceItems(labels, cur == CUSTOM ? -1 : cur, (d, w) -> {
                 applyGlobal(a, w);
                 s[0].value(name(inferGlobal(a)));
                 d.dismiss();
