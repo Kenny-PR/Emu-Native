@@ -68,7 +68,7 @@ public final class SettingsHelp {
         put(m, "Keep the screen on while preparing", "Keeps the screen on while Home shows a game being prepared. Some phones stop a job once the screen goes off.", "On");
         // Users
         put(m, "Users", "The console's users, each with saves of their own, and the one games start with.", "Player");
-        put(m, "Add a user", "Adds another user to the console, each with saves of their own.", null);
+        put(m, "Add a user", "Adds another user, each with saves of their own.", null);
         put(m, "Miis", "Make Miis of your own. Games that ask for a Mii list them as the console's.", null);
         put(m, "amiibo", "Lets games find your amiibo on Peanuts' own stand, no figure or keys needed. Off, a game finds no amiibo, as before. A game's own amiibo switch in its Game options comes first. From the next start.", "Off");
         put(m, "amiibo pictures", "Turning this on downloads each amiibo's picture from AmiiboAPI on GitHub (raw.githubusercontent.com) when a page shows it, while amiibo is on, and keeps it on this device. Off, the app downloads nothing for amiibo and shows its own card.", "Off");
