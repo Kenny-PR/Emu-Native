@@ -86,6 +86,7 @@ static struct {
     vka_img *out[LSFG_MAX_GENERATIONS]; VkImageView out_view[LSFG_MAX_GENERATIONS];
     VkCommandPool pool; struct { VkCommandBuffer cb; VkFence fence; vka_img *held; } fr[NFG]; unsigned fi;
     lsfg_pacer pacer; uint64_t count; uint32_t warm_streak; size_t prev_ng;   // PEANUTS(upstream-candidate): prev_ng
+    uint32_t idle_streak; int shared_idle;   // EMU NATIVE: consecutive ng=0 frames, and the own chain's shared passes are being skipped (below)
     double out_period, longer_since;   // the output period the window's frame rate is set for, and since when a longer one is wanted
 } F;
 
@@ -142,6 +143,8 @@ static void teardown(void) {
         F.out[i] = NULL;
     }
     lsfg_pacer_reset(&F.pacer); F.count = 0; F.warm_streak = 0; F.prev_ng = 0; F.out_period = 0; F.longer_since = 0;   // PEANUTS(upstream-candidate)
+    F.idle_streak = 0; F.shared_idle = 0;   // EMU NATIVE
+    for (int i = 0; i < NFG; i++) vka_gp_fg_collect(i);   // EMU NATIVE: the queue is idle above, so a pending profile can be read
 }
 
 // An output as a vka_img, so the present shows it as it shows the window texture (blit or the rotated copy) and keeps it alive while it reads it
@@ -345,6 +348,29 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
       }
       was_thr = po.throttled; }
 
+    // EMU NATIVE begin: the own chain's shared passes (luma pyramid, motion search, still mask: most of its GPU cost) ran every frame, even when
+    // nothing was generated (a game at native 60, a menu at refresh rate, below the minimum fps), where LSFG runs its shared passes only while warm.
+    // After 30 consecutive ng=0 frames they are skipped until generation is wanted again. The input copy still runs every frame, so the two input
+    // slots always hold the last two game frames; on the first frame generation is wanted again the shared passes run but nothing is generated
+    // that frame, so no generated frame ever reads the stale motion_prev the skip left behind (that frame's shared run refreshes it, and the next
+    // frame generates from a consecutive pair with fresh predictors, exactly as without the skip). One frame later back to generating, nothing
+    // else changes. A dump (DM_LSFG_DUMP) keeps the shared passes running, so its images are this frame's
+    int run_shared = 1;
+    if (own) {
+        if (ng > 0) {
+            F.idle_streak = 0;
+            if (F.shared_idle) {
+                F.shared_idle = 0; ng = 0; F.pacer.issued = 0;   // the resume frame: shared runs, generation waits one frame (above)
+                static int nres; if (nres++ < 4) VLOG("frame generation: EmuFlow shared passes resumed after skipping, generating from the next frame");
+            }
+        } else if (F.shared_idle) run_shared = 0;
+        else if (++F.idle_streak >= 30 && !VKA_ENV("DM_LSFG_DUMP", 0)) {
+            F.shared_idle = 1; run_shared = 0;
+            static int nidle; if (nidle++ < 4) VLOG("frame generation: EmuFlow not generating for 30 frames, shared passes skipped until it does");
+        }
+    }
+    // EMU NATIVE end
+
     unsigned k = F.fi++ % NFG;
     if (!F.fr[k].cb) {
         if (!F.pool) { VkCommandPoolCreateInfo pi = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, .queueFamilyIndex = V.qf}; vk.vkCreateCommandPool(V.dev, &pi, NULL, &F.pool); }
@@ -353,11 +379,13 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         vk.vkAllocateCommandBuffers(V.dev, &ai, &F.fr[k].cb); vk.vkCreateFence(V.dev, &fi, NULL, &F.fr[k].fence);
     }
     vk.vkWaitForFences(V.dev, 1, &F.fr[k].fence, VK_TRUE, UINT64_MAX);
+    vka_gp_fg_collect((int)k);   // EMU NATIVE: this slot's profiled frame is done (DM_VK_GPUPROF, vka_gprof.c)
     if (F.fr[k].held) { vka_tex_drop(F.fr[k].held); F.fr[k].held = NULL; }
     vk.vkResetFences(V.dev, 1, &F.fr[k].fence);
     VkCommandBuffer cb = F.fr[k].cb; vk.vkResetCommandBuffer(cb, 0);
     VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
     vk.vkBeginCommandBuffer(cb, &bi);
+    vka_gp_fg_begin(cb, (int)k, count, own, (int)ng, run_shared);   // EMU NATIVE: DM_VK_GPUPROF per-pass timing (vka_gprof.c)
     vka_barrier(cb);   // the replay's writes to the window texture, and the presents still reading the outputs (earlier submissions)
     VkImage input = own ? fg_chain_input(F.own, count) : lsfg_chain_input(F.chain, count);
     if (wv) {   // the same rectangle as the blit (1:1, no flip), without the read in the image's format
@@ -367,11 +395,13 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{cx, cy, 0}, {cx + cw, cy + ch, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {cw, ch, 1}}};
         vk.vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
     }
-    if (own) fg_chain_shared(F.own, cb, count);   // the luma pyramid, motion search and still mask, every frame
+    if (vka_gp_fg_active) vka_gp_fg_mark(cb, 50);   // EMU NATIVE: the input copy done
+    if (own) { if (run_shared) fg_chain_shared(F.own, cb, count); }   // EMU NATIVE: the luma pyramid, motion search and still mask, skipped while idle (above)
     else if (warm) lsfg_chain_shared(F.chain, cb, count);
     if (own) for (size_t g = 0; g < ng; g++) fg_chain_generate(F.own, cb, count, ng, g);
     else for (size_t g = 0; g < ng; g++) lsfg_chain_generate(F.chain, cb, count, ng, g);
     vka_barrier(cb);   // the outputs for the presents after this
+    vka_gp_fg_end(cb, (int)k);   // EMU NATIVE
     vk.vkEndCommandBuffer(cb);
     VkPipelineStageFlags st = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
     VkTimelineSemaphoreSubmitInfo ti = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, .waitSemaphoreValueCount = 1, .pWaitSemaphoreValues = &fence};

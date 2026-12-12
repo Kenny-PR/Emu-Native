@@ -343,6 +343,7 @@ void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count) {
         vk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->luma_pass.pl, 0, 1, &c->luma_sets[l][slot], 0, NULL);
         vk.vkCmdPushConstants(cb, c->luma_pass.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
         vk.vkCmdDispatch(cb, groups(dst->ext.width, 3), groups(dst->ext.height, 3), 1);
+        if (vka_gp_fg_active) vka_gp_fg_mark(cb, 100 + l);   // EMU NATIVE: DM_VK_GPUPROF per-pass timing (vka_gprof.c)
     }
     // The motion search, coarsest level first so each level reads the motion
     // the level above just wrote. early_sad is the search's predictor
@@ -358,6 +359,7 @@ void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count) {
         vk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->search_pass.pl, 0, 1, &c->search_sets[l][slot], 0, NULL);
         vk.vkCmdPushConstants(cb, c->search_pass.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
         vk.vkCmdDispatch(cb, groups(dst->ext.width, 3), groups(dst->ext.height, 3), 1);
+        if (vka_gp_fg_active) vka_gp_fg_mark(cb, 200 + l);   // EMU NATIVE
     }
     // The still mask, from this frame's and the previous frame's level-0 luma
     cbar(cb);
@@ -368,6 +370,7 @@ void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count) {
         vk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->still_pass.pl, 0, 1, &c->still_sets[slot], 0, NULL);
         vk.vkCmdPushConstants(cb, c->still_pass.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
         vk.vkCmdDispatch(cb, groups(dst->ext.width, 3), groups(dst->ext.height, 3), 1);
+        if (vka_gp_fg_active) vka_gp_fg_mark(cb, 300);   // EMU NATIVE
     }
     // This pair's motion becomes the previous pair's for the next frame
     barrier(cb, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
@@ -376,6 +379,7 @@ void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count) {
                           {c->motion[l]->ext.width, c->motion[l]->ext.height, 1}};
         vk.vkCmdCopyImage(cb, c->motion[l]->img, VK_IMAGE_LAYOUT_GENERAL, c->motion_prev[l]->img, VK_IMAGE_LAYOUT_GENERAL, 1, &cp);
     }
+    if (vka_gp_fg_active) vka_gp_fg_mark(cb, 400);   // EMU NATIVE
     barrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
 }
 
@@ -396,5 +400,6 @@ void fg_chain_generate(fg_chain *c, VkCommandBuffer cb, uint64_t count, size_t n
     vk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->gen_pass.pl, 0, 1, &c->gen_sets[slot][gen], 0, NULL);
     vk.vkCmdPushConstants(cb, c->gen_pass.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
     vk.vkCmdDispatch(cb, groups(c->ext.width, 3), groups(c->ext.height, 3), 1);
+    if (vka_gp_fg_active) vka_gp_fg_mark(cb, 500 + (int)gen);   // EMU NATIVE
 }
 #endif
