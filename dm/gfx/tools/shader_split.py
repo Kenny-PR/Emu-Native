@@ -3795,7 +3795,10 @@ def unity_shaders(d, label, out, trees):
     import unityfs
     if COMMON is None: red(f'{label}: a Unity asset, but main has no Unity common string table')
     pairs = set(); empty = []   # PEANUTS(upstream-candidate): empty = the subprograms without code (below)
-    sers = unityfs.bundle_files(d) if d[:8] == b'UnityFS\0' else [('', d)]
+    # EMU NATIVE: serialized_only streams the bundle node by node and never decompresses
+    # a texture/audio node whole (unityfs.bundle_files); the nodes skipped here are the
+    # ones the is_serialized check below always skipped, so the shaders found are the same
+    sers = unityfs.bundle_files(d, serialized_only=True) if d[:8] == b'UnityFS\0' else [('', d)]
     for node, x in sers:
         if not unityfs.is_serialized(x): continue
         for cid, pid, o in unityfs.serialized_objects(x, COMMON, {unityfs.CLASS_SHADER}, trees):

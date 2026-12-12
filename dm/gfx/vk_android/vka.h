@@ -499,6 +499,17 @@ void vka_gp_part(VkCommandBuffer cb);
 void vka_gp_sub_begin(VkCommandBuffer cb, uint64_t frame);
 void vka_gp_commit(VkCommandBuffer cb, uint64_t fence);
 void vka_gp_sub_frame(uint64_t f);
+// EMU NATIVE: EmuFlow per-pass timing (vka_gprof.c), present thread only: the frame generation and present command buffers are not the replay's, so the
+// marks above never see them; these have their own per-slot query pools under the same DM_VK_GPUPROF switch (one frame in every n). Off: one cached
+// switch read a frame and one int check a mark, no timestamp recorded
+extern int vka_gp_fg_active;   // this frame's chain is profiled (fg_chain.c's marks check it)
+void vka_gp_fg_begin(VkCommandBuffer cb, int slot, uint64_t count, int own, int ng, int shared);
+void vka_gp_fg_mark(VkCommandBuffer cb, int code);   // a pass ended: 50 input, 100+level luma, 200+level search, 300 still, 400 motion copies, 500+gen generate
+void vka_gp_fg_end(VkCommandBuffer cb, int slot);
+void vka_gp_fg_collect(int slot);   // the slot's fence was waited for: log its profiled frame, if any
+void vka_gp_present_begin(VkCommandBuffer cb, int slot, int generated);
+void vka_gp_present_end(VkCommandBuffer cb, int slot);
+void vka_gp_present_collect(int slot);
 void vka_img_barrier(VkCommandBuffer cb, VkImage img, VkImageAspectFlags aspect, VkImageLayout from, VkImageLayout to);
 // NVN2's DLSS stand-in upscalers (vka_dlss.c): mode 2 = FSR 1 with the jitter taken out, 3 = Snapdragon GSR2 3-pass; writes the output rectangle of d (level dl) from
 // the input rectangle of s (level sl), outside any render pass. Returns the mode done (3, or 2 when GSR2 lacks depth / motion), 0 = not done (the caller blits).

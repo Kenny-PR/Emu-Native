@@ -50,7 +50,8 @@ static void what_str(const gp_what *w, char *o, size_t on) {
 }
 
 void vka_gp_sub_frame(uint64_t f) { g_sub_frame = f; g_sub_frame_set = 1; }   // the replay worker: the game frame of the submission it replays next
-static int init(void) {
+static pthread_mutex_t g_init_mu = PTHREAD_MUTEX_INITIALIZER;   // EMU NATIVE: the present thread's EmuFlow timing (below) also reaches init
+static int init_locked(void) {
     if (g_ok >= 0) return g_ok;
     g_ok = 0;
     g_write = (PFN_vkCmdWriteTimestamp)vk.vkGetDeviceProcAddr(V.dev, "vkCmdWriteTimestamp"); g_reset = (PFN_vkCmdResetQueryPool)vk.vkGetDeviceProcAddr(V.dev, "vkCmdResetQueryPool");
@@ -61,6 +62,7 @@ static int init(void) {
     g_tick_ns = V.props.limits.timestampPeriod; g_ok = 1;
     return 1;
 }
+static int init(void) { pthread_mutex_lock(&g_init_mu); int ok = init_locked(); pthread_mutex_unlock(&g_init_mu); return ok; }   // EMU NATIVE
 static void mark(VkCommandBuffer cb, int kind, const char *file, int line) {
     if (g_n >= NQ) return;
     gp_mark *m = &g_m[g_n]; m->file = file; m->line = line; m->kind = kind;
@@ -194,4 +196,112 @@ static void split_report(const step *s, int ns) {
     for (int j = 0; j < np && j < 24 && ln < sizeof line; j++) ln += (size_t)snprintf(line + ln, sizeof line - ln, " %016llx x%u %.2f/%.2fms;", (unsigned long long)pk[j].pkey, pk[j].n, pk[j].over, pk[j].ms);
     VLOG("gpu prof split: by pixel shader (above the floor / all):%s", line);
 }
+
+// EMU NATIVE begin: EmuFlow per-pass timing. Frame generation and the present record on the present thread into their own command buffers, which the
+// replay's marks above never see (vka_gp_mark takes only the replay's buffer, and its query pool is reset inside the replay's submission, whose queue
+// order against the present's is not the recording order). So the present thread keeps its own small pools here, one a frame slot (the frame
+// generation's three, the present's three), under the same DM_VK_GPUPROF=n switch: one frame in every n is profiled, its timestamps are read back
+// when the slot's fence is waited for at its next use, and the log gets one "emuflow prof" line a profiled frame (and one "present prof" line a
+// profiled present: the scale/blit step alone, its begin timestamp delayed by the same waits as the step, so the wait is not in the number).
+// Present thread only, no shared state with the replay's profiler but init above. Off (the default): the begin calls read the cached switch and
+// return, the marks check one int, and no timestamp is recorded
+enum { GP_FG_SLOTS = 3, GP_FG_MARKS = 24 };
+int vka_gp_fg_active;
+static int g_fg_slot = -1;   // the slot being recorded (earlier slots may still hold an uncollected profile)
+static struct { VkQueryPool qp; int pending, n, code[GP_FG_MARKS]; uint64_t count; int own, ng, shared; } g_fg[GP_FG_SLOTS];
+static struct { VkQueryPool qp; int pending, active, generated; } g_pr[GP_FG_SLOTS];
+static uint64_t g_fg_seen, g_pr_seen;
+static VkQueryPool gp_pool(VkQueryPool *qp, uint32_t nq) {
+    if (*qp) return *qp;
+    if (!init()) return VK_NULL_HANDLE;
+    PFN_vkCreateQueryPool create = (PFN_vkCreateQueryPool)vk.vkGetDeviceProcAddr(V.dev, "vkCreateQueryPool");
+    VkQueryPoolCreateInfo ci = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, .queryType = VK_QUERY_TYPE_TIMESTAMP, .queryCount = nq};
+    if (!create || create(V.dev, &ci, NULL, qp)) { *qp = VK_NULL_HANDLE; VRED_ONCE("emuflow prof: no timestamp query pool"); }
+    return *qp;
+}
+static int gp_every(uint64_t *seen) {   // this frame is the profiled one of every DM_VK_GPUPROF
+    int every = VKA_ENV("DM_VK_GPUPROF", 0);
+    return every > 0 && (*seen)++ % (uint64_t)every == 0;
+}
+void vka_gp_fg_begin(VkCommandBuffer cb, int slot, uint64_t count, int own, int ng, int shared) {
+    vka_gp_fg_active = 0;
+    if (slot < 0 || slot >= GP_FG_SLOTS || !gp_every(&g_fg_seen)) return;
+    if (!gp_pool(&g_fg[slot].qp, GP_FG_MARKS)) return;
+    g_fg[slot].pending = 1; g_fg[slot].n = 1; g_fg[slot].code[0] = 0;
+    g_fg[slot].count = count; g_fg[slot].own = own; g_fg[slot].ng = ng; g_fg[slot].shared = shared;
+    g_reset(cb, g_fg[slot].qp, 0, GP_FG_MARKS);
+    g_write(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, g_fg[slot].qp, 0);
+    g_fg_slot = slot;
+    vka_gp_fg_active = 1;
+}
+void vka_gp_fg_mark(VkCommandBuffer cb, int code) {
+    if (!vka_gp_fg_active || g_fg_slot < 0) return;
+    int s = g_fg_slot;
+    if (g_fg[s].pending && g_fg[s].n > 0 && g_fg[s].n < GP_FG_MARKS) {
+        g_fg[s].code[g_fg[s].n] = code;
+        g_write(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_fg[s].qp, (uint32_t)g_fg[s].n++);
+    }
+}
+void vka_gp_fg_end(VkCommandBuffer cb, int slot) {
+    if (!vka_gp_fg_active || slot < 0 || slot >= GP_FG_SLOTS) return;
+    vka_gp_fg_active = 0; g_fg_slot = -1;
+    if (g_fg[slot].pending && g_fg[slot].n < GP_FG_MARKS) {
+        g_fg[slot].code[g_fg[slot].n] = 999;
+        g_write(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_fg[slot].qp, (uint32_t)g_fg[slot].n++);
+    }
+}
+static const char *gp_fg_name(int code, char *b, size_t n) {
+    if (code == 50) return "input";
+    if (code >= 100 && code < 200) snprintf(b, n, "luma%d", code - 100);
+    else if (code >= 200 && code < 300) snprintf(b, n, "search%d", code - 200);
+    else if (code == 300) return "still";
+    else if (code == 400) return "copies";
+    else if (code >= 500 && code < 600) snprintf(b, n, "generate%d", code - 500);
+    else snprintf(b, n, "step%d", code);
+    return b;
+}
+void vka_gp_fg_collect(int slot) {
+    if (slot < 0 || slot >= GP_FG_SLOTS || !g_fg[slot].pending) return;
+    g_fg[slot].pending = 0;
+    uint64_t t[GP_FG_MARKS];
+    if (g_fg[slot].n < 2 || g_get(V.dev, g_fg[slot].qp, 0, (uint32_t)g_fg[slot].n, sizeof t, t, 8, VK_QUERY_RESULT_64_BIT)) {
+        VLOG("emuflow prof: frame %llu: results not ready", (unsigned long long)g_fg[slot].count);
+        return;
+    }
+    char line[700]; size_t o = (size_t)snprintf(line, sizeof line, "emuflow prof: frame %llu (%s, ng %d%s):",
+        (unsigned long long)g_fg[slot].count, g_fg[slot].own ? "EmuFlow" : "LSFG", g_fg[slot].ng,
+        g_fg[slot].own && !g_fg[slot].shared ? ", shared skipped" : "");
+    double tot = 0;
+    for (int i = 1; i < g_fg[slot].n && o < sizeof line; i++) {
+        double ms = t[i] > t[i - 1] ? (double)(t[i] - t[i - 1]) * g_tick_ns / 1e6 : 0;
+        tot += ms;
+        char nm[24];
+        if (g_fg[slot].code[i] == 999) o += (size_t)snprintf(line + o, sizeof line - o, " tail %.3f ms,", ms);
+        else o += (size_t)snprintf(line + o, sizeof line - o, " %s %.3f ms,", gp_fg_name(g_fg[slot].code[i], nm, sizeof nm), ms);
+    }
+    if (o < sizeof line) snprintf(line + o, sizeof line - o, " total %.3f ms", tot);
+    VLOG("%s", line);
+}
+void vka_gp_present_begin(VkCommandBuffer cb, int slot, int generated) {
+    if (slot < 0 || slot >= GP_FG_SLOTS) return;
+    g_pr[slot].active = 0;
+    if (!gp_every(&g_pr_seen) || !gp_pool(&g_pr[slot].qp, 2)) return;
+    g_pr[slot].pending = 1; g_pr[slot].active = 1; g_pr[slot].generated = generated;
+    g_reset(cb, g_pr[slot].qp, 0, 2);
+    g_write(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, g_pr[slot].qp, 0);
+}
+void vka_gp_present_end(VkCommandBuffer cb, int slot) {
+    if (slot < 0 || slot >= GP_FG_SLOTS || !g_pr[slot].active) return;
+    g_pr[slot].active = 0;
+    g_write(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_pr[slot].qp, 1);
+}
+void vka_gp_present_collect(int slot) {
+    if (slot < 0 || slot >= GP_FG_SLOTS || !g_pr[slot].pending) return;
+    g_pr[slot].pending = 0;
+    uint64_t t[2];
+    if (g_get(V.dev, g_pr[slot].qp, 0, 2, sizeof t, t, 8, VK_QUERY_RESULT_64_BIT)) return;
+    VLOG("present prof: %s frame scale/blit %.3f ms", g_pr[slot].generated ? "generated" : "game",
+         t[1] > t[0] ? (double)(t[1] - t[0]) * g_tick_ns / 1e6 : 0.0);
+}
+// EMU NATIVE end
 #endif

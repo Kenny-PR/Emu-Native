@@ -33,8 +33,18 @@ def _decomp(raw, size, kind):
 def _cstr(d, p):
     e = d.index(b'\0', p); return d[p:e].decode('utf-8', 'replace'), e + 1
 
-def bundle_files(d):
-    """UnityFS bundle → [(path, bytes)]"""
+def bundle_files(d, serialized_only=False):
+    """UnityFS bundle → yields (path, bytes) one node at a time, in node-table order.
+    # EMU NATIVE: this used to decompress every block into one bytearray and return a
+    # list holding a copy of every node, so a bundle whose data is one giant file (Ori
+    # and the Blind Forest's data.unity3d) was in RAM ~3 times over -- compressed input,
+    # decompressed bundle, node copies -- and Android's low-memory killer ended the
+    # split at 5-6 GB RSS. Now only the blocks a node spans are decompressed (one block
+    # cached, nodes usually follow each other), the node is yielded and the caller drops
+    # it before the next, and with serialized_only a node's first bytes are peeked at so
+    # a node that is not a serialized file (textures, audio, meshes) is never
+    # decompressed past its first block. Peak: the compressed input the caller holds,
+    # the largest node yielded, and one block. Same nodes, same bytes, same order."""
     if d[:8] != b'UnityFS\0': raise ValueError('not UnityFS')
     fmt = struct.unpack_from('>I', d, 8)[0]
     _, p = _cstr(d, 12); _, p = _cstr(d, p)
@@ -44,19 +54,38 @@ def bundle_files(d):
     else: info_raw = d[p:p + csz]; p += csz
     info = _decomp(info_raw, usz, flags & 0x3f)
     q = 16; nb = struct.unpack_from('>i', info, q)[0]; q += 4
-    blocks = []
+    blocks = []   # (decompressed offset, uncompressed size, compressed offset, compressed size, flags)
+    uoff = 0
     for _ in range(nb):
-        u, c, f = struct.unpack_from('>IIH', info, q); q += 10; blocks.append((u, c, f))
+        u, c, f = struct.unpack_from('>IIH', info, q); q += 10
+        blocks.append((uoff, u, c, f)); uoff += u
     nn = struct.unpack_from('>i', info, q)[0]; q += 4
     nodes = []
     for _ in range(nn):
         off, sz, f = struct.unpack_from('>qqI', info, q); q += 20
         name, q = _cstr(info, q); nodes.append((off, sz, name))
     if flags & 0x200: p = (p + 15) & ~15   # BlockInfoNeedPaddingAtStart
-    out = bytearray()
-    for u, c, f in blocks:
-        out += _decomp(d[p:p + c], u, f & 0x3f); p += c
-    return [(name, bytes(out[off:off + sz])) for off, sz, name in nodes]
+    coff = []
+    for _uoff, _u, c, _f in blocks:
+        coff.append(p); p += c
+    cache = [None, b'']   # the last block decompressed: (index, bytes)
+    def block(i):
+        if cache[0] != i:
+            _uoff, u, c, f = blocks[i]
+            cache[0], cache[1] = i, _decomp(d[coff[i]:coff[i] + c], u, f & 0x3f)
+        return cache[1]
+    def span(off, sz):
+        """the decompressed bytes [off, off+sz), clamped to the bundle as a slice of the whole was"""
+        end = off + sz
+        pieces = []
+        for i, (uoff, u, _c, _f) in enumerate(blocks):
+            if uoff >= end: break
+            if uoff + u <= off: continue
+            pieces.append(block(i)[max(off, uoff) - uoff:min(end, uoff + u) - uoff])
+        return pieces[0] if len(pieces) == 1 else b''.join(pieces)
+    for off, sz, name in nodes:
+        if serialized_only and not is_serialized(span(off, min(sz, 48)), sz): continue
+        yield name, span(off, sz)
 
 def common_strings(image):
     """Unity's common string table in the game's main → {offset: string}"""
@@ -440,14 +469,15 @@ def _tables(d, common, want, trees):
         objs.append((pid, start, size, ti))
     return le, doff, tlist, objs
 
-def is_serialized(d):
-    """does it look like a serialized file (big-endian header: format 17..22; from 22 the sizes follow +0x14)"""
-    if len(d) < 48: return False
+def is_serialized(d, size=None):
+    """does it look like a serialized file (big-endian header: format 17..22; from 22 the sizes follow +0x14);
+    size = the file's whole size when d holds only its first bytes (bundle_files' peek, EMU NATIVE)"""
+    if (len(d) if size is None else size) < 48 or len(d) < 48: return False
     ver = struct.unpack_from('>I', d, 8)[0]
     if not 17 <= ver <= 22 or d[16] not in (0, 1): return False
     if ver >= 22: msz, fsz, doff = struct.unpack_from('>Iqq', d, 20)
     else: msz, fsz, _, doff = struct.unpack_from('>IIII', d, 0)
-    return fsz == len(d) and 0 < msz < fsz and doff <= fsz
+    return fsz == (len(d) if size is None else size) and 0 < msz < fsz and doff <= fsz
 
 def shader_programs(sh, only=None):
     """Shader object → yields (platform, subprogram index, subprogram bytes); only = the subprogram indices to yield (None: all)"""
