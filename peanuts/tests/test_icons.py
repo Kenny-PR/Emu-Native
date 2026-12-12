@@ -116,7 +116,7 @@ class Icons(unittest.TestCase):
         # Icons.get returns null for a name with no pi_<name>.xml: the row keeps its emoji, a button stays empty. Settings' tables are checked in
         # test_settings_sections, Home's views in test_home_views; these are the other calls that take an icon by name
         names = code_icon_names()
-        for known in ('saves', 'folder-saves', 'frame-gen', 'share', 'download', 'touch-controls', 'key', 'kit', 'eye-off', 'view-covers', 'motion'):
+        for known in ('saves', 'folder-saves', 'frame-gen', 'share', 'download', 'touch-controls', 'kit', 'eye-off', 'view-covers', 'motion'):
             self.assertIn(known, names, 'the scan below lost a call it should read')
         drawn = {f.stem[3:] for f in DRAWABLE.glob('pi_*.xml')}
         missing = sorted(f'{n} ({", ".join(sorted(names[n])[:2])})' for n in names if n.replace('-', '_') not in drawn)

@@ -108,7 +108,7 @@ class Library(unittest.TestCase):
         update = (UI / 'UpdateHint.java').read_text(encoding='utf-8')
         self.assertIn('HomeBar.Item b = HomeBar.item(a, R.drawable.ic_build, "Update"', update)
         dock = (UI / 'HomeDock.java').read_text(encoding='utf-8')
-        self.assertIn('HomeBar.lines(bar, 14);', dock, "the phone's dock: the same capsule with a line between two buttons")
+        self.assertIn('bar.setBackground(PUi.glass(c, 26));', dock, "the phone's dock: the fork's frosted glass capsule (no HomeBar.lines)")
         tool = method(self.src, 'private static View tool(Activity a, boolean dock, int icon, String label, String description, View.OnClickListener l) {')
         self.assertIn('ThemeParts.pressable(a, ThemeParts.Part.BUTTON, Color.TRANSPARENT', tool, "the dock's buttons have no squares of their own")
         pill = method(self.src, 'private View continuePill(Row r) {')
