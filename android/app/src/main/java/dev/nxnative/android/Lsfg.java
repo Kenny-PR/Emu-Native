@@ -37,6 +37,10 @@ final class Lsfg {
     static boolean on(Context c) { return prefs(c).getBoolean("lsfg", false); }
     static int engine(Context c) { return prefs(c).getInt("lsfg_engine", 0); }   // 0 Lossless, 1 own
     static boolean own(Context c) { return engine(c) == 1; }
+
+    /** On or off for one game: its own (the game's page, the in-game panel), else Settings'. Only on / off is per game; the engine and the other choices are for every game */
+    static boolean on(Context c, String titleId) { return titleId == null ? on(c) : prefs(c).getBoolean(Prefs.gameKey("lsfg", titleId), on(c)); }
+    static void on(Context c, String titleId, boolean v) { prefs(c).edit().putBoolean(titleId == null ? "lsfg" : Prefs.gameKey("lsfg", titleId), v).commit(); }
     static int multiplier(Context c) { return prefs(c).getInt("lsfg_mult", 2); }
     static int target(Context c) { return prefs(c).getInt("lsfg_target", 0); }
     /** Motion estimation resolution, % of the picture: 50 by default (at 1280x720 on an Adreno 740, 3x at the game's own 33 fps where 100 % was not worth one
@@ -99,10 +103,10 @@ final class Lsfg {
     }
 
     /** The host's switches for a run (env.txt lines come after these and win) */
-    static void env(Context c, List<String> env) {
+    static void env(Context c, String titleId, List<String> env) {
         File dll = find(c);
         if (dll != null) env.add("DM_LSFG_DLL=" + dll.getPath());
-        env.add("DM_LSFG=" + (on(c) ? 1 : 0));
+        env.add("DM_LSFG=" + (on(c, titleId) ? 1 : 0));
         env.add("DM_FG_OWN=" + (own(c) ? 1 : 0));
         env.add("DM_LSFG_MULT=" + multiplier(c));
         env.add("DM_LSFG_TARGET=" + target(c));
@@ -123,8 +127,9 @@ final class Lsfg {
         return g;
     }
 
-    /** The settings rows (main screen dialog and the in-game panel); apply runs after each change (in game: Native.frameGenSet and Native.frameGenEngineSet). Returns the status line (null without LSFG in this build) */
-    static TextView rows(Context c, LinearLayout box, String status, Runnable apply) {
+    /** The settings rows (main screen dialog and the in-game panel); apply runs after each change (in game: Native.frameGenSet and Native.frameGenEngineSet). titleId: the game whose own on / off the
+     *  switch keeps (the in-game panel), null for Settings'. Returns the status line (null without LSFG in this build) */
+    static TextView rows(Context c, LinearLayout box, String status, String titleId, Runnable apply) {
         TextView head = new TextView(c);
         head.setText("Frame generation");
         head.setPadding(0, 24, 0, 0);
@@ -137,12 +142,13 @@ final class Lsfg {
         // the own engine started generating.
         LinearLayout opts = new LinearLayout(c), fixed = new LinearLayout(c), lsfgOnly = new LinearLayout(c);
         opts.setOrientation(LinearLayout.VERTICAL); fixed.setOrientation(LinearLayout.VERTICAL); lsfgOnly.setOrientation(LinearLayout.VERTICAL);
-        Runnable vis = () -> { opts.setVisibility(on(c) ? View.VISIBLE : View.GONE); fixed.setVisibility(target(c) == 0 ? View.VISIBLE : View.GONE); lsfgOnly.setVisibility(on(c) && engine(c) == 0 ? View.VISIBLE : View.GONE); };
+        Runnable vis = () -> { opts.setVisibility(on(c, titleId) ? View.VISIBLE : View.GONE); fixed.setVisibility(target(c) == 0 ? View.VISIBLE : View.GONE); lsfgOnly.setVisibility(on(c, titleId) && engine(c) == 0 ? View.VISIBLE : View.GONE); };
         CheckBox on = new CheckBox(c);
         on.setText("Frame generation");
-        on.setChecked(on(c));
-        on.setOnCheckedChangeListener((b, v) -> { prefs(c).edit().putBoolean("lsfg", v).commit(); vis.run(); apply.run(); });
+        on.setChecked(on(c, titleId));
+        on.setOnCheckedChangeListener((b, v) -> { on(c, titleId, v); vis.run(); apply.run(); });
         box.addView(on);
+        if (titleId != null) { TextView own = new TextView(c); own.setText("On or off is kept for this game. The other choices count for every game."); own.setTextSize(12); box.addView(own); }
         TextView st = new TextView(c);
         st.setText(status);
         st.setTextSize(12);
@@ -166,8 +172,8 @@ final class Lsfg {
         return st;
     }
 
-    static void push(Context c) {
-        boolean enabled = on(c);
+    static void push(Context c, String titleId) {
+        boolean enabled = on(c, titleId);
         dev.peanuts.display.RunningDisplayMode.beforeFrameGeneration(c, enabled);   // PEANUTS: release the window request before enabling FG
         Native.frameGenEngineSet(own(c));
         Native.frameGenSet(enabled, multiplier(c), target(c), flow(c));

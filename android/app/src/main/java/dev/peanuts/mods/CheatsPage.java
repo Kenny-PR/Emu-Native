@@ -118,7 +118,7 @@ public final class CheatsPage {
         return true;
     }
 
-    /** Home or Settings shows: the page is closed */
+    /** Home or Settings shows (BottomScreen.home, SettingsPage.lay): the page is closed */
     public static void left() { openFor = null; inArea = false; dev.peanuts.settings.ModsSection.listChanged = null; }
 
     /**
