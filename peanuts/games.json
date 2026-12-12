@@ -198,7 +198,8 @@
     "0100E870163CA000",
     "01007B102141A000",
     "010047000E9AA000",
-    "0100E21011446000"
+    "0100E21011446000",
+    "01002B30028F6000"
   ],
   "games": [
     {
@@ -711,6 +712,26 @@
       "aka": [],
       "profile": "dm/games/0100BA4026E94000/game.tsv",
       "note": "dm/games/0100BA4026E94000/README.md"
+    },
+    {
+      "title_id": "01002B30028F6000",
+      "name": "Celeste",
+      "profile_name": "Celeste",
+      "builds": [
+        {
+          "version": "v589824",
+          "number": 589824,
+          "display": "1.4.1.1"
+        }
+      ],
+      "readme_update": "1.4.1.1",
+      "package": "v589824",
+      "companion": false,
+      "since": null,
+      "contributors": [],
+      "aka": [],
+      "profile": "dm/games/01002B30028F6000/game.tsv",
+      "note": "dm/games/01002B30028F6000/README.md"
     },
     {
       "title_id": "0100C510166F0000",
