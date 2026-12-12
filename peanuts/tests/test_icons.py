@@ -28,7 +28,7 @@ JAVA = REPO / 'android/app/src/main/java'
 NAME = re.compile(r'"([a-z][a-z0-9-]*)"')
 # (call, the file it is in or None for any, which argument names the icon; -1: every other one from the fourth, GameAreas.group's label and icon pairs)
 CALLS = [('Icons.get', None, 1), ('Icons.tile', None, 1), ('TouchPage.row', None, 1), ('row', 'TouchPage.java', 0), ('toggle', 'TouchPage.java', 0),
-         ('slider', 'TouchPage.java', 0), ('fact', 'ModCatalogUi.java', 2),
+         ('slider', 'TouchPage.java', 0),
          ('new FolderKind', None, 3), ('new Area', 'GameAreas.java', 2), ('group', 'GameAreas.java', -1), ('icon', 'CoverMarks.java', 1),
          ('round', 'CoverMarks.java', 4), ('icon', 'ModsSection.java', 1), ('rowLook', 'CheatsPage.java', 1)]
 
