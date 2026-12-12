@@ -266,7 +266,10 @@ final class HomeDock extends FrameLayout {
     // ---- The view's name, for a moment ----
 
     /** The view's name fades in under anchor (the View button), or above the dock when it is the dock's, and out again after a little more than a second */
-    static void toast(FrameLayout frame, View anchor, CharSequence text) {
+    static void toast(FrameLayout frame, View anchor, CharSequence text) { toast(frame, anchor, text, true); }
+
+    /** The same; announce: whether TalkBack hears it too (not for a button's name: TalkBack reads the button) */
+    static void toast(FrameLayout frame, View anchor, CharSequence text, boolean announce) {
         if (frame == null || anchor == null || !anchor.isAttachedToWindow()) return;
         Context c = frame.getContext();
         View old = frame.findViewWithTag(TAG + ".toast");
@@ -294,7 +297,7 @@ final class HomeDock extends FrameLayout {
             t.animate().alpha(1f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).withEndAction(() ->
                     t.animate().alpha(0f).setStartDelay(1100).setDuration(260).setInterpolator(Motion.IN).withEndAction(() -> frame.removeView(t)));
         });
-        anchor.announceForAccessibility(text);
+        if (announce) anchor.announceForAccessibility(text);
     }
 
     private static boolean isInDock(View v) {
