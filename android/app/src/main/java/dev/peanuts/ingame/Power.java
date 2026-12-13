@@ -38,10 +38,16 @@ public final class Power {
 
     static final long EVERY_MS = 30_000;
     /** A budget picked live is judged this soon, not at the next half minute (each -/+ press used to restart the 30 s wait, so raising the watts
-     *  looked stuck at the floor); long enough that a slider drag settles into one judgement */
-    static final long PROMPT_MS = 2_000;
+     *  looked stuck at the floor, and even 2 s with the 20-second average behind it felt like nothing happened on device) */
+    static final long PROMPT_MS = 500;
+    /** While the budget holds the cap below the chosen one and the draw is inside it, re-judge this often so recovery is prompt;
+     *  over budget it waits the half minute, so a step down is never chased by a stale average into another */
+    static final long RECHECK_MS = 5_000;
     /** The power the goal compares: the last 20 seconds (the first 10 after a step still drew at the old cap) */
     static final int SAMPLES = 10;
+    /** A live budget change is judged on the last 6 seconds: the 20-second average still carries the old cap's draw and trapped recovery */
+    static final int PROMPT_SAMPLES = 3;
+    private static boolean prompt;   // the next tick is a live change's prompt judgement
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static Caps caps;
     private static Context app;
@@ -92,6 +98,7 @@ public final class Power {
         goal = minutes;
         goalFrom = SystemClock.elapsedRealtime();
         if (minutes > 0) budget = 0;
+        prompt = false;
         UI.removeCallbacks(TICK);
         if (minutes > 0 || budget > 0) UI.postDelayed(TICK, EVERY_MS);
     }
@@ -103,6 +110,7 @@ public final class Power {
         budget = deci;
         if (deci > 0) goal = 0;
         UI.removeCallbacks(TICK);
+        prompt = budget > 0;
         if (budget > 0) UI.postDelayed(TICK, PROMPT_MS);
         else if (goal > 0) UI.postDelayed(TICK, EVERY_MS);
     }
@@ -123,10 +131,22 @@ public final class Power {
 
     private static final Runnable TICK = new Runnable() {
         @Override public void run() {
-            try { step(); } catch (RuntimeException | UnsatisfiedLinkError e) { android.util.Log.w("peanuts", "power goal: " + e); }
-            if (budget > 0 || (goal > 0 && left() > 0)) UI.postDelayed(this, EVERY_MS);
+            boolean p = prompt; prompt = false;
+            try { step(p); } catch (RuntimeException | UnsatisfiedLinkError e) { android.util.Log.w("peanuts", "power goal: " + e); }
+            long delay = nextDelay();
+            prompt = delay == RECHECK_MS;   // a recovery recheck is judged on recent draw too, not the stale 20-second average
+            if (budget > 0 || (goal > 0 && left() > 0)) UI.postDelayed(this, delay);
         }
     };
+
+    /** Prompt recovery while held below the chosen cap inside the budget; the half minute otherwise (and for the goal) */
+    private static long nextDelay() {
+        if (budget <= 0 || caps == null || app == null || Session.charging()) return EVERY_MS;
+        int[] r = range();
+        int cur = caps.current();
+        if (r.length == 0 || cur < 0 || rate(cur) >= rate(r[r.length - 1])) return EVERY_MS;
+        return Session.average(true, PROMPT_SAMPLES) <= budget / 10.0 * 1.05 ? RECHECK_MS : EVERY_MS;
+    }
 
     /** The caps the loop may use: the profile's range (the widest with no profile picked for a budget), never above the chosen cap,
      *  Battery saver's 30, or the thermal cap's 30 while hot (thermal wins) */
@@ -139,13 +159,13 @@ public final class Power {
         return PowerPlan.capRange(r, ceiling);
     }
 
-    private static void step() {
+    private static void step(boolean prompt) {
         if (caps == null || app == null || Session.charging()) return;   // charging: paused, the last cap holds
         if (budget > 0) {
             int[] r = range();
             int cur = caps.current();
             if (caps.thermalHeld() && cur > 30) cur = 30;   // held at 30 whatever the chosen cap says
-            int v = PowerPlan.stepBudget(r, cur, Session.average(true, SAMPLES), budget / 10.0);
+            int v = PowerPlan.stepBudget(r, cur, Session.average(true, prompt ? PROMPT_SAMPLES : SAMPLES), budget / 10.0);
             if (v >= 0) caps.set(v, false);
             return;
         }

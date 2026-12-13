@@ -37,7 +37,7 @@ class PowerBudget(unittest.TestCase):
 
     def test_loop_reuse_exclusive_charging_thermal(self):
         power = (JAVA / "dev/peanuts/ingame/Power.java").read_text()
-        self.assertIn("PowerPlan.stepBudget(r, cur, Session.average(true, SAMPLES), budget / 10.0)", power)
+        self.assertIn("PowerPlan.stepBudget(r, cur, Session.average(true, prompt ? PROMPT_SAMPLES : SAMPLES), budget / 10.0)", power)
         self.assertIn("if (minutes > 0) budget = 0;", power)      # goal clears budget
         self.assertIn("if (deci > 0) goal = 0;", power)           # budget clears goal
         self.assertIn("Session.charging()) return;", power)       # charging pause, cap holds
@@ -46,18 +46,23 @@ class PowerBudget(unittest.TestCase):
         self.assertIn("still above budget", power)                # floor honesty
         plan = (JAVA / "dev/peanuts/ingame/PowerPlan.java").read_text()
         self.assertIn("watts > budget * 1.05", plan)              # hysteresis kept
-        # recovery: step-up prediction against the same 105 %, not 95 % over
-        # whole-phone watts grown linearly (trapped the cap at 20 on device)
-        self.assertIn("watts * rate(r[at + 1]) / rate(cur) < budget * 1.05", plan)
+        # recovery: base-aware prediction (screen/idle ~1.2 W does not grow
+        # with the cap); linear whole-phone prediction trapped the cap at
+        # 20 on device (2.4 W actual under a 3.5 W budget, then 2.6 under 4.0)
+        self.assertIn("Math.min(1.2, watts * 0.6)", plan)
+        self.assertIn("predicted(watts, cur, r[at + 1]) < budget * 1.05", plan)
         self.assertNotIn("budget * 0.95", plan)
-        # hold 30 first: crossing below 30 only when the predicted draw there
-        # can meet the budget (3 W cannot be met at 20 either on a 6 W draw)
-        self.assertIn("rate(cur) >= 30 && rate(next) < 30", plan)
-        self.assertIn("watts * rate(next) / rate(cur) > budget * 1.05", plan)
+        # hold 30 first: crossing below 30 only when well over the budget
+        # and the predicted draw there can meet it
+        self.assertIn("hold30 && rate(cur) >= 30 && rate(next) < 30", plan)
+        self.assertIn("watts <= budget * 1.25", plan)
+        self.assertIn("predicted(watts, cur, next) > budget * 1.05", plan)
 
     def test_raising_or_turning_off_recovers_promptly(self):
         power = (JAVA / "dev/peanuts/ingame/Power.java").read_text()
-        self.assertIn("PROMPT_MS = 2_000", power)                 # judged promptly, not next half minute
+        self.assertIn("PROMPT_MS = 500", power)                   # judged promptly, not next half minute
+        self.assertIn("PROMPT_SAMPLES = 3", power)               # on recent draw, not the stale 20 s average
+        self.assertIn("RECHECK_MS = 5_000", power)               # recovery re-judged every 5 s while held inside budget
         self.assertIn("UI.postDelayed(TICK, PROMPT_MS)", power)
         self.assertIn("if (deci == 0 && budget > 0) restoreCap();", power)  # off gives the chosen cap back
         self.assertIn("caps.set(top, false)", power)

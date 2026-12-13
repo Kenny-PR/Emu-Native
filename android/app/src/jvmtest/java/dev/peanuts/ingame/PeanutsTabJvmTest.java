@@ -33,7 +33,7 @@ public final class PeanutsTabJvmTest {
         eq(PowerPlan.step(r, 30, 12f, 20.0, twoHours), 20, "over the budget: a cap down");
         eq(PowerPlan.step(r, 30, 10.4f, 20.0, twoHours), -1, "within 5 % over: left alone");
         eq(PowerPlan.step(r, 30, 7.0f, 20.0, twoHours), 40, "far enough under that 40 fps still fits (7 W at 30 is about 9.3 W at 40): a cap up");
-        eq(PowerPlan.step(r, 30, 8.0f, 20.0, twoHours), -1, "under, but 40 fps would draw about 10.7 W: no swing up and back");
+        eq(PowerPlan.step(r, 30, 9.0f, 20.0, twoHours), -1, "under, but 40 fps would draw about 11.6 W (base does not grow): no swing up and back");
         eq(PowerPlan.step(r, 40, 5f, 20.0, twoHours), -1, "the top of the range stays");
         eq(PowerPlan.step(r, 20, 15f, 20.0, twoHours), -1, "the bottom of the range stays");
         eq(PowerPlan.step(r, 60, 9f, 20.0, twoHours), 30, "a cap outside the range goes to the one nearest 30 first");
@@ -46,7 +46,8 @@ public final class PeanutsTabJvmTest {
         eq(PowerPlan.step(new int[0], 30, 12f, 20.0, twoHours), -1, "nothing to move");
 
         // Power budget (EMU NATIVE): the same step against watts typed in, inside a ceiling
-        eq(PowerPlan.stepBudget(r, 30, 6f, 5.0), 20, "budget: over 5 W by more than 5 %: a cap down");
+        eq(PowerPlan.stepBudget(r, 30, 6f, 5.0), -1, "budget: 6 W on a 5 W budget is close, not well over: hold 30 first");
+        eq(PowerPlan.stepBudget(r, 30, 7f, 5.0), 20, "budget: well over 5 W and 20 fps predicted inside it: a cap down");
         eq(PowerPlan.stepBudget(r, 30, 5.2f, 5.0), -1, "budget: within the 105/95 band: left alone");
         eq(PowerPlan.stepBudget(r, 20, 9f, 5.0), -1, "budget: the 20 fps floor stays even when unmeetable");
         eq(s(PowerPlan.capRange(max, 30)), "[20, 30]", "budget: never above the chosen cap / saver / thermal ceiling");
@@ -54,11 +55,18 @@ public final class PeanutsTabJvmTest {
         eq(PowerPlan.stepBudget(PowerPlan.capRange(max, 30), 30, 2f, 5.0), -1, "budget: no step up past the ceiling however cool");
         // Recovery (device report: 3 W dropped to 20 and raising the watts never brought 30 back): the step-up prediction uses the same 105 %
         // as the step down, not 95 % on top of whole-phone watts grown linearly, which trapped the cap at the floor
-        eq(PowerPlan.stepBudget(r, 20, 4f, 6.0), 30, "budget raised to 6 W, 4 W at 20 predicts 6 W at 30, inside 105 %: a cap up");
-        eq(PowerPlan.stepBudget(r, 20, 4f, 5.5), -1, "budget 5.5 W, 30 fps predicts 6 W, outside 105 %: stays");
+        eq(PowerPlan.stepBudget(r, 20, 4f, 6.0), 30, "budget raised to 6 W, 4 W at 20 predicts 5.4 W at 30 (base does not grow): a cap up");
+        eq(PowerPlan.stepBudget(r, 20, 4f, 5.0), -1, "budget 5 W, 30 fps predicts 5.4 W, outside 105 %: stays");
+        // Device screenshots: 3.5 W budget sat at 20 fps drawing 2.4 W, then 4.0 W drawing 2.6 W; linear prediction (3.6/3.9 W, on a stale
+        // average higher still) trapped recovery. Base-aware prediction steps back up at once
+        eq(PowerPlan.stepBudget(r, 20, 2.4f, 3.5), 30, "screenshot: 2.4 W actual under a 3.5 W budget predicts 3.0 W at 30: a cap up");
+        eq(PowerPlan.stepBudget(r, 20, 2.6f, 4.0), 30, "screenshot: 2.6 W actual under a 4.0 W budget: a cap up");
+        eq(PowerPlan.stepBudget(r, 20, 3.0f, 4.0), 30, "stale 3.0 W average at 20 under 4.0 W predicts 3.9 W at 30, not linear 4.5 W: a cap up");
         // Holding 30 first (device ask): crossing below 30 only when the predicted draw there can meet the budget
         eq(PowerPlan.stepBudget(r, 30, 6f, 3.0), -1, "3 W budget, 6 W at 30 predicts 4 W at 20, still over: hold 30, dropping cannot meet it");
-        eq(PowerPlan.stepBudget(r, 30, 4.2f, 3.0), 20, "3 W budget, 4.2 W at 30 predicts 2.8 W at 20: a cap down can meet it");
+        eq(PowerPlan.stepBudget(r, 30, 4.0f, 3.5), -1, "3.5 W budget, 4.0 W at 30 is close: hold 30, do not drop to 20");
+        eq(PowerPlan.stepBudget(r, 30, 4.6f, 3.5), 20, "3.5 W budget, 4.6 W at 30 is well over and 20 predicts 3.5 W: a cap down can meet it");
+        eq(PowerPlan.stepBudget(r, 30, 4.2f, 3.0), -1, "3 W budget, 4.2 W at 30 predicts 3.2 W at 20 (base stays), still over: hold 30");
         eq(PowerPlan.stepBudget(r, 40, 9f, 3.0), 30, "above 30 the steps down still walk toward the budget");
 
         // The session's 1% low from its frame times by 0.25 ms (Session's histogram)
