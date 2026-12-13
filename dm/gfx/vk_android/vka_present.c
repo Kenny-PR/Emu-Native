@@ -848,12 +848,52 @@ static uint64_t g_pq_in, g_pq_read, g_pq_done, g_pq_fill;   // tickets: reserved
 static vkpanel g_panel; static vkgrid g_grid;
 static _Atomic uint64_t g_panel_ns, g_panel_seed;
 static _Atomic uint32_t g_grid_timed, g_grid_late, g_grid_presents;
+// EMU NATIVE: pacing error (vka_panel.h vkpace_classify): every present (generated frames too, under their own present IDs) notes the hold it was presented
+// for; timing_poll classifies how long each frame actually stayed on screen. Counters for the session report (Bridge.pacing) and the panel line
+static _Atomic uint64_t g_pace_even, g_pace_short, g_pace_long, g_pace_shown, g_pace_first, g_pace_last;
+enum { PACE_RING = 1024 };
+static struct { uint32_t id, hold; } g_pace_ring[PACE_RING];   // present thread only
+static uint64_t g_pace_seq;                                    // presents noted, the ring's index
+static uint64_t g_pace_prev_actual; static uint32_t g_pace_prev_hold;   // the last frame the display reported (present thread)
+static void pace_note(uint32_t id, uint32_t hold) { g_pace_ring[g_pace_seq++ % PACE_RING] = (typeof(g_pace_ring[0])){id, hold}; }
+static uint32_t pace_hold_of(uint32_t id) {
+    for (uint64_t i = 0; i < PACE_RING && i < g_pace_seq; i++) {   // newest first: a report comes a few presents late
+        typeof(g_pace_ring[0]) e = g_pace_ring[(g_pace_seq - 1 - i) % PACE_RING];
+        if (e.id == id) return e.hold;
+    }
+    return 0;
+}
+// The session's pacing counts and the rate the display actually showed (frames a second over the reported span; 0 before two frames)
+void vka_pacing_counts(uint64_t *even, uint64_t *short_, uint64_t *long_, double *shown_fps) {
+    if (even) *even = atomic_load_explicit(&g_pace_even, memory_order_relaxed);
+    if (short_) *short_ = atomic_load_explicit(&g_pace_short, memory_order_relaxed);
+    if (long_) *long_ = atomic_load_explicit(&g_pace_long, memory_order_relaxed);
+    uint64_t shown = atomic_load_explicit(&g_pace_shown, memory_order_relaxed);
+    uint64_t first = atomic_load_explicit(&g_pace_first, memory_order_relaxed), last = atomic_load_explicit(&g_pace_last, memory_order_relaxed);
+    if (shown_fps) *shown_fps = shown > 1 && last > first ? (double)(shown - 1) * 1e9 / (double)(last - first) : 0;
+}
 static void pres_note(uint64_t n, double t) { if (!n) return; g_pres[n % PRING].n = n; g_pres[n % PRING].t = t; }
 static void timing_poll(void) {
     if (!V.display_timing || !g_swap || !vk.vkGetPastPresentationTimingGOOGLE) return;
     VkPastPresentationTimingGOOGLE pt[16]; uint32_t n = 16;
     if (vk.vkGetPastPresentationTimingGOOGLE(V.dev, g_swap, &n, pt) < 0) return;
     for (uint32_t i = 0; i < n; i++) pres_note(pt[i].presentID, pt[i].actualPresentTime / 1e9);
+    // EMU NATIVE: pacing error from the same reports, in the order given; a report at or before the last counted one is a repeat of an earlier poll
+    for (uint32_t i = 0; i < n; i++) {
+        uint64_t actual = pt[i].actualPresentTime;
+        if (!actual || actual <= g_pace_prev_actual) continue;
+        uint64_t ref = g_panel.period ? g_panel.period : g_refresh_ns;
+        if (g_pace_prev_actual) {
+            int c = vkpace_classify(actual - g_pace_prev_actual, ref, g_pace_prev_hold);
+            if (c == 0) atomic_fetch_add_explicit(&g_pace_even, 1, memory_order_relaxed);
+            else if (c < 0) atomic_fetch_add_explicit(&g_pace_short, 1, memory_order_relaxed);
+            else if (c == 1) atomic_fetch_add_explicit(&g_pace_long, 1, memory_order_relaxed);
+        }
+        if (!atomic_load_explicit(&g_pace_first, memory_order_relaxed)) atomic_store_explicit(&g_pace_first, actual, memory_order_relaxed);
+        atomic_store_explicit(&g_pace_last, actual, memory_order_relaxed);
+        atomic_fetch_add_explicit(&g_pace_shown, 1, memory_order_relaxed);
+        g_pace_prev_actual = actual; g_pace_prev_hold = pace_hold_of(pt[i].presentID);
+    }
     // PEANUTS: raw driver feedback, correlated by present ID with the request below and SurfaceFlinger frame history. Disabled outside diagnosis.
     if (VKA_ENV("DM_VK_PRESENT_TRACE", 0)) for (uint32_t i = 0; i < n; i++)
         VLOG("present trace shown id=%u desired=%llu actual=%llu earliest=%llu margin=%llu poll=%llu",
@@ -1112,16 +1152,20 @@ static int present_one(const pq_item *it) {
         // as in vka_fg_frame: a game on the host's 120 Hz tick held to 60 fps declares 8.3 ms, went out untimed and landed 1 and 3 refreshes apart. The lines below
         // remain for frame generation, for periods that are no whole number of refreshes, and until the grid is measured
         uint64_t grid = 0;
-        if (!g_fg_on && it->ticket && g_panel.period && VKA_ENV("DM_VK_PRESENT_GRID", 1)) {
+        // EMU NATIVE: DM_VK_FG_GRID (live, default 0; a profile's fg_grid on): with frame generation, generated frames and the game frame after them take the
+        // same measured grid, each one hold after the last, so the generated frame lands midway in refresh terms and a late game frame pays once instead of
+        // restarting the chain off the panel's phase (the free chain below). Default off: a timing default is per profile until measured across games
+        int fg_grid = g_fg_on && VKA_ENV("DM_VK_FG_GRID", 0);
+        if (g_panel.period && (fg_grid || (!g_fg_on && it->ticket && VKA_ENV("DM_VK_PRESENT_GRID", 1)))) {
             int nxhost_fps_limit_get(void) __attribute__((weak));
             int lim = &nxhost_fps_limit_get ? nxhost_fps_limit_get() : 0, late = 0; uint64_t per = period;
-            if (lim > 0 && per < 1000000000ull / (uint64_t)lim) per = 1000000000ull / (uint64_t)lim;
+            if (!g_fg_on && lim > 0 && per < 1000000000ull / (uint64_t)lim) per = 1000000000ull / (uint64_t)lim;
             // PEANUTS(upstream-candidate): honor the compositor queue deadline, not merely a future desired-present timestamp.
             uint64_t lead = VKA_ENV("DM_VK_PRESENT_DEADLINE", 1) ? atomic_load_explicit(&g_presentation_deadline, memory_order_relaxed) : 0;
             grid = vkgrid_next_deadline(&g_grid, g_panel.last, g_panel.period, per, now_ns(), lead, &late);
             if (grid) { want = grid - g_panel.period / 2; g_last_desired = 0; atomic_fetch_add_explicit(&g_grid_timed, 1, memory_order_relaxed); if (late) atomic_fetch_add_explicit(&g_grid_late, 1, memory_order_relaxed); }
         } else g_grid.last = 0;
-        if (it->ticket) atomic_fetch_add_explicit(&g_grid_presents, 1, memory_order_relaxed);
+        atomic_fetch_add_explicit(&g_grid_presents, 1, memory_order_relaxed);   // EMU NATIVE: generated presents count too (the panel line's denominator)
         if (grid) { }   // PEANUTS: timed above
         else
         if (g_refresh_ns && (period > g_refresh_ns * 3 / 2 || g_fg_on)) {   // hold each image for its present period: the panel refreshes faster than the game presents
@@ -1129,7 +1173,12 @@ static int present_one(const pq_item *it) {
             if (want < now) want = now;
             g_last_desired = want; want -= g_refresh_ns / 2;
         } else g_last_desired = 0;
-        VkPresentTimeGOOGLE pt = {(uint32_t)it->ticket, want};
+        // EMU NATIVE: a generated frame gets its own present ID (high bit set, so it never collides with a game ticket) and every present notes its intended
+        // hold in refreshes, for the pacing-error count in timing_poll
+        static uint32_t gen_seq;
+        uint32_t present_id = it->ticket ? (uint32_t)it->ticket : 0x80000000u | (++gen_seq & 0x7fffffffu);
+        pace_note(present_id, vkpanel_hold(period, g_panel.period ? g_panel.period : g_refresh_ns));
+        VkPresentTimeGOOGLE pt = {present_id, want};
         VkPresentTimesInfoGOOGLE ptv = {VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, .swapchainCount = 1, .pTimes = &pt};
         VkPresentInfoKHR pi = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .pNext = V.display_timing ? &ptv : NULL, .waitSemaphoreCount = 1, .pWaitSemaphores = &g_sdone[idx], .swapchainCount = 1, .pSwapchains = &g_swap, .pImageIndices = &idx};
         // PEANUTS: trace the original target as well as the API timestamp; a midpoint request and a missed GPU deadline are different failures.
@@ -1282,11 +1331,14 @@ void vka_panel_line(unsigned long long frame, const double *iv_ms, unsigned n, u
     int rs = &nxhost_peanuts_rt_state ? nxhost_peanuts_rt_state() : -1; char comp[64];
     if (rs == 1) snprintf(comp, sizeof comp, "loaded, its page asked for %u times", &peanuts_frame_polls ? peanuts_frame_polls() : 0);
     else snprintf(comp, sizeof comp, "%s", rs < 0 ? "not in this build" : rs == 0 ? "pending" : rs == 2 ? "none" : "refused");
+    uint64_t pe, ps, pl; double shown_fps; vka_pacing_counts(&pe, &ps, &pl, &shown_fps);   // EMU NATIVE: pacing error, cumulative (the session report's line)
+    uint64_t pn = pe + ps + pl;
     VLOG("panel up to frame %llu: refresh %.3f ms (%.2f Hz, %s); acquire pacer %.3f ms a frame (%s); on-screen for 1 / 2 / 3 / 4+ refreshes: %u / %u / %u / %u frames, no timing %u, discarded %u; "
-         "desired present times on the grid: %u of %u presents, %u started over late%s; companion %s",
+         "desired present times on the grid: %u of %u presents, %u started over late%s; pacing: %.1f%% even holds, %.1f%% short, %.1f%% long of %llu shown frames, %.1f shown fps; companion %s",
          frame, ref, 1000.0 / ref, p ? "measured" : seed ? "the driver's figure, not measured yet" : "not known, 60 Hz assumed", tick_ns / 1e6, src, h[1], h[2], h[3], h[4], none, gone,
          atomic_exchange_explicit(&g_grid_timed, 0, memory_order_relaxed), atomic_exchange_explicit(&g_grid_presents, 0, memory_order_relaxed), atomic_exchange_explicit(&g_grid_late, 0, memory_order_relaxed),
-         VKA_ENV("DM_VK_PRESENT_GRID", 1) ? "" : " (DM_VK_PRESENT_GRID=0)", comp);
+         VKA_ENV("DM_VK_PRESENT_GRID", 1) ? "" : " (DM_VK_PRESENT_GRID=0)",
+         pn ? 100.0 * pe / pn : 0, pn ? 100.0 * ps / pn : 0, pn ? 100.0 * pl / pn : 0, (unsigned long long)pn, shown_fps, comp);
 }
 // PEANUTS end
 int mtl_snap_on(void) { return 0; }

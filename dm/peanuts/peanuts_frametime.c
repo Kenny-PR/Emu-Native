@@ -61,4 +61,19 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_Bridge_frameTimes(JNIEnv *env, jclass cl
     if (m > 0) (*env)->SetFloatArrayRegion(env, out, 0, m, buf);
     return (jint)m;
 }
+// EMU NATIVE: pacing error (vka_present.c vka_pacing_counts): "even short long shownFps", counts of shown frames held exactly / fewer / more refreshes than
+// presented for, and the rate the display actually showed. Weak: a host without the Vulkan present path answers empty
+#include <stdint.h>
+#include <stdio.h>
+__attribute__((weak)) void vka_pacing_counts(uint64_t *even, uint64_t *short_, uint64_t *long_, double *shown_fps);
+JNIEXPORT jstring JNICALL Java_dev_peanuts_Bridge_pacing(JNIEnv *env, jclass cls) {
+    (void)cls;
+    char buf[96] = "";
+    if (&vka_pacing_counts) {
+        uint64_t e = 0, s = 0, l = 0; double fps = 0;
+        vka_pacing_counts(&e, &s, &l, &fps);
+        if (e + s + l) snprintf(buf, sizeof buf, "%llu %llu %llu %.2f", (unsigned long long)e, (unsigned long long)s, (unsigned long long)l, fps);
+    }
+    return (*env)->NewStringUTF(env, buf);
+}
 #endif

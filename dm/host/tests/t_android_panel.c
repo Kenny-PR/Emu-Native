@@ -245,6 +245,30 @@ int main(void) {
     deadline_grid_cases(8437500, 11333333, "Thor 118.52 Hz");
     deadline_grid_cases(16710000, 16666666, "Thor 59.84 Hz");
 
+    // EMU NATIVE: frame generation on the grid (DM_VK_FG_GRID): generated and game frames alternate on one chain, each one hold after the last, so at
+    // 30 fps x2 on a 60 Hz panel every image holds one refresh and the generated frame lands midway; on 120 Hz each holds two. A game frame a little
+    // late pays one refresh once and the chain stays on phase (no 1-and-3 pair after it)
+    { vkgrid g = {0}; uint64_t r = THOR, a = 4000000000ull, now = a + 1000000, prev = 0; int late, bad = 0, lates = 0;
+      for (int i = 0; i < 600; i++) {
+          uint64_t ready = now + (i == 300 ? r * 3 / 4 : 0);   // one frame ready three quarters of a refresh late
+          uint64_t tg = vkgrid_next_deadline(&g, a, r, r, ready, 0, &late);
+          if (prev && tg - prev != r && !(i == 300 && tg - prev == 2 * r)) bad++;
+          if ((tg - a) % r) bad++;
+          lates += late; prev = tg; now += r;
+      }
+      CHECK(!bad && lates == 1, "FG 30x2 on 60 Hz: %d off-grid or uneven holds, %d late starts", bad, lates); }
+    { vkgrid g = {0}; uint64_t r = THOR / 2, a = 4000000000ull, now = a + 1000000, prev = 0; int late, bad = 0;
+      for (int i = 0; i < 600; i++) { uint64_t tg = vkgrid_next_deadline(&g, a, r, 2 * r, now, 0, &late); if (prev && tg - prev != 2 * r) bad++; prev = tg; now += 2 * r; }
+      CHECK(!bad, "FG 30x2 on 120 Hz: %d holds not two refreshes", bad); }
+
+    // EMU NATIVE: pacing error classification (vkpace_classify)
+    CHECK(vkpace_classify(2 * THOR, THOR, 2) == 0, "pacing: even hold");
+    CHECK(vkpace_classify(THOR, THOR, 2) == -1, "pacing: short hold (1 of 2 refreshes)");
+    CHECK(vkpace_classify(3 * THOR, THOR, 2) == 1, "pacing: long hold (3 of 2 refreshes)");
+    CHECK(vkpace_classify(2 * THOR + THOR / 4, THOR, 2) == 0, "pacing: jitter within half a refresh is even");
+    CHECK(vkpace_classify(20 * THOR, THOR, 2) == 2, "pacing: a pause is not counted");
+    CHECK(vkpace_classify(2 * THOR, THOR, 0) == 2 && vkpace_classify(2 * THOR, 0, 2) == 2 && vkpace_classify(0, THOR, 2) == 2, "pacing: unknown hold or refresh is not counted");
+
     printf(fails ? "t_android_panel: %d FAILED\n" : "t_android_panel: all passed\n", fails);
     return fails != 0;
 }
