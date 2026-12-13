@@ -43,8 +43,10 @@ final class PowerPlan {
 
     /**
      * One step of the goal: the cap to set now, or -1 to leave it. The budget is the energy left spread over the goal's time left. A session drawing more than
-     * 5 % over it goes one cap down; one cap up only when the power, grown with the frame rate, would stay under 95 % of it (so the cap does not swing between
-     * two steps every half minute). The game's own rate counts as 60 for that. A cap outside the range goes to the one nearest 30 first. Nothing with under a
+     * 5 % over it goes one cap down; one cap up only when the power, grown with the frame rate, would stay under that same 105 % (so the cap does not swing
+     * between two steps every half minute, and a raised budget is not trapped at the floor: whole-phone watts grown linearly already overstate the next cap,
+     * the screen and base draw do not grow with it, so a further 95 % gate needed a budget over half again the draw at 20 fps before 30 fps could return).
+     * The game's own rate counts as 60 for that. A cap outside the range goes to the one nearest 30 first. Nothing with under a
      * minute of the goal left, or without a reading.
      */
     static int step(int[] r, int cur, float watts, double whLeft, long leftMs) {
@@ -69,8 +71,15 @@ final class PowerPlan {
         int at = -1;
         for (int i = 0; i < r.length; i++) if (r[i] == cur) at = i;
         if (at < 0) return near(r, 30);
-        if (watts > budget * 1.05) return at > 0 ? r[at - 1] : -1;
-        if (at < r.length - 1 && watts * rate(r[at + 1]) / rate(cur) < budget * 0.95) return r[at + 1];
+        if (watts > budget * 1.05) {
+            if (at == 0) return -1;
+            int next = r[at - 1];
+            // Crossing below 30 only when the predicted draw there can meet the budget (EMU NATIVE): at a 3 W budget a phone drawing 6 W at 30 fps
+            // would still draw about 4 W at 20, so dropping only loses smoothness without meeting the budget; hold 30 and say so (Power.line)
+            if (rate(cur) >= 30 && rate(next) < 30 && watts * rate(next) / rate(cur) > budget * 1.05) return -1;
+            return next;
+        }
+        if (at < r.length - 1 && watts * rate(r[at + 1]) / rate(cur) < budget * 1.05) return r[at + 1];
         return -1;
     }
 

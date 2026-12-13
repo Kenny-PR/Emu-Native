@@ -52,6 +52,14 @@ public final class PeanutsTabJvmTest {
         eq(s(PowerPlan.capRange(max, 30)), "[20, 30]", "budget: never above the chosen cap / saver / thermal ceiling");
         eq(s(PowerPlan.capRange(max, 60)), "[20, 30, 40, 45, 60, 0]", "budget: own rate counts as 60 under a 60 ceiling");
         eq(PowerPlan.stepBudget(PowerPlan.capRange(max, 30), 30, 2f, 5.0), -1, "budget: no step up past the ceiling however cool");
+        // Recovery (device report: 3 W dropped to 20 and raising the watts never brought 30 back): the step-up prediction uses the same 105 %
+        // as the step down, not 95 % on top of whole-phone watts grown linearly, which trapped the cap at the floor
+        eq(PowerPlan.stepBudget(r, 20, 4f, 6.0), 30, "budget raised to 6 W, 4 W at 20 predicts 6 W at 30, inside 105 %: a cap up");
+        eq(PowerPlan.stepBudget(r, 20, 4f, 5.5), -1, "budget 5.5 W, 30 fps predicts 6 W, outside 105 %: stays");
+        // Holding 30 first (device ask): crossing below 30 only when the predicted draw there can meet the budget
+        eq(PowerPlan.stepBudget(r, 30, 6f, 3.0), -1, "3 W budget, 6 W at 30 predicts 4 W at 20, still over: hold 30, dropping cannot meet it");
+        eq(PowerPlan.stepBudget(r, 30, 4.2f, 3.0), 20, "3 W budget, 4.2 W at 30 predicts 2.8 W at 20: a cap down can meet it");
+        eq(PowerPlan.stepBudget(r, 40, 9f, 3.0), 30, "above 30 the steps down still walk toward the budget");
 
         // The session's 1% low from its frame times by 0.25 ms (Session's histogram)
         long[] h = new long[401];

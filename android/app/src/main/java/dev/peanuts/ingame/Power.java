@@ -37,6 +37,9 @@ public final class Power {
     public static final int[] BUDGETS = {0, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100};
 
     static final long EVERY_MS = 30_000;
+    /** A budget picked live is judged this soon, not at the next half minute (each -/+ press used to restart the 30 s wait, so raising the watts
+     *  looked stuck at the floor); long enough that a slider drag settles into one judgement */
+    static final long PROMPT_MS = 2_000;
     /** The power the goal compares: the last 20 seconds (the first 10 after a step still drew at the old cap) */
     static final int SAMPLES = 10;
     private static final Handler UI = new Handler(Looper.getMainLooper());
@@ -93,13 +96,27 @@ public final class Power {
         if (minutes > 0 || budget > 0) UI.postDelayed(TICK, EVERY_MS);
     }
 
-    /** A power budget picked live in the panel (deciwatts, 0 off; the tab syncs the game's pref): clears any play-time goal */
+    /** A power budget picked live in the panel (deciwatts, 0 off; the tab syncs the game's pref): clears any play-time goal, judged promptly
+     *  (PROMPT_MS, not the next half minute), and turning it off gives the chosen cap back at once instead of leaving the floor held */
     public static void budget(int deci) {
+        if (deci == 0 && budget > 0) restoreCap();
         budget = deci;
         if (deci > 0) goal = 0;
         UI.removeCallbacks(TICK);
-        if (budget > 0 || goal > 0) UI.postDelayed(TICK, EVERY_MS);
+        if (budget > 0) UI.postDelayed(TICK, PROMPT_MS);
+        else if (goal > 0) UI.postDelayed(TICK, EVERY_MS);
     }
+
+    /** The budget turned off: back to the top of the range it was working in (the chosen cap, inside saver/thermal), if it was holding below it */
+    private static void restoreCap() {
+        if (caps == null || app == null) return;
+        int[] r = range();
+        if (r.length == 0) return;
+        int cur = caps.current(), top = r[r.length - 1];
+        if (cur >= 0 && rate(cur) < rate(top)) caps.set(top, false);
+    }
+
+    private static int rate(int cap) { return cap == 0 ? 60 : cap; }
 
     /** The goal's time left in ms (0 once it is over); 0 without a goal */
     static long left() { return goal <= 0 ? 0 : Math.max(0, goal * 60_000L - (SystemClock.elapsedRealtime() - goalFrom)); }
@@ -159,7 +176,7 @@ public final class Power {
         if (budget > 0 && cur >= 0) {
             String b = String.format(java.util.Locale.ROOT, "%.1f W", budget / 10f);
             if (Session.charging()) s.append(s.length() > 0 ? " " : "").append("Charging: budget paused, holding ").append(at).append('.');
-            else if (cur <= 20 && !Float.isNaN(w) && w > budget / 10f * 1.05f)
+            else if (!Float.isNaN(w) && w > budget / 10f * 1.05f)   // over budget at the floor, or holding 30 because 20 could not meet it either
                 s.append(s.length() > 0 ? " " : "").append("Budget ").append(b).append(": holding ").append(at).append(", still above budget.");
             else s.append(s.length() > 0 ? " " : "").append("Budget ").append(b).append(", holding ").append(at).append('.');
         } else if (goal > 0 && cur >= 0) {

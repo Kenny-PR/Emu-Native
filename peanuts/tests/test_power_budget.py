@@ -46,7 +46,21 @@ class PowerBudget(unittest.TestCase):
         self.assertIn("still above budget", power)                # floor honesty
         plan = (JAVA / "dev/peanuts/ingame/PowerPlan.java").read_text()
         self.assertIn("watts > budget * 1.05", plan)              # hysteresis kept
-        self.assertIn("budget * 0.95", plan)
+        # recovery: step-up prediction against the same 105 %, not 95 % over
+        # whole-phone watts grown linearly (trapped the cap at 20 on device)
+        self.assertIn("watts * rate(r[at + 1]) / rate(cur) < budget * 1.05", plan)
+        self.assertNotIn("budget * 0.95", plan)
+        # hold 30 first: crossing below 30 only when the predicted draw there
+        # can meet the budget (3 W cannot be met at 20 either on a 6 W draw)
+        self.assertIn("rate(cur) >= 30 && rate(next) < 30", plan)
+        self.assertIn("watts * rate(next) / rate(cur) > budget * 1.05", plan)
+
+    def test_raising_or_turning_off_recovers_promptly(self):
+        power = (JAVA / "dev/peanuts/ingame/Power.java").read_text()
+        self.assertIn("PROMPT_MS = 2_000", power)                 # judged promptly, not next half minute
+        self.assertIn("UI.postDelayed(TICK, PROMPT_MS)", power)
+        self.assertIn("if (deci == 0 && budget > 0) restoreCap();", power)  # off gives the chosen cap back
+        self.assertIn("caps.set(top, false)", power)
 
     def test_panel_live_control_syncs_pref(self):
         tab = (JAVA / "dev/peanuts/ingame/PeanutsTab.java").read_text()
