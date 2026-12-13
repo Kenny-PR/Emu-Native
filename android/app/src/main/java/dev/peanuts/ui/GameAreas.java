@@ -72,9 +72,10 @@ public final class GameAreas {
 
     static {
         group(GRAPHICS, "Driver", "GPU driver", "driver");
-        group(GRAPHICS, "Picture", "Resolution", "resolution", "Window", "window", "3D scene", "scene", "Console mode", "docked", "Resolution scale", "scale", "Upscaler", "upscale", "Motion clarity", "clarity", "Sharpness", "contrast",
-                "Temporal sharpness", "contrast", "FSR sharpness", "contrast", "Display", "display", "Aspect ratio", "aspect");
-        group(GRAPHICS, "Speed", "Frame rate cap", "gauge", "Hold 60 fps", "lock", "Full game speed", "fast-forward", "Dynamic resolution", "dynamic", "Frame generation", "frame-gen");
+        group(GRAPHICS, "Picture", "Graphics mode", "gauge", "Resolution", "resolution", "Window", "window", "3D scene", "scene", "Console mode", "docked", "Resolution scale", "scale", "Upscaler", "upscale", "Motion clarity", "clarity", "Sharpness", "contrast",
+                "Temporal sharpness", "contrast", "FSR sharpness", "contrast", "Display", "display", "CRT filter", "crt", "Aspect ratio", "aspect",
+                "Dynamic resolution", "dynamic", "Adaptive resolution", "dynamic", "Frame rate cap", "gauge", "Hold 60 fps", "lock", "Full game speed", "fast-forward",
+                "Thermal cap", "temp", "Frame pacing", "clock", "Frame generation", "frame-gen");
         group(OPTIONS, "Game options", "Switch 2 Edition", "cartridge", "Full vegetation", "leaf", "Hidden layers off", "layers", "Cheats", "mods",
                 "Cheat files", "folder", "Link Play", "link", "Game language", "language", "Time of day", "sun", "amiibo", "amiibo");
         group(CONTROLS, "Controls", "Rumble", "rumble", "Button mapping", "buttons", "On-screen controller", "touch-controls", "Motion sensitivity", "aim");
@@ -85,7 +86,7 @@ public final class GameAreas {
         group(FILES, "On this device", "Folders", "folder", "Add to home screen", "shortcut");
         group(HELP, "Help", "Played", "clock", "Share log…", "share", "Share log", "share", "Share build log", "log-build");
         group(ADVANCED, "Advanced", "GPU timing", "timing", "Instanced draws", "copies", "Classic render passes", "passes", "Background pipelines", "pipeline",
-                "RAM saver", "memory", "Thermal cap", "temp", "Adaptive resolution", "dynamic", "Use fast cores", "cores", "Pause on return", "pause", "Advanced switches", "search", "Extra environment", "terminal");
+                "RAM saver", "memory", "Use fast cores", "cores", "Pause on return", "pause", "Advanced switches", "search", "Extra environment", "terminal");
     }
 
     /** The headings upstream builds its rows under (its sections and the Saves and Storage tabs' labels), to the area a row it adds later goes to */

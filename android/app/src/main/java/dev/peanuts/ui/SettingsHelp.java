@@ -47,6 +47,7 @@ public final class SettingsHelp {
         put(m, "Time of day", "The clock a game sees from its next start.", "The phone's clock");
         // Graphics
         put(m, "GPU driver", "The Vulkan driver games run on: the phone's own, or one you installed. A game can have its own.", "System");
+        put(m, "Graphics mode", "One tap sets how big games draw and how they are sharpened: Speed draws smaller and cooler, Normal is the usual picture, Quality draws bigger and sharper. A game can have its own mode in its settings.", "Normal");
         put(m, "Console mode", "Docked draws as on a TV, up to 1080p. Handheld draws as on the Switch's own screen, up to 720p, which is lighter. Unset, each game uses its own mode.", "Each game's own");
         put(m, "Resolution", "The size games with a choice of their own draw at.", "Phone 1080p");
         put(m, "Resolution scale", "Draws the game's picture at a multiple of the size the game asks for. Above 1x is sharper and needs more of the GPU, below 1x is lighter. From the next start.", "1x");
@@ -57,6 +58,7 @@ public final class SettingsHelp {
         put(m, "Frame rate cap", "The highest frame rate games run at. A lower cap saves battery and keeps the device cooler.", "60 fps");
         put(m, "Thermal cap", "While the phone is hot, frame rates above 30 hold 30 fps, and the chosen rate comes back once it has cooled. A game can have its own switch in its settings.", "On");
         put(m, "Adaptive resolution", "Draws one step smaller than the chosen Resolution scale while the game's own rate misses its target with the GPU as the bottleneck, or while the phone is hot, and back when both are fine. A game can have its own switch in its settings.", "Off");
+        put(m, "Frame pacing", "With frame generation on, generated frames are shown evenly between the game's own frames, on the screen's own rhythm, so motion stays steady instead of bunching up. A game can have its own switch in its settings.", "Off");
         put(m, "Frame generation", "Draws frames between the game's own, for smoother motion with a little more input delay. Needs Lossless.dll.", "Off");
         put(m, "Use fast cores", "Keeps the game's busiest threads off the small cores of the processor. Faster, and a little warmer.", "Off");
         put(m, "Overlay", "Shows the frame rate and other values over the game. Tap the row to pick what it shows.", "On");

@@ -14,7 +14,7 @@ class AdaptiveResSetting(unittest.TestCase):
         prefs = (JAVA / "Prefs.java").read_text()
         self.assertIn('static boolean adaptiveRes(Context c) { return of(c).getBoolean("adaptive_res", false); }', prefs)
         self.assertIn('getBoolean(gameKey("adaptive_res", titleId), adaptiveRes(c))', prefs)
-        self.assertIn('"thermal_cap", "adaptive_res", "decouple"', prefs)   # reset-to-defaults clears the per-game choice
+        self.assertIn('"thermal_cap", "adaptive_res", "frame_pacing", "decouple"', prefs)   # reset-to-defaults clears the per-game choice
 
     def test_launcher_passes_env_with_exclusions(self):
         ga = (JAVA / "GameActivity.java").read_text()

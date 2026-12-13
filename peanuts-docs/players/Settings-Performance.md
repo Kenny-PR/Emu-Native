@@ -2,7 +2,7 @@
 
 The settings that change how fast a game runs and how sharp it looks: frame rate cap, resolution, upscaler, dynamic resolution, GPU driver, frame generation and the Advanced rows. Most are on the **Performance** tab of a game's page; the same choices exist globally under **Settings > Game defaults**. For what to try in what order, see [Settings: Performance](Settings-Performance.md).
 
-<!-- TODO screenshot: a game page, Performance tab, Picture and Speed sections -->
+<!-- TODO screenshot: a game page, Performance tab, Picture section -->
 
 Not every game shows every row. A row appears only when the game's profile has the lever behind it, so the rows below say which games have them. Performance numbers are in [Settings: Performance](Settings-Performance.md) and on each game's page; this page does not give any that were not measured.
 
@@ -58,8 +58,6 @@ Not every game shows every row. A row appears only when the game's profile has t
 - **What it does:** shown only for a game with an aspect mod in its profile. **16:9 (as shipped)** or another ratio, marked "native" (cameras and menus laid out for it) or "3D view" (the 3D view follows it; HUD and menus keep their 16:9 layout). **Screen shape** lets the picture fill the window's own shape; it is read at the start.
 - **Default:** 16:9 (as shipped).
 
-## Speed
-
 ### Frame rate cap
 - **What it does:** limits the game to a frame rate.
   - Most games: **Default**, **The game's own**, **60**, **30**, **20**, **15 fps**. The app writes the cap into the game's own frame limiter, so the game runs at that rate and at the right speed. A rate the game cannot hold is greyed.
@@ -84,6 +82,18 @@ Not every game shows every row. A row appears only when the game's profile has t
 - **What to expect:** hidden for a game with Resolution presets unless Tester settings are on.
 - **Default:** 40 % to 100 %.
 
+### Thermal cap
+- While the phone is hot, frame rates above 30 hold 30 fps; the chosen rate comes back once it has cooled. Also in **Settings**, for every game; this row is for this game only.
+- **Default:** on.
+
+### Adaptive resolution
+- Draws one step smaller than the chosen Resolution scale while the game's own rate misses its target with the GPU as the bottleneck, or while the phone is hot; back when both are fine. Also in **Settings**, for every game; this row is for this game only. A game with its own dynamic resolution or Resolution presets is left alone.
+- **Default:** off.
+
+### Frame pacing
+- With frame generation on, generated frames are shown evenly between the game's own frames, on the screen's own rhythm, so motion stays steady instead of bunching up. Also in **Settings**, for every game; this row is for this game only.
+- **Default:** off.
+
 ### Frame generation for this game
 - **What it does:** turns [frame generation](#frame-generation) on or off for this game only. Its target, multiplier and motion estimation resolution are the ones in Settings, for every game. A `DM_LSFG=0` or `DM_LSFG=1` line in the game's **Extra environment** still wins at its start.
 - **Default:** follows Settings.
@@ -102,8 +112,6 @@ Folded on a phone; tap **Show**. These are for testers; the defaults are the tes
 | **Classic render passes** | Less CPU for each pass on Qualcomm's driver. | Off (same open report) |
 | **Background pipelines** | A pipeline the cache does not have is made on background threads: "A short pop-in, not a stutter". Off: "Made when first drawn: may stutter". | On |
 | **RAM saver** | Keeps texture data in a file instead of compressed RAM. Needs gigabytes of free storage and writes to storage at each area load. For phones short of RAM. | Off |
-| **Thermal cap** | While the phone is hot, frame rates above 30 hold 30 fps; the chosen rate comes back once it has cooled. Also in **Settings**, for every game; this row is for this game only. | On |
-| **Adaptive resolution** | Draws one step smaller than the chosen Resolution scale while the game's own rate misses its target with the GPU as the bottleneck, or while the phone is hot; back when both are fine. Also in **Settings**, for every game; this row is for this game only. A game with its own dynamic resolution or Resolution presets is left alone. | Off |
 | **Use fast cores** | Keeps busy threads off the small cores. Also in **Settings**. | Off: "not measured yet", and it may work against the app's own performance hints |
 | **Pause on return** | Returning from the background shows the game paused until a tap. | On |
 | **Extra environment** | One `KEY=VALUE` line per setting, for testers. | None |
@@ -112,7 +120,7 @@ Folded on a phone; tap **Show**. These are for testers; the defaults are the tes
 
 - **What it does:** adds generated frames between the game's frames, using Lossless Scaling's frame generation (LSFG). It needs a `Lossless.dll` you already own: the app looks in `Documents/Emulation/bios`, `Switch2` and `Download` on the phone's storage and copies the first it finds, or you pick one with **Pick Lossless.dll**. Without a usable file the overlay says LSFG is unavailable.
 - **Settings:** on / off; **Target frame rate** (Fixed, 60, 90, 120); **Frames per game frame** (2x, 3x, 4x, with Fixed); **Motion estimation resolution** (25, 50, 75, 100 %; lower is faster). The in-game panel applies changes from the next frame.
-- **Per game:** on / off can be set for one game on its page ([Speed](#frame-generation-for-this-game)); a game without its own follows Settings. The in-game panel's switch changes the running game's own on / off; its other choices change the ones for every game.
+- **Per game:** on / off can be set for one game on its page ([Picture](#frame-generation-for-this-game)); a game without its own follows Settings. The in-game panel's switch changes the running game's own on / off; its other choices change the ones for every game.
 - **What to expect:** the game's own frame is shown last, so the picture is one game frame behind. The app also makes no more generated frames than the screen's refresh leaves room for. A game that is limited by the GPU gets no free frames from it: how much it costs on a phone is **not measured yet** in this wiki.
 - **Default:** off; motion estimation 50 %.
 

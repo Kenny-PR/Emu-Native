@@ -48,7 +48,10 @@ public final class SettingsSectionsJvmTest {
         eq("console/Clock", SettingsSections.place("Time of day", "System"));
         eq("graphics/Driver", SettingsSections.place("GPU driver", "System"));
         eq("graphics/Picture", SettingsSections.place("Upscaler", "Performance and picture"));
-        eq("graphics/Speed", SettingsSections.place("Overlay", "Display"));
+        eq("graphics/Picture", SettingsSections.place("Overlay", "Display"));
+        eq("graphics/Picture", SettingsSections.place("Graphics mode", "Performance and picture"));
+        eq("graphics/Picture", SettingsSections.place("Thermal cap", "Performance and picture"));
+        eq("graphics/Picture", SettingsSections.place("Frame pacing", "Performance and picture"));
         eq("screens/Display", SettingsSections.place("Keep the screen on while preparing", "System"));
         // PEANUTS: the Xbox button label swap row is removed (owner 2026-11-26)
         eq("users/Users", SettingsSections.place("Users", "System"));

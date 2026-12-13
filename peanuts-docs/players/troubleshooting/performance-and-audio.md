@@ -19,7 +19,7 @@ In the **Pill** style a warm temperature shows in colour even when its item is o
 The game runs below the rate it should. The cheapest changes come first; each one leaves the phone less to do.
 
 1. Close the other apps, and let a hot phone cool down (see [the next symptom](#the-phone-gets-hot-and-the-frame-rate-drops-after-a-while)).
-2. **Frame rate cap**: a lower cap leaves the GPU and the CPU less to do, saves battery and keeps the phone cooler. When the game cannot hold its rate anyway, a lower cap it holds is more even. It is on the game's page, **Graphics** › **Speed**, and in the quick menu, where it changes at once.
+2. **Frame rate cap**: a lower cap leaves the GPU and the CPU less to do, saves battery and keeps the phone cooler. When the game cannot hold its rate anyway, a lower cap it holds is more even. It is on the game's page, **Graphics** › **Picture**, and in the quick menu, where it changes at once.
 3. **Console mode** › **Handheld** draws as on the Switch's own screen, up to 720p, which is lighter than **Docked**.
 4. A lower **Resolution**, or a **Resolution scale** below 1x: the game draws smaller, which is lighter. Both apply from the next start.
 5. **Dynamic resolution** lets the game draw smaller while a scene is heavy, so its frame rate holds.
@@ -34,7 +34,7 @@ Settings › Graphics sets these for every game; the game's own page sets them f
 The game runs at its normal speed only at its own frame rate. Below it, many games slow down with the frame rate, as they do on the console.
 
 1. Bring the frame rate up (above).
-2. For a game that offers it, **Full game speed** on the game's page (**Graphics** › **Speed**) keeps the game at its normal speed when the frame rate drops. The quick menu calls it **Full game speed at low frame rates**.
+2. For a game that offers it, **Full game speed** on the game's page (**Graphics** › **Picture**) keeps the game at its normal speed when the frame rate drops. The quick menu calls it **Full game speed at low frame rates**.
 
 ## The frame rate drops to 30, or swings
 

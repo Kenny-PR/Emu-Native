@@ -1,7 +1,8 @@
-"""Frame pacing v1: DM_VK_FG_GRID (live, default off; a profile's fg_grid on) puts frame
+"""Frame pacing: DM_VK_FG_GRID (live, default off; the Frame pacing setting or a profile's fg_grid on) puts frame
 generation's generated frames and the game frame after them on the panel's measured refresh
 grid in vka_present.c present_one, and the pacing-error counters reach the session report
-(Bridge.pacing -> Session). No user switch: env + profile gate only."""
+(Bridge.pacing -> Session). User switch in Settings (default off) with a per-game override,
+so testing never needs env.txt."""
 import unittest
 from pathlib import Path
 
@@ -31,7 +32,20 @@ class FgGrid(unittest.TestCase):
         profile = (JAVA / "dev/nxnative/android/Profile.java").read_text()
         self.assertIn('p.fgGrid = c.length > 57 && c[57].equals("1");', profile)
         ga = (JAVA / "dev/nxnative/android/GameActivity.java").read_text()
-        self.assertIn('if (prof != null && prof.fgGrid) env.add("DM_VK_FG_GRID=1");', ga)
+        self.assertIn('if ((prof != null && prof.fgGrid) || Prefs.framePacing(this, id)) env.add("DM_VK_FG_GRID=1");', ga)
+
+    def test_settings_switch_default_off_with_per_game_override(self):
+        prefs = (JAVA / "dev/nxnative/android/Prefs.java").read_text()
+        self.assertIn('static boolean framePacing(Context c) { return of(c).getBoolean("frame_pacing", false); }', prefs)
+        self.assertIn('getBoolean(gameKey("frame_pacing", titleId), framePacing(c))', prefs)
+        self.assertIn('"thermal_cap", "adaptive_res", "frame_pacing", "decouple"', prefs)   # reset-to-defaults clears the per-game choice
+        self.assertIn('"Frame pacing"', (JAVA / "dev/nxnative/android/MainActivity.java").read_text())
+        self.assertIn('"Frame pacing"', (JAVA / "dev/nxnative/android/GameSettings.java").read_text())
+        ui = JAVA / "dev/peanuts/ui"
+        self.assertIn('r("Frame pacing", "clock")', (ui / "SettingsSections.java").read_text())
+        self.assertIn('"Frame pacing", "clock"', (ui / "GameAreas.java").read_text())
+        self.assertIn('"Frame pacing"', (ui / "SettingsHelp.java").read_text())
+        self.assertIn('"Frame pacing"', (ui / "GameHelp.java").read_text())
 
     def test_session_report_line(self):
         bridge = (JAVA / "dev/peanuts/Bridge.java").read_text()

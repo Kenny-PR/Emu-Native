@@ -241,6 +241,13 @@ final class Prefs {
     static void adaptiveRes(Context c, boolean on) { of(c).edit().putBoolean("adaptive_res", on).commit(); }
     static boolean adaptiveRes(Context c, String titleId) { return of(c).getBoolean(gameKey("adaptive_res", titleId), adaptiveRes(c)); }
     static void adaptiveRes(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("adaptive_res", titleId), on).commit(); }
+    /** Frame pacing (DM_VK_FG_GRID): with frame generation on, generated frames and the game frame after them are presented on the panel's
+     *  measured refresh grid, each one hold after the last, so the generated frame lands midway (vka_present.c present_one). Off by default
+     *  for the A/B; a profile with fg_grid on always has it, whatever this says (GameActivity) */
+    static boolean framePacing(Context c) { return of(c).getBoolean("frame_pacing", false); }
+    static void framePacing(Context c, boolean on) { of(c).edit().putBoolean("frame_pacing", on).commit(); }
+    static boolean framePacing(Context c, String titleId) { return of(c).getBoolean(gameKey("frame_pacing", titleId), framePacing(c)); }
+    static void framePacing(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("frame_pacing", titleId), on).commit(); }
     /** The profile's default frame limit (game.tsv fps_limit), 0 without one */
     static int profileLimit(String titleId) { Profile p = Profile.of(titleId); return p == null ? 0 : p.fpsLimit; }
     /** A saved cap as one of PACE_CAPS: the highest at or below it, 20 below that (the main screen's 15 for the other games). Since 20 was added a saved 20 or 15 (only the main
@@ -264,7 +271,7 @@ final class Prefs {
     /** The recommended frame rate cap as the launcher stores it (Recommend.cap), null for none */
     static Integer recCap(Context c, String titleId) { return Recommend.cap(rec(c, titleId, Recommend.FPS_CAP), limited(titleId)); }
     /** Game settings › Reset to defaults: every choice of the game's own back to the main screen's default (Extra environment's lines stay) */
-    static final String[] GAME_SETTINGS = {"window", "render_pct", "gfx_quality", "fps_cap", "gpu_driver", "gpu_ts", "pause_return", "ndsr_choice2", "ndsr_sharp", "drs2", "ram_saver", "thermal_cap", "adaptive_res", "decouple", "hold60", "full_vegetation", "gsr2_clarity", "dlss_sharp", "dlss_mode", "scene_res", "res_preset", "aspect", "cheats", "console_mode", "res_scale", "gfx_mode", "lsfg"};   // PEANUTS: console_mode (ScreenMode), res_scale (ResScale), gfx_mode (GfxMode); lsfg: frame generation on / off (Lsfg.on)
+    static final String[] GAME_SETTINGS = {"window", "render_pct", "gfx_quality", "fps_cap", "gpu_driver", "gpu_ts", "pause_return", "ndsr_choice2", "ndsr_sharp", "drs2", "ram_saver", "thermal_cap", "adaptive_res", "frame_pacing", "decouple", "hold60", "full_vegetation", "gsr2_clarity", "dlss_sharp", "dlss_mode", "scene_res", "res_preset", "aspect", "cheats", "console_mode", "res_scale", "gfx_mode", "lsfg"};   // PEANUTS: console_mode (ScreenMode), res_scale (ResScale), gfx_mode (GfxMode); lsfg: frame generation on / off (Lsfg.on)
     static void resetGame(Context c, String titleId) {
         SharedPreferences.Editor e = of(c).edit();
         for (String k : GAME_SETTINGS) e.remove(gameKey(k, titleId));
