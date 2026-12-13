@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 enum {
-    VKPN_MIN_NS = 5000000, VKPN_MAX_NS = 25000000,   // a refresh period outside 5-25 ms (200-40 Hz) is not believed
+    VKPN_MIN_NS = 2500000, VKPN_MAX_NS = 25000000,   // EMU NATIVE: a refresh period outside 2.5-25 ms (400-40 Hz) is not believed; the old 5 ms floor rejected a 240 Hz panel (4.167 ms: Galaxy Z Fold8), so no estimate ever formed and DM_VK_FG_GRID / DM_VK_PRESENT_GRID never engaged there
     VKPN_FIRST = 32,    // refreshes of unbroken readings before the first estimate is given out
     VKPN_BLOCK = 256,   // refreshes a block spans: the estimate is the block's whole span over its refreshes, so one reading's jitter is divided by the block's length
     VKPN_BAD = 8,       // readings in a row off the grid: the panel changed, the estimate is dropped

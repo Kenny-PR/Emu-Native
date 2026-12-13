@@ -145,9 +145,17 @@ int main(void) {
     t = run(&q, t, THOR + 134000, 400, &lost);
     CHECK(lost == 1 && vkpn_absdiff(q.period, THOR + 134000) < 500, "measured again after the jump: %llu", (unsigned long long)q.period);
 
-    // implausible: 250 Hz and 30 Hz figures are not taken
-    vkpanel z = {0}; vkpanel_seed(&z, 4000000); run(&z, 1000000000, 4000000, 200, NULL);
-    CHECK(!z.seed && !z.period, "4 ms");
+    // EMU NATIVE: a 240 Hz panel (4.167 ms, Galaxy Z Fold8) is believed and measured: frame generation's images hold four refreshes
+    // (30 fps x2), the game frame eight; the old 5 ms floor rejected the seed, so the grid never engaged
+    { vkpanel f = {0}; vkpanel_seed(&f, 4166666); uint64_t tf = 1000000000ull;
+      for (int i = 0; i < 400; i++) { tf += 4 * 4166666ull; vkpanel_sample(&f, tf); }
+      CHECK(f.period && vkpn_absdiff(f.period, 4166666) < 500, "240 Hz panel measured: %llu", (unsigned long long)f.period);
+      CHECK(vkpanel_hold(16666666, f.period) == 4 && vkpanel_hold(33333333, f.period) == 8, "FG holds at 240 Hz: generated 4, game 8");
+      vkgrid g = {0}; int late; uint64_t tg = vkgrid_next(&g, tf, f.period, 16666666, tf + 1000000, &late);
+      CHECK(tg && (tg - tf) % f.period == 0, "240 Hz grid target on phase"); }
+    // implausible: 500 Hz and 30 Hz figures are not taken
+    vkpanel z = {0}; vkpanel_seed(&z, 2000000); run(&z, 1000000000, 2000000, 200, NULL);
+    CHECK(!z.seed && !z.period, "2 ms");
     vkpanel_seed(&z, 33333333); run(&z, 1000000000, 33333333, 200, NULL);
     CHECK(!z.seed && !z.period, "33 ms");
     vkpanel_seed(&z, SIXTY); run(&z, 1000000000, THOR, 100, NULL); CHECK(z.period, "a good seed after bad ones");
