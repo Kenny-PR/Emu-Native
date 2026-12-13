@@ -18,7 +18,7 @@ public final class GameHelp {
         Map<String, String> m = new HashMap<>();
         // Graphics
         m.put("GPU driver", "The Vulkan driver this game runs on. A driver picked here is for this game only; Default follows Settings.");
-        m.put("Graphics mode", "One tap sets how big this game draws and how it is sharpened: Speed draws smaller and cooler, Normal is the usual picture, Quality draws bigger and sharper. Default follows Settings.");
+        m.put("Graphics mode", "One tap sets how big this game draws and how it is sharpened: Speed is smaller and cooler, Normal usual, Quality bigger and sharper. Default follows Settings.");
         m.put("Resolution", "The size the game draws at. Higher is sharper and needs more of the GPU. From the next start.");
         m.put("Window", "The size of the game's window, set apart from its 3D scene. For testers.");
         m.put("3D scene", "The size of the game's 3D scene inside its window. Menus and text stay sharp. From the next start.");
@@ -76,7 +76,7 @@ public final class GameHelp {
         m.put("RAM saver", "Keeps texture data in a file instead of compressed memory. Needs gigabytes free.");
         m.put("Thermal cap", "While the phone is hot, rates above 30 hold 30 fps for this game, then come back once it has cooled. Default follows Settings.");
         m.put("Adaptive resolution", "Draws one step smaller while this game's own rate misses its target with the GPU as the bottleneck, or while the phone is hot, then back. Default follows Settings.");
-        m.put("Frame pacing", "Generated frames are shown evenly between this game's own frames, on the screen's own rhythm, so motion stays steady. Default follows Settings.");
+        m.put("Frame pacing", "Extra frames are shown evenly between this game's own frames, on the screen's own rhythm, so motion stays steady. Default follows Settings.");
         m.put("Use fast cores", "Keeps the game's busiest threads off the small cores. Faster, and a little warmer.");
         m.put("Pause on return", "When you come back to the game from another app, it waits paused until a tap.");
         m.put("Advanced switches", "Every switch the app's host has for this game, by area, with a search. Each starts at Auto.");

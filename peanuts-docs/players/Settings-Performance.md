@@ -91,7 +91,7 @@ Not every game shows every row. A row appears only when the game's profile has t
 - **Default:** off.
 
 ### Frame pacing
-- With frame generation on, generated frames are shown evenly between the game's own frames, on the screen's own rhythm, so motion stays steady instead of bunching up. Also in **Settings**, for every game; this row is for this game only.
+- With frame generation on, extra frames are shown evenly between the game's own frames, on the screen's own rhythm, so motion stays steady instead of bunching up. Also in **Settings**, for every game; this row is for this game only.
 - **Default:** off.
 
 ### Frame generation for this game
