@@ -226,8 +226,14 @@ final class Prefs {
     static final String HOLD60_TEXT = "Off: the game drops to 30 fps when it cannot keep 60, as on the console. On: the game always runs its 60 fps mode and the app does not hold frames, so it never drops to 30; the frame rate is less even and the game runs a little slower while under 60. Only with the 60 fps cap";
     // PEANUTS: Include opt-in presentation caps in the game settings.
     static boolean limited(String titleId) { return FrameRateCaps.limited(Profile.of(titleId)); }
-    /** PEANUTS: the in-game panel's and the stats page's line while the thermal cap holds (Native.fpsCapStatus' fifth: a profile's thermal_cap) */
+    /** PEANUTS: the in-game panel's and the stats page's line while the thermal cap holds (Native.fpsCapStatus' fifth) */
     static final String HEAT_TEXT = "Held at 30 fps while the phone is hot; the chosen rate comes back 30 s after it has cooled.";
+    /** Thermal cap (DM_THERMAL_CAP): while the phone is thermally serious or worse, frame rates above 30 hold 30 until it has been fair again for 30 s
+     *  (hle_nvn.c thermal_capped). On by default for every game; a profile with thermal_cap 1 (Hogwarts Legacy) always has it, whatever this says */
+    static boolean thermalCap(Context c) { return of(c).getBoolean("thermal_cap", true); }   // the main screen's default (Settings › Performance)
+    static void thermalCap(Context c, boolean on) { of(c).edit().putBoolean("thermal_cap", on).commit(); }
+    static boolean thermalCap(Context c, String titleId) { return of(c).getBoolean(gameKey("thermal_cap", titleId), thermalCap(c)); }
+    static void thermalCap(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("thermal_cap", titleId), on).commit(); }
     /** The profile's default frame limit (game.tsv fps_limit), 0 without one */
     static int profileLimit(String titleId) { Profile p = Profile.of(titleId); return p == null ? 0 : p.fpsLimit; }
     /** A saved cap as one of PACE_CAPS: the highest at or below it, 20 below that (the main screen's 15 for the other games). Since 20 was added a saved 20 or 15 (only the main
@@ -251,7 +257,7 @@ final class Prefs {
     /** The recommended frame rate cap as the launcher stores it (Recommend.cap), null for none */
     static Integer recCap(Context c, String titleId) { return Recommend.cap(rec(c, titleId, Recommend.FPS_CAP), limited(titleId)); }
     /** Game settings › Reset to defaults: every choice of the game's own back to the main screen's default (Extra environment's lines stay) */
-    static final String[] GAME_SETTINGS = {"window", "render_pct", "gfx_quality", "fps_cap", "gpu_driver", "gpu_ts", "pause_return", "ndsr_choice2", "ndsr_sharp", "drs2", "ram_saver", "decouple", "hold60", "full_vegetation", "gsr2_clarity", "dlss_sharp", "dlss_mode", "scene_res", "res_preset", "aspect", "cheats", "console_mode", "res_scale", "gfx_mode", "lsfg"};   // PEANUTS: console_mode (ScreenMode), res_scale (ResScale), gfx_mode (GfxMode); lsfg: frame generation on / off (Lsfg.on)
+    static final String[] GAME_SETTINGS = {"window", "render_pct", "gfx_quality", "fps_cap", "gpu_driver", "gpu_ts", "pause_return", "ndsr_choice2", "ndsr_sharp", "drs2", "ram_saver", "thermal_cap", "decouple", "hold60", "full_vegetation", "gsr2_clarity", "dlss_sharp", "dlss_mode", "scene_res", "res_preset", "aspect", "cheats", "console_mode", "res_scale", "gfx_mode", "lsfg"};   // PEANUTS: console_mode (ScreenMode), res_scale (ResScale), gfx_mode (GfxMode); lsfg: frame generation on / off (Lsfg.on)
     static void resetGame(Context c, String titleId) {
         SharedPreferences.Editor e = of(c).edit();
         for (String k : GAME_SETTINGS) e.remove(gameKey(k, titleId));

@@ -445,6 +445,8 @@ public final class MainActivity extends Activity {
         if (!Profile.anyResolution()) resRow.view.setVisibility(View.GONE);   // no game of this APK has a window_fn or graphics_scale lever: the default would do nothing
         capRow = new Ui.Setting(this, "⏱️", "Frame rate cap", v -> fpsCap()).chevron(this);
         perf.addView(capRow.view);
+        perf.addView(new Ui.Setting(this, "🌡️", "Thermal cap", null).toggle(this, Prefs.thermalCap(this), (b, on) -> Prefs.thermalCap(this, on))
+                .says("Rates above 30 hold 30 fps while the phone is hot, then come back", "The chosen rate runs even while the phone is hot").view);
         modeRow = GfxMode.defaultRow(this);   // PEANUTS: Graphics mode's default for every game (Speed / Normal / Quality)
         perf.addView(modeRow.view);
         perf.addView(ScreenMode.defaultRow(this).view);   // PEANUTS: Console mode's default for every game
