@@ -252,6 +252,11 @@ final class Prefs {
      *  turns frame generation on, without touching the individual switches or the cap the player chose: off again, everything is as it was
      *  (GameActivity settingsEnv). A game with its own dynamic resolution or Resolution presets still skips adaptive resolution, as its switch does */
     static boolean batterySaver(Context c) { return of(c).getBoolean("battery_saver", false); }
+    /** Gentle shader preparation (DM_PREWARM_THROTTLE, Settings › Picture, global only): while the phone is hot, the ahead-of-time
+     *  shader threads rest between compiles (longer at critical, a shorter rest while charging and warm), so preparing a game
+     *  does not push a hot phone hotter; a pipeline a draw waits for is never rested (vka_pso.c pw_throttle_rest). On by default */
+    static boolean gentlePrewarm(Context c) { return of(c).getBoolean("gentle_prewarm", true); }
+    static void gentlePrewarm(Context c, boolean on) { of(c).edit().putBoolean("gentle_prewarm", on).commit(); }
     static void batterySaver(Context c, boolean on) { of(c).edit().putBoolean("battery_saver", on).commit(); }
     /** The profile's default frame limit (game.tsv fps_limit), 0 without one */
     static int profileLimit(String titleId) { Profile p = Profile.of(titleId); return p == null ? 0 : p.fpsLimit; }

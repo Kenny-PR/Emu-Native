@@ -59,6 +59,7 @@ public final class SettingsHelp {
         put(m, "Thermal cap", "While the phone is hot, frame rates above 30 hold 30 fps, and the chosen rate comes back once it has cooled. A game can have its own switch in its settings.", "On");
         put(m, "Adaptive resolution", "Draws one step smaller than the chosen Resolution scale while the game's own rate misses its target with the GPU as the bottleneck, or while the phone is hot, and back when both are fine. A game can have its own switch in its settings.", "Off");
         put(m, "Battery saver", "One switch for longer play: thermal cap and adaptive resolution on, the game capped at 30, and frame generation on. Your own switches and cap stay as they were underneath.", "Off");
+        put(m, "Gentle shader preparation", "While the phone is hot, preparing a game's shaders ahead of play rests between compiles, so the phone stays cooler. Preparation can take a little longer; playing is never slowed.", "On");
         put(m, "Frame pacing", "With frame generation on, extra frames are shown evenly between the game's own frames, on the screen's own rhythm, so motion stays steady instead of bunching up. A game can have its own switch in its settings.", "Off");
         put(m, "Frame generation", "Draws frames between the game's own, for smoother motion with a little more input delay. Needs Lossless.dll.", "Off");
         put(m, "Use fast cores", "Keeps the game's busiest threads off the small cores of the processor. Faster, and a little warmer.", "Off");

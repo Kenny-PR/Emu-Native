@@ -213,6 +213,7 @@ DM_PATCH_FRONT	developer	Game			text			both
 DM_PATCH_VARIANT	developer	Game			text			both						
 DM_PHONE_MOTION	internal	Input			text			both						Mac or iOS only
 DM_PRELOAD	internal	Diagnostics			text			both						Mac or iOS only
+DM_PREWARM_THROTTLE	developer	Game			text			both						
 DM_PRESENT_HZ	developer	Performance			text			both						
 DM_PRESENT_INTERVAL	developer	Performance			text			both						
 DM_PREV_PROGRAM	internal	Diagnostics			text			both						set by the launcher on a program switch

@@ -66,7 +66,7 @@ public final class SettingsSections {
                     new Group("Driver", r("GPU driver", "driver")),
                     new Group("Picture", r("Graphics mode", "gauge"), r("Console mode", "docked"), r("Resolution", "resolution"), r("Resolution scale", "scale"), r("Upscaler", "upscale"),
                             r("FSR sharpness", "contrast"), r("CRT filter", "crt"), r("Dynamic resolution", "dynamic"), r("Adaptive resolution", "dynamic"),
-                            r("Frame rate cap", "gauge"), r("Thermal cap", "temp"), r("Frame pacing", "clock"), r("Battery saver", "battery"), r("Frame generation", "frame-gen"), r("Overlay", "list")),
+                            r("Frame rate cap", "gauge"), r("Thermal cap", "temp"), r("Frame pacing", "clock"), r("Battery saver", "battery"), r("Gentle shader preparation", "temp"), r("Frame generation", "frame-gen"), r("Overlay", "list")),
                     new Group("Speed", r("Use fast cores", "cores"))),
             new Section("controls", "Controls", "controller", DEFAULTS,
                     new Group("Controllers", r("Controllers", "controller")),

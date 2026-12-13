@@ -453,6 +453,8 @@ public final class MainActivity extends Activity {
                 .says("Generated frames land evenly between the game's own, for steadier motion", "Generated frames present as soon as they are ready").view);
         perf.addView(new Ui.Setting(this, "🔋", "Battery saver", null).toggle(this, Prefs.batterySaver(this), (b, on) -> Prefs.batterySaver(this, on))
                 .says("Thermal cap, adaptive resolution, 30 fps cap and frame generation together", "Each switch above works on its own").view);
+        perf.addView(new Ui.Setting(this, "🧊", "Gentle shader preparation", null).toggle(this, Prefs.gentlePrewarm(this), (b, on) -> Prefs.gentlePrewarm(this, on))
+                .says("Shader preparation rests while the phone is hot, so it stays cooler", "Shader preparation runs at full speed even while hot").view);
         modeRow = GfxMode.defaultRow(this);   // PEANUTS: Graphics mode's default for every game (Speed / Normal / Quality)
         perf.addView(modeRow.view);
         perf.addView(ScreenMode.defaultRow(this).view);   // PEANUTS: Console mode's default for every game
