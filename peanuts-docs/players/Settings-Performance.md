@@ -98,6 +98,10 @@ Not every game shows every row. A row appears only when the game's profile has t
 - In **Settings › Picture**, for every game: one switch that turns on the thermal cap and adaptive resolution, caps the game at 30 and turns frame generation on, for longer play. Your own switches and cap stay as they were underneath; turn it off and everything is back. A game with its own dynamic resolution or Resolution presets still skips adaptive resolution.
 - **Default:** off.
 
+### Power budget
+- In **Settings › Picture**, for every game (a game can have its own in its settings): keep the whole phone, screen included, under a chosen draw — **Off**, or 3.0 to 10.0 W in 0.5 W steps. Every 30 seconds the cap steps down or up to stay inside it, never under 20 fps, never above the cap you chose (inside Battery saver's 30 when that is on; the thermal cap still wins while hot). It pauses while charging, holding the last cap. The in-game panel's Peanuts tab adjusts it live with a slider and −/+ and keeps it for that game; picking a play-time goal there turns the budget off, and the other way round. The overlay shows it only while it is holding the cap down.
+- **Default:** off.
+
 ### Gentle shader preparation
 - In **Settings › Picture**, for every game: while the phone is hot, preparing a game's shaders ahead of play rests between compiles (longer when very hot, a shorter rest while charging and warm), so the phone stays cooler. Preparation can take a little longer; playing is never slowed.
 - **Default:** on.

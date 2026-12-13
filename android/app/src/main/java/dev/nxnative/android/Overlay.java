@@ -233,6 +233,7 @@ final class Overlay {
         if (fps && rate[3] < 0) line(s, "no FG");
         if (saver && fresh && rate[7] == 1) line(s, "🌡️ 30 fps (hot)");   // the thermal cap is holding 30 now (nxhost_fps out[7]); only while active, no clutter otherwise
         if (saver && fresh && rate[6] > 0) line(s, String.format(Locale.ROOT, "📐 x%.2f", rate[6]));   // adaptive resolution stepped down to this factor (out[6])
+        if (saver) { String hold = dev.peanuts.ingame.Power.holding(); if (hold != null) line(s, hold); }   // EMU NATIVE: power budget holding below the chosen cap, only while active
         if (gpu && dev.peanuts.overlay.Hud.classic(ctx)) {   // PEANUTS: GPU load % and clock (Hud.gpuText)
             String gpuVal = dev.peanuts.overlay.Hud.gpuText(rate[5], fresh);   // PEANUTS
             if (!gpuVal.isEmpty()) line(s, "GPU " + gpuVal);

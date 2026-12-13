@@ -45,6 +45,14 @@ public final class PeanutsTabJvmTest {
         eq(PowerPlan.step(r, 30, 12f, 20.0, 50_000), -1, "under a minute of the goal left");
         eq(PowerPlan.step(new int[0], 30, 12f, 20.0, twoHours), -1, "nothing to move");
 
+        // Power budget (EMU NATIVE): the same step against watts typed in, inside a ceiling
+        eq(PowerPlan.stepBudget(r, 30, 6f, 5.0), 20, "budget: over 5 W by more than 5 %: a cap down");
+        eq(PowerPlan.stepBudget(r, 30, 5.2f, 5.0), -1, "budget: within the 105/95 band: left alone");
+        eq(PowerPlan.stepBudget(r, 20, 9f, 5.0), -1, "budget: the 20 fps floor stays even when unmeetable");
+        eq(s(PowerPlan.capRange(max, 30)), "[20, 30]", "budget: never above the chosen cap / saver / thermal ceiling");
+        eq(s(PowerPlan.capRange(max, 60)), "[20, 30, 40, 45, 60, 0]", "budget: own rate counts as 60 under a 60 ceiling");
+        eq(PowerPlan.stepBudget(PowerPlan.capRange(max, 30), 30, 2f, 5.0), -1, "budget: no step up past the ceiling however cool");
+
         // The session's 1% low from its frame times by 0.25 ms (Session's histogram)
         long[] h = new long[401];
         eq(Float.isNaN(GameStats.low1(h, 0.25f)), true, "no frame");

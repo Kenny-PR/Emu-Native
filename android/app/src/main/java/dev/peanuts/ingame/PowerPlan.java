@@ -48,11 +48,27 @@ final class PowerPlan {
      * minute of the goal left, or without a reading.
      */
     static int step(int[] r, int cur, float watts, double whLeft, long leftMs) {
-        if (r.length == 0 || Float.isNaN(watts) || watts <= 0 || Double.isNaN(whLeft) || whLeft <= 0 || leftMs <= 60_000) return -1;
+        if (Double.isNaN(whLeft) || whLeft <= 0 || leftMs <= 60_000) return -1;
+        return stepBudget(r, cur, watts, whLeft / (leftMs / 3_600_000.0));
+    }
+
+    /** The caps at or under a ceiling (the chosen cap, Battery saver's 30, the thermal cap's 30 while hot; 0 = the game's own rate, counted 60):
+     *  a power budget only ever steps below what the player chose, never above it */
+    static int[] capRange(int[] r, int ceiling) {
+        if (ceiling <= 0) return r;
+        java.util.List<Integer> out = new java.util.ArrayList<>();
+        for (int v : r) if (rate(v) <= ceiling) out.add(v);
+        int[] o = new int[out.size()];
+        for (int i = 0; i < o.length; i++) o[i] = out.get(i);
+        return o;
+    }
+
+    /** One step against a watt budget typed in (Power budget, EMU NATIVE): the goal's rules with the budget given, not derived */
+    static int stepBudget(int[] r, int cur, float watts, double budget) {
+        if (r.length == 0 || Float.isNaN(watts) || watts <= 0 || Double.isNaN(budget) || budget <= 0) return -1;
         int at = -1;
         for (int i = 0; i < r.length; i++) if (r[i] == cur) at = i;
         if (at < 0) return near(r, 30);
-        double budget = whLeft / (leftMs / 3_600_000.0);
         if (watts > budget * 1.05) return at > 0 ? r[at - 1] : -1;
         if (at < r.length - 1 && watts * rate(r[at + 1]) / rate(cur) < budget * 0.95) return r[at + 1];
         return -1;

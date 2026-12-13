@@ -159,6 +159,7 @@ public final class Hud {
         }
         if (item(c, "saver") && fresh && rate.length > 7 && rate[7] == 1) rows.add(row(1, "Heat", "30 fps", IconSpan.TEMP, 2));   // EMU NATIVE: the thermal cap is holding 30 (nxhost_fps out[7]); only while active
         if (item(c, "saver") && fresh && rate.length > 6 && rate[6] > 0) rows.add(row(1, "Res", fmt("x%.2f", rate[6]), 0, 1));   // EMU NATIVE: adaptive resolution stepped down (out[6])
+        if (item(c, "saver")) { String hold = dev.peanuts.ingame.Power.holding(); if (hold != null) rows.add(row(1, "Budget", hold.substring(hold.indexOf(' ') + 1), IconSpan.POWER, 1)); }   // EMU NATIVE: power budget holding, only while active
         if (has.test("power")) {
             float w = power(c, charging);
             if (!Float.isNaN(w)) rows.add(row(1, "Power", (charging ? "+" : "") + fmt("%.1f W", w), IconSpan.POWER, 0));

@@ -336,6 +336,9 @@ final class GameSettings {
                 .says("Draws one step smaller while the rate misses its target or the phone is critically hot, then back", "Always draws at the chosen Resolution scale"));
         advanced.add(new Ui.Setting(a, "🎵", "Frame pacing", null).toggle(a, Prefs.framePacing(a, id), (b, on) -> Prefs.framePacing(a, id, on))
                 .says("Generated frames land evenly between the game's own, for steadier motion", "Generated frames present as soon as they are ready"));
+        advanced.add(new Ui.Setting(a, "⚡", "Power budget", v -> PowerBudgetSlider.dialog(a, " · " + g.name, Prefs.powerBudget(a, id),
+                "Default (Settings: " + Prefs.powerBudgetLabel(Prefs.powerBudget(a)) + ")", Prefs.ownPowerBudget(a, id),
+                w -> Prefs.powerBudget(a, id, w), again)).value(Prefs.powerBudgetLabel(Prefs.powerBudget(a, id))).chevron(a));
         advanced.add(new Ui.Setting(a, "⚡", "Use fast cores", null).toggle(a, Prefs.pinThreads(a, id), (b, on) -> Prefs.pinThreads(a, id, on))
                 .says("Busy threads off the small cores", "Android places the threads"));
         advanced.add(new Ui.Setting(a, "⏸️", "Pause on return", null).toggle(a, Prefs.pauseOnReturn(a, id), (b, on) -> Prefs.pauseOnReturn(a, id, on))

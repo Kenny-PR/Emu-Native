@@ -258,6 +258,20 @@ final class Prefs {
     static boolean gentlePrewarm(Context c) { return of(c).getBoolean("gentle_prewarm", true); }
     static void gentlePrewarm(Context c, boolean on) { of(c).edit().putBoolean("gentle_prewarm", on).commit(); }
     static void batterySaver(Context c, boolean on) { of(c).edit().putBoolean("battery_saver", on).commit(); }
+    /** Power budget (Settings > Picture, EMU NATIVE): keep the whole phone (screen included) under a chosen draw, in deciwatts: 0 off, else 30..100
+     *  (3.0-10.0 W in 0.5 W steps). The in-game loop (dev.peanuts.ingame.Power) steps the cap down/up inside the chosen cap's range every 30 s,
+     *  pauses while charging, and never goes under 20 fps. Off by default; a game can have its own (the in-game panel writes that one) */
+    static int powerBudgetNorm(int deci) { return deci <= 0 ? 0 : Math.max(30, Math.min(100, Math.round(deci / 5f) * 5)); }
+    static int powerBudget(Context c) { return powerBudgetNorm(of(c).getInt("power_budget", 0)); }
+    static void powerBudget(Context c, int deci) { of(c).edit().putInt("power_budget", powerBudgetNorm(deci)).commit(); }
+    static int powerBudget(Context c, String titleId) { return powerBudgetNorm(of(c).getInt(gameKey("power_budget", titleId), powerBudget(c))); }
+    static boolean ownPowerBudget(Context c, String titleId) { return of(c).contains(gameKey("power_budget", titleId)); }
+    static void powerBudget(Context c, String titleId, Integer deci) {
+        SharedPreferences.Editor e = of(c).edit();
+        if (deci == null) e.remove(gameKey("power_budget", titleId)); else e.putInt(gameKey("power_budget", titleId), powerBudgetNorm(deci));
+        e.commit();
+    }
+    static String powerBudgetLabel(int deci) { return deci <= 0 ? "Off" : String.format(java.util.Locale.ROOT, "%.1f W", deci / 10f); }
     /** The profile's default frame limit (game.tsv fps_limit), 0 without one */
     static int profileLimit(String titleId) { Profile p = Profile.of(titleId); return p == null ? 0 : p.fpsLimit; }
     /** A saved cap as one of PACE_CAPS: the highest at or below it, 20 below that (the main screen's 15 for the other games). Since 20 was added a saved 20 or 15 (only the main

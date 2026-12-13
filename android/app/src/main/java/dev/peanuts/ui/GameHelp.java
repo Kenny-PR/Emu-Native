@@ -77,6 +77,7 @@ public final class GameHelp {
         m.put("Thermal cap", "While the phone is hot, rates above 30 hold 30 fps for this game, then come back once it has cooled. Default follows Settings.");
         m.put("Adaptive resolution", "Draws one step smaller while this game's rate misses its target with the GPU as bottleneck, or while the phone is critically hot, then back. Default follows Settings.");
         m.put("Frame pacing", "Extra frames are shown evenly between this game's own frames, on the screen's own rhythm, so motion stays steady. Default follows Settings.");
+        m.put("Power budget", "Keeps the whole phone under a chosen draw in watts for this game, stepping the cap every 30 seconds. Pauses while charging. Default follows Settings.");
         m.put("Use fast cores", "Keeps the game's busiest threads off the small cores. Faster, and a little warmer.");
         m.put("Pause on return", "When you come back to the game from another app, it waits paused until a tap.");
         m.put("Advanced switches", "Every switch the app's host has for this game, by area, with a search. Each starts at Auto.");

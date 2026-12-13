@@ -23,12 +23,18 @@ public final class Power {
         int[] live();
         int current();
         void set(int fps, boolean keep);
+        /** The cap the player chose (saved; 0 = the game's own rate): a power budget never steps above it */
+        default int chosen() { return current(); }
+        /** The thermal cap is holding 30 now: it wins, the budget never raises the cap above 30 while hot */
+        default boolean thermalHeld() { return false; }
     }
 
     public static final int BATTERY = PowerPlan.BATTERY, BALANCED = PowerPlan.BALANCED, MAX = PowerPlan.MAX;
     public static final String[] NAMES = {"Battery", "Balanced", "Max"};
     /** The goal's steps (minutes): off, then 30 minutes to 5 hours */
     public static final int[] GOALS = {0, 30, 45, 60, 90, 120, 150, 180, 240, 300};
+    /** The power budget's steps (deciwatts): off, then 3.0 to 10.0 W in 0.5 W steps (EMU NATIVE) */
+    public static final int[] BUDGETS = {0, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100};
 
     static final long EVERY_MS = 30_000;
     /** The power the goal compares: the last 20 seconds (the first 10 after a step still drew at the old cap) */
@@ -39,15 +45,22 @@ public final class Power {
     private static String titleId = "";
     private static int goal;        // minutes, 0 none: this session's, so a new start does not hold a time set days ago
     private static long goalFrom;   // when it was set (elapsedRealtime)
+    private static int budget;      // deciwatts, 0 off (Power budget, EMU NATIVE): from Settings > Picture, a game can have its own
+    private static int saverCeiling;   // Battery saver's 30 while it is on, 0 none: the budget works inside saver's range
 
     /** InGamePeanuts.attach: the screen made anew keeps the goal; another game in this process starts without one */
-    public static void attach(Context c, String tid, Caps cs) {
+    public static void attach(Context c, String tid, Caps cs) { attach(c, tid, cs, 0, 0); }
+
+    /** attach with the Power budget in effect for this game (deciwatts, 0 off) and Battery saver's ceiling (30, 0 none) */
+    public static void attach(Context c, String tid, Caps cs, int budgetDeci, int ceiling) {
         app = c.getApplicationContext();
         if (!tid.equals(titleId)) goal = 0;
         titleId = tid;
         caps = cs;
+        budget = budgetDeci;
+        saverCeiling = ceiling;
         UI.removeCallbacks(TICK);
-        if (goal > 0) UI.postDelayed(TICK, EVERY_MS);
+        if (goal > 0 || budget > 0) UI.postDelayed(TICK, EVERY_MS);
     }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("peanuts_panel", Context.MODE_PRIVATE); }
@@ -56,6 +69,8 @@ public final class Power {
     public static int profile(Context c) { return prefs(c).getInt("power_" + titleId, -1); }
     /** The time to play for, in minutes, 0 none */
     public static int goal() { return goal; }
+    /** The power budget in deciwatts, 0 off */
+    public static int budget() { return budget; }
 
     /** A profile picked: its cap at once (the goal then works inside its range). Null when it was set, else the line that says why nothing moved */
     public static String profile(Context c, int p) {
@@ -69,12 +84,21 @@ public final class Power {
         return null;
     }
 
-    /** A time picked (minutes, 0 off): the loop starts or stops */
+    /** A time picked (minutes, 0 off): the loop starts or stops. One loop owner: a goal clears the power budget (the tab clears its pref too) */
     public static void goal(int minutes) {
         goal = minutes;
         goalFrom = SystemClock.elapsedRealtime();
+        if (minutes > 0) budget = 0;
         UI.removeCallbacks(TICK);
-        if (minutes > 0) UI.postDelayed(TICK, EVERY_MS);
+        if (minutes > 0 || budget > 0) UI.postDelayed(TICK, EVERY_MS);
+    }
+
+    /** A power budget picked live in the panel (deciwatts, 0 off; the tab syncs the game's pref): clears any play-time goal */
+    public static void budget(int deci) {
+        budget = deci;
+        if (deci > 0) goal = 0;
+        UI.removeCallbacks(TICK);
+        if (budget > 0 || goal > 0) UI.postDelayed(TICK, EVERY_MS);
     }
 
     /** The goal's time left in ms (0 once it is over); 0 without a goal */
@@ -83,15 +107,43 @@ public final class Power {
     private static final Runnable TICK = new Runnable() {
         @Override public void run() {
             try { step(); } catch (RuntimeException | UnsatisfiedLinkError e) { android.util.Log.w("peanuts", "power goal: " + e); }
-            if (goal > 0 && left() > 0) UI.postDelayed(this, EVERY_MS);
+            if (budget > 0 || (goal > 0 && left() > 0)) UI.postDelayed(this, EVERY_MS);
         }
     };
 
-    private static void step() {
-        if (caps == null || app == null || Session.charging() || goal <= 0) return;
+    /** The caps the loop may use: the profile's range (the widest with no profile picked for a budget), never above the chosen cap,
+     *  Battery saver's 30, or the thermal cap's 30 while hot (thermal wins) */
+    private static int[] range() {
         int p = profile(app);
-        int v = PowerPlan.step(PowerPlan.range(caps.live(), p < 0 ? BALANCED : p), caps.current(), Session.average(true, SAMPLES), Session.whLeft(), left());
+        int[] r = PowerPlan.range(caps.live(), p < 0 ? (budget > 0 ? MAX : BALANCED) : p);
+        int ceiling = budget > 0 ? (caps.chosen() == 0 ? 60 : caps.chosen()) : 0;
+        if (budget > 0 && saverCeiling > 0) ceiling = ceiling <= 0 ? saverCeiling : Math.min(ceiling, saverCeiling);
+        if (caps.thermalHeld()) ceiling = ceiling <= 0 ? 30 : Math.min(ceiling, 30);
+        return PowerPlan.capRange(r, ceiling);
+    }
+
+    private static void step() {
+        if (caps == null || app == null || Session.charging()) return;   // charging: paused, the last cap holds
+        if (budget > 0) {
+            int[] r = range();
+            int cur = caps.current();
+            if (caps.thermalHeld() && cur > 30) cur = 30;   // held at 30 whatever the chosen cap says
+            int v = PowerPlan.stepBudget(r, cur, Session.average(true, SAMPLES), budget / 10.0);
+            if (v >= 0) caps.set(v, false);
+            return;
+        }
+        if (goal <= 0) return;
+        int v = PowerPlan.step(range(), caps.current(), Session.average(true, SAMPLES), Session.whLeft(), left());
         if (v >= 0) caps.set(v, false);
+    }
+
+    /** The overlay's line, only while the budget is holding the cap below what was chosen (null otherwise: no clutter) */
+    public static String holding() {
+        if (budget <= 0 || caps == null || Session.charging()) return null;
+        int cur = caps.current(), ceiling = caps.chosen() == 0 ? 60 : caps.chosen();
+        if (saverCeiling > 0) ceiling = Math.min(ceiling, saverCeiling);
+        if (cur <= 0 || cur >= ceiling) return null;   // 0 = the game's own rate, the top: not holding
+        return String.format(java.util.Locale.ROOT, "🔋 %.1fW, %d fps", budget / 10f, cur);
     }
 
     /** One line for the tab: the power now, the time left, and the cap Peanuts holds */
@@ -104,7 +156,13 @@ public final class Power {
         else if (left > 0) s.append("About ").append(dev.peanuts.ui.GameStats.duration(left)).append(" left.");
         int cur = caps == null ? -1 : caps.current();
         String at = cur == 0 ? "the game's own rate" : cur + " fps";
-        if (goal > 0 && cur >= 0) {
+        if (budget > 0 && cur >= 0) {
+            String b = String.format(java.util.Locale.ROOT, "%.1f W", budget / 10f);
+            if (Session.charging()) s.append(s.length() > 0 ? " " : "").append("Charging: budget paused, holding ").append(at).append('.');
+            else if (cur <= 20 && !Float.isNaN(w) && w > budget / 10f * 1.05f)
+                s.append(s.length() > 0 ? " " : "").append("Budget ").append(b).append(": holding ").append(at).append(", still above budget.");
+            else s.append(s.length() > 0 ? " " : "").append("Budget ").append(b).append(", holding ").append(at).append('.');
+        } else if (goal > 0 && cur >= 0) {
             long l = left();
             if (l <= 0) s.append(s.length() > 0 ? " " : "").append("The time to play for is over; the cap stays at ").append(at).append('.');
             else s.append(s.length() > 0 ? " " : "").append("To last another ").append(dev.peanuts.ui.GameStats.duration((int) Math.ceil(l / 60_000.0))).append(", Peanuts holds ").append(at).append('.');
