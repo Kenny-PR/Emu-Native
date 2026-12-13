@@ -235,7 +235,7 @@ final class Prefs {
     static boolean thermalCap(Context c, String titleId) { return of(c).getBoolean(gameKey("thermal_cap", titleId), thermalCap(c)); }
     static void thermalCap(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("thermal_cap", titleId), on).commit(); }
     /** Adaptive resolution (DM_ADAPTIVE_RES): the render factor steps one quarter below the chosen Resolution scale while the native rate misses its
-     *  target with the GPU as the bottleneck, or while the phone is hot, and back when both are fine (vka_resscale.inc vka_rs_frame). Off by default;
+     *  target with the GPU as the bottleneck, or while the phone is critically hot (Android critical only; severe keeps the chosen resolution), and back when both are fine (vka_resscale.inc vka_rs_frame, hle_nvn.c dm_thermal_hot). Off by default;
      *  a game with its own dynamic resolution or Resolution presets never gets it (GameActivity) */
     static boolean adaptiveRes(Context c) { return of(c).getBoolean("adaptive_res", false); }
     static void adaptiveRes(Context c, boolean on) { of(c).edit().putBoolean("adaptive_res", on).commit(); }

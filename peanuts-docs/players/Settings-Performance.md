@@ -87,7 +87,7 @@ Not every game shows every row. A row appears only when the game's profile has t
 - **Default:** on.
 
 ### Adaptive resolution
-- Draws one step smaller than the chosen Resolution scale while the game's own rate misses its target with the GPU as the bottleneck, or while the phone is hot; back when both are fine. Also in **Settings**, for every game; this row is for this game only. A game with its own dynamic resolution or Resolution presets is left alone.
+- Draws one step smaller than the chosen Resolution scale while the game's own rate misses its target with the GPU as the bottleneck, or while the phone is critically hot (severe alone does not step it down); back when both are fine. Also in **Settings**, for every game; this row is for this game only. A game with its own dynamic resolution or Resolution presets is left alone.
 - **Default:** off.
 
 ### Frame pacing

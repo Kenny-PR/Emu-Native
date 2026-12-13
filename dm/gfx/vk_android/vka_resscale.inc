@@ -56,7 +56,7 @@ void vka_rs_init(void) {
     vka_rs_chosen_q = q;
     if (q == VKRS_ONE && !vka_rs_adaptive) return;
     vka_rs_q = q;
-    if (vka_rs_adaptive) VLOG("adaptive resolution: on (DM_ADAPTIVE_RES): the factor steps one quarter below the chosen x%.2f while the native rate misses its target with the GPU as the bottleneck, or while the phone is hot, and back when both are fine%s",
+    if (vka_rs_adaptive) VLOG("adaptive resolution: on (DM_ADAPTIVE_RES): the factor steps one quarter below the chosen x%.2f while the native rate misses its target with the GPU as the bottleneck, or while the phone is critically hot, and back when both are fine%s",
                               q / 4.0, q <= 2 ? " (at 0.5x there is no step below: it stays)" : "");
     VLOG("res scale: x%.2f (DM_RES_SCALE=%s): render targets are made at %u/4 of the size the game asks for (a 1920x1080 target: %ux%u), from their first use as a target; restart only",
          q / 4.0, e, q, vkrs_dim(1920, q), vkrs_dim(1080, q));
@@ -163,7 +163,7 @@ int vka_tex_rs_down(vka_img *im, VkCommandBuffer cb, int why) {
     pthread_mutex_lock(&g_tmu); int r = rs_set_locked(im, cb, 0, why, 0); pthread_mutex_unlock(&g_tmu); return r > 0;
 }
 // Adaptive resolution's decision (DM_ADAPTIVE_RES): once a second at a frame's start (mtl_set_frame, the recording thread), from the last second's native
-// rate, its mean GPU time, the frame limit in force (the native target, never a frame-generated rate) and the thermal cap's hot state. A step only moves
+// rate, its mean GPU time, the frame limit in force (the native target, never a frame-generated rate) and the critical-heat state. A step only moves
 // the factor in force: each scaled image is remade at it on its next use (vka_rp_rs, vka_tex_rs_up), so the cost spreads over the next frames
 __attribute__((weak)) int dm_thermal_hot(void) { return 0; }   // hle_nvn.c; graphics unit tests have no host
 __attribute__((weak)) int nxhost_fps_limit_get(void) { return 0; }   // hle_fpslock.c
@@ -185,7 +185,7 @@ void vka_rs_frame(uint64_t f) {
     if (!step) return;
     uint32_t from = vka_rs_q; vka_rs_q = vkrs_adapt_q(vka_rs_chosen_q, a.stepped);
     VLOG("adaptive resolution: x%.2f -> x%.2f (%s; native %.1f fps against a target of %d, GPU %.1f ms a frame, hot %d): scaled targets are remade at the new factor as they are next used",
-         from / 4.0, vka_rs_q / 4.0, step < 0 ? (force ? "forced, DM_ADAPTIVE_RES_FORCE" : hot ? "the phone is hot" : "the rate misses its target with the GPU as the bottleneck") : "the rate and the phone are fine again",
+         from / 4.0, vka_rs_q / 4.0, step < 0 ? (force ? "forced, DM_ADAPTIVE_RES_FORCE" : hot ? "the phone is critically hot" : "the rate misses its target with the GPU as the bottleneck") : "the rate and the phone are fine again",
          fps, target, ng ? gpu / ng : -1.0, hot);
 }
 // The `res scale:` line of the replay statistics (vka_exec.c mtl_set_frame, every 300 frames): empty while the scale is off

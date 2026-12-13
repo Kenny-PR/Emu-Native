@@ -20,6 +20,15 @@ class AdaptiveResSetting(unittest.TestCase):
         ga = (JAVA / "GameActivity.java").read_text()
         self.assertIn('if ((saver || Prefs.adaptiveRes(this, id)) && !Prefs.drsGame(id) && ResPresets.presets(prof).isEmpty()) env.add("DM_ADAPTIVE_RES=1");', ga)
 
+    def test_heat_trigger_is_critical_only(self):
+        # Kenjiro 2026-12-13: severe (~55 C) keeps the chosen resolution; only
+        # Android critical (3 on dm_thermal_now's scale) steps it down for heat.
+        # The thermal cap keeps its serious/severe (2) threshold.
+        nvn = (REPO / "dm/gfx/nvn/hle_nvn.c").read_text()
+        self.assertIn("if (th >= 3) { adapt_calm_since = 0;", nvn)
+        self.assertIn("if (th >= 2) { calm_since = 0;", nvn)
+        self.assertIn("int dm_thermal_hot(void) { int hot = thermal_hot_state(1); return (g_thermal_on & 2) && hot; }", nvn)
+
     def test_settings_rows_and_registries(self):
         self.assertIn('"Adaptive resolution"', (JAVA / "MainActivity.java").read_text())
         self.assertIn('"Adaptive resolution"', (JAVA / "GameSettings.java").read_text())

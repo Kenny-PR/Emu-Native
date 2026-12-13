@@ -333,7 +333,7 @@ final class GameSettings {
         advanced.add(new Ui.Setting(a, "🌡️", "Thermal cap", null).toggle(a, Prefs.thermalCap(a, id), (b, on) -> Prefs.thermalCap(a, id, on))
                 .says("Rates above 30 hold 30 fps while the phone is hot, then come back", "The chosen rate runs even while the phone is hot"));
         advanced.add(new Ui.Setting(a, "📐", "Adaptive resolution", null).toggle(a, Prefs.adaptiveRes(a, id), (b, on) -> Prefs.adaptiveRes(a, id, on))
-                .says("Draws one step smaller while the rate misses its target or the phone is hot, then back", "Always draws at the chosen Resolution scale"));
+                .says("Draws one step smaller while the rate misses its target or the phone is critically hot, then back", "Always draws at the chosen Resolution scale"));
         advanced.add(new Ui.Setting(a, "🎵", "Frame pacing", null).toggle(a, Prefs.framePacing(a, id), (b, on) -> Prefs.framePacing(a, id, on))
                 .says("Generated frames land evenly between the game's own, for steadier motion", "Generated frames present as soon as they are ready"));
         advanced.add(new Ui.Setting(a, "⚡", "Use fast cores", null).toggle(a, Prefs.pinThreads(a, id), (b, on) -> Prefs.pinThreads(a, id, on))

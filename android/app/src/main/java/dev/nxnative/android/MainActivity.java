@@ -448,7 +448,7 @@ public final class MainActivity extends Activity {
         perf.addView(new Ui.Setting(this, "🌡️", "Thermal cap", null).toggle(this, Prefs.thermalCap(this), (b, on) -> Prefs.thermalCap(this, on))
                 .says("Rates above 30 hold 30 fps while the phone is hot, then come back", "The chosen rate runs even while the phone is hot").view);
         perf.addView(new Ui.Setting(this, "📐", "Adaptive resolution", null).toggle(this, Prefs.adaptiveRes(this), (b, on) -> Prefs.adaptiveRes(this, on))
-                .says("Draws one step smaller while the rate misses its target or the phone is hot, then back", "Always draws at the chosen Resolution scale").view);
+                .says("Draws one step smaller while the rate misses its target or the phone is critically hot, then back", "Always draws at the chosen Resolution scale").view);
         perf.addView(new Ui.Setting(this, "🎵", "Frame pacing", null).toggle(this, Prefs.framePacing(this), (b, on) -> Prefs.framePacing(this, on))
                 .says("Generated frames land evenly between the game's own, for steadier motion", "Generated frames present as soon as they are ready").view);
         perf.addView(new Ui.Setting(this, "🔋", "Battery saver", null).toggle(this, Prefs.batterySaver(this), (b, on) -> Prefs.batterySaver(this, on))
