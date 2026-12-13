@@ -141,7 +141,7 @@ void vka_gp_sub_begin(VkCommandBuffer cb, uint64_t frame) {
     if (g_state == 1 && frame != g_frame) { g_state = 2; vka_gp_active = 0; g_cb = VK_NULL_HANDLE; }
     if (g_state == 2 && vka_done() >= g_fence) { report(); g_state = 0; }
     if (g_state == 0) {
-        int every = VKA_ENV("DM_VK_GPUPROF", 0);
+        int every = VKA_ENV("DM_VK_GPUPROF", 60);   // EMU NATIVE: test build only (gpuprof branch): profile 1 frame in 60 by default, the phone cannot set the env switch; DM_VK_GPUPROF=0 still turns it off
         if (every <= 0 || frame == g_frame || (g_last_frame && frame < g_last_frame + (uint64_t)every) || !init()) return;
         g_state = 1; g_frame = g_last_frame = frame; g_n = 0; vka_gp_active = 1; g_pass_new = 0; memset(&g_w, 0, sizeof g_w);
         g_split = VKA_ENV("DM_VK_GPUPROF_SPLIT", 0); if (g_split < 0) g_split = 0;
@@ -220,7 +220,7 @@ static VkQueryPool gp_pool(VkQueryPool *qp, uint32_t nq) {
     return *qp;
 }
 static int gp_every(uint64_t *seen) {   // this frame is the profiled one of every DM_VK_GPUPROF
-    int every = VKA_ENV("DM_VK_GPUPROF", 0);
+    int every = VKA_ENV("DM_VK_GPUPROF", 60);   // EMU NATIVE: test build only (gpuprof branch), as in vka_gp_sub_begin above
     return every > 0 && (*seen)++ % (uint64_t)every == 0;
 }
 void vka_gp_fg_begin(VkCommandBuffer cb, int slot, uint64_t count, int own, int ng, int shared) {
