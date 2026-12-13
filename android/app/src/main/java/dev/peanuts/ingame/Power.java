@@ -174,12 +174,27 @@ public final class Power {
         if (v >= 0) caps.set(v, false);
     }
 
-    /** The overlay's line, only while the budget is holding the cap below what was chosen (null otherwise: no clutter) */
+    /** The cap the budget may reach: the chosen cap, inside Battery saver's 30 when that is on */
+    private static int budgetCeiling() {
+        int ceiling = caps.chosen() == 0 ? 60 : caps.chosen();
+        if (saverCeiling > 0) ceiling = Math.min(ceiling, saverCeiling);
+        return ceiling;
+    }
+
+    /** The budget is what holds the cap at cur: below what was chosen (the thermal cap holding 30 while hot is not the budget's doing) */
+    private static boolean budgetHolding(int cur) {
+        if (cur <= 0 || cur >= budgetCeiling()) return false;   // 0 = the game's own rate, the top: not holding
+        return !(caps.thermalHeld() && cur >= 30);
+    }
+
+    /** The overlay's line, only while the budget is holding the cap below what was chosen (null otherwise: no clutter). Under 30 fps it says
+     *  plainly that the watts are not enough for 30 and to raise them: the budget is a hard ceiling, so the player decides to pay more watts */
     public static String holding() {
         if (budget <= 0 || caps == null || Session.charging()) return null;
-        int cur = caps.current(), ceiling = caps.chosen() == 0 ? 60 : caps.chosen();
-        if (saverCeiling > 0) ceiling = Math.min(ceiling, saverCeiling);
-        if (cur <= 0 || cur >= ceiling) return null;   // 0 = the game's own rate, the top: not holding
+        int cur = caps.current();
+        if (!budgetHolding(cur)) return null;
+        if (cur < 30 && budgetCeiling() >= 30)
+            return String.format(java.util.Locale.ROOT, "🔋 %.1fW not enough for 30 fps: capped %d, raise watts", budget / 10f, cur);
         return String.format(java.util.Locale.ROOT, "🔋 %.1fW, %d fps", budget / 10f, cur);
     }
 
@@ -196,7 +211,10 @@ public final class Power {
         if (budget > 0 && cur >= 0) {
             String b = String.format(java.util.Locale.ROOT, "%.1f W", budget / 10f);
             if (Session.charging()) s.append(s.length() > 0 ? " " : "").append("Charging: budget paused, holding ").append(at).append('.');
-            else if (!Float.isNaN(w) && w > budget / 10f * 1.05f)   // over budget at the floor, or holding 30 because 20 could not meet it either
+            else if (cur < 30 && budgetCeiling() >= 30 && budgetHolding(cur))   // hard ceiling: the watts cannot sustain 30, say so and how to get it back
+                s.append(s.length() > 0 ? " " : "").append("Budget ").append(b).append(" is not enough for 30 fps: capped at ").append(at)
+                        .append(". Raise the watts to get 30 fps back.");
+            else if (!Float.isNaN(w) && w > budget / 10f * 1.05f)   // over budget at the floor: even 20 fps cannot meet it, say so honestly
                 s.append(s.length() > 0 ? " " : "").append("Budget ").append(b).append(": holding ").append(at).append(", still above budget.");
             else s.append(s.length() > 0 ? " " : "").append("Budget ").append(b).append(", holding ").append(at).append('.');
         } else if (goal > 0 && cur >= 0) {

@@ -45,10 +45,11 @@ public final class PeanutsTabJvmTest {
         eq(PowerPlan.step(r, 30, 12f, 20.0, 50_000), -1, "under a minute of the goal left");
         eq(PowerPlan.step(new int[0], 30, 12f, 20.0, twoHours), -1, "nothing to move");
 
-        // Power budget (EMU NATIVE): the same step against watts typed in, inside a ceiling
-        eq(PowerPlan.stepBudget(r, 30, 6f, 5.0), -1, "budget: 6 W on a 5 W budget is close, not well over: hold 30 first");
-        eq(PowerPlan.stepBudget(r, 30, 7f, 5.0), 20, "budget: well over 5 W and 20 fps predicted inside it: a cap down");
-        eq(PowerPlan.stepBudget(r, 30, 5.2f, 5.0), -1, "budget: within the 105/95 band: left alone");
+        // Power budget (EMU NATIVE): the same step against watts typed in, inside a ceiling. The budget is a hard ceiling: over it steps
+        // down even below 30 fps, and the panel/overlay say the watts are not enough for 30 and to raise them (Power.line/holding)
+        eq(PowerPlan.stepBudget(r, 30, 6f, 5.0), 20, "budget: 6 W on a 5 W budget cannot sustain 30: a cap down, no hold-30 band");
+        eq(PowerPlan.stepBudget(r, 30, 7f, 5.0), 20, "budget: well over 5 W: a cap down");
+        eq(PowerPlan.stepBudget(r, 30, 5.2f, 5.0), -1, "budget: within 5 % over (hysteresis, so the cap does not swing): left alone");
         eq(PowerPlan.stepBudget(r, 20, 9f, 5.0), -1, "budget: the 20 fps floor stays even when unmeetable");
         eq(s(PowerPlan.capRange(max, 30)), "[20, 30]", "budget: never above the chosen cap / saver / thermal ceiling");
         eq(s(PowerPlan.capRange(max, 60)), "[20, 30, 40, 45, 60, 0]", "budget: own rate counts as 60 under a 60 ceiling");
@@ -62,12 +63,14 @@ public final class PeanutsTabJvmTest {
         eq(PowerPlan.stepBudget(r, 20, 2.4f, 3.5), 30, "screenshot: 2.4 W actual under a 3.5 W budget predicts 3.0 W at 30: a cap up");
         eq(PowerPlan.stepBudget(r, 20, 2.6f, 4.0), 30, "screenshot: 2.6 W actual under a 4.0 W budget: a cap up");
         eq(PowerPlan.stepBudget(r, 20, 3.0f, 4.0), 30, "stale 3.0 W average at 20 under 4.0 W predicts 3.9 W at 30, not linear 4.5 W: a cap up");
-        // Holding 30 first (device ask): crossing below 30 only when the predicted draw there can meet the budget
-        eq(PowerPlan.stepBudget(r, 30, 6f, 3.0), -1, "3 W budget, 6 W at 30 predicts 4 W at 20, still over: hold 30, dropping cannot meet it");
-        eq(PowerPlan.stepBudget(r, 30, 4.0f, 3.5), -1, "3.5 W budget, 4.0 W at 30 is close: hold 30, do not drop to 20");
-        eq(PowerPlan.stepBudget(r, 30, 4.6f, 3.5), 20, "3.5 W budget, 4.6 W at 30 is well over and 20 predicts 3.5 W: a cap down can meet it");
-        eq(PowerPlan.stepBudget(r, 30, 4.2f, 3.0), -1, "3 W budget, 4.2 W at 30 predicts 3.2 W at 20 (base stays), still over: hold 30");
-        eq(PowerPlan.stepBudget(r, 40, 9f, 3.0), 30, "above 30 the steps down still walk toward the budget");
+        // Hard ceiling (device ask): 3 W that cannot sustain 30 caps at 20 and says so; the player raises to 3.5, and if that sustains 30 it stays
+        eq(PowerPlan.stepBudget(r, 30, 4.0f, 3.0), 20, "3 W budget, 4.0 W at 30: not enough for 30, capped 20 hard");
+        eq(PowerPlan.stepBudget(r, 20, 2.8f, 3.0), -1, "3 W budget, 2.8 W at 20 predicts 3.6 W at 30: stays capped, panel says raise watts");
+        eq(PowerPlan.stepBudget(r, 20, 2.6f, 3.5), 30, "raised to 3.5 W, 2.6 W at 20 predicts 3.3 W at 30: back up promptly, and stays");
+        eq(PowerPlan.stepBudget(r, 30, 3.4f, 3.5), -1, "3.5 W budget sustaining 30 at 3.4 W: left alone");
+        eq(PowerPlan.stepBudget(r, 30, 6f, 3.0), 20, "3 W budget, 6 W at 30: capped 20 even though 20 fps still draws over 3 W (floor honesty line)");
+        eq(PowerPlan.stepBudget(r, 30, 4.0f, 3.5), 20, "3.5 W budget, 4.0 W at 30 is over the hard ceiling: a cap down, no near-budget band");
+        eq(PowerPlan.stepBudget(r, 40, 9f, 3.0), 30, "above 30 the steps down walk toward the budget one cap at a time");
 
         // The session's 1% low from its frame times by 0.25 ms (Session's histogram)
         long[] h = new long[401];

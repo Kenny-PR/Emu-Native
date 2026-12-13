@@ -52,11 +52,14 @@ class PowerBudget(unittest.TestCase):
         self.assertIn("Math.min(1.2, watts * 0.6)", plan)
         self.assertIn("predicted(watts, cur, r[at + 1]) < budget * 1.05", plan)
         self.assertNotIn("budget * 0.95", plan)
-        # hold 30 first: crossing below 30 only when well over the budget
-        # and the predicted draw there can meet it
-        self.assertIn("hold30 && rate(cur) >= 30 && rate(next) < 30", plan)
-        self.assertIn("watts <= budget * 1.25", plan)
-        self.assertIn("predicted(watts, cur, next) > budget * 1.05", plan)
+        # hard ceiling: no hold-30 / near-budget band; over budget steps
+        # down below 30, and panel + overlay say the watts are not enough
+        # for 30 fps and to raise them (3 W caps 20, raising to 3.5 recovers)
+        self.assertNotIn("hold30", plan)
+        self.assertNotIn("budget * 1.25", plan)
+        self.assertIn("is not enough for 30 fps: capped at ", power)
+        self.assertIn("Raise the watts to get 30 fps back.", power)
+        self.assertIn("not enough for 30 fps: capped %d, raise watts", power)
 
     def test_raising_or_turning_off_recovers_promptly(self):
         power = (JAVA / "dev/peanuts/ingame/Power.java").read_text()

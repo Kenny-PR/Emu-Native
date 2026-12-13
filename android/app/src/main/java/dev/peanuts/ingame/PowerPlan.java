@@ -52,7 +52,7 @@ final class PowerPlan {
      */
     static int step(int[] r, int cur, float watts, double whLeft, long leftMs) {
         if (Double.isNaN(whLeft) || whLeft <= 0 || leftMs <= 60_000) return -1;
-        return stepBudget(r, cur, watts, whLeft / (leftMs / 3_600_000.0), false);
+        return stepBudget(r, cur, watts, whLeft / (leftMs / 3_600_000.0));
     }
 
     /** The draw predicted at another cap: the base (screen and idle) stays, only the rest grows or shrinks with the frame rate */
@@ -72,24 +72,17 @@ final class PowerPlan {
         return o;
     }
 
-    /** One step against a watt budget typed in (Power budget, EMU NATIVE): the goal's rules with the budget given, not derived, and 30 fps held first */
-    static int stepBudget(int[] r, int cur, float watts, double budget) { return stepBudget(r, cur, watts, budget, true); }
-
-    private static int stepBudget(int[] r, int cur, float watts, double budget, boolean hold30) {
+    /** One step against a watt budget typed in (Power budget, EMU NATIVE): the goal's rules with the budget given, not derived. The budget is a
+     *  hard ceiling: a draw over it steps down even below 30 fps (a 3.0 W budget that cannot sustain 30 caps at 20, and Power.line says the
+     *  watts are not enough and to raise them; raising to 3.5 steps back up promptly when the predicted draw fits). No hold-30 band. */
+    static int stepBudget(int[] r, int cur, float watts, double budget) {
         if (r.length == 0 || Float.isNaN(watts) || watts <= 0 || Double.isNaN(budget) || budget <= 0) return -1;
         int at = -1;
         for (int i = 0; i < r.length; i++) if (r[i] == cur) at = i;
         if (at < 0) return near(r, 30);
         if (watts > budget * 1.05) {
             if (at == 0) return -1;
-            int next = r[at - 1];
-            // Crossing below 30 only when the draw is well over the budget and the predicted draw there can meet it (EMU NATIVE, device
-            // screenshots: a 3.5 W budget dropped to 20 fps, then sat there drawing 2.4 W): a draw merely close to the budget holds 30 and
-            // says so (Power.line), and at a 3 W budget a phone drawing 6 W at 30 would still draw about 4.4 W at 20, so dropping only
-            // loses smoothness without meeting the budget either way
-            if (hold30 && rate(cur) >= 30 && rate(next) < 30
-                    && (watts <= budget * 1.25 || predicted(watts, cur, next) > budget * 1.05)) return -1;
-            return next;
+            return r[at - 1];
         }
         if (at < r.length - 1 && predicted(watts, cur, r[at + 1]) < budget * 1.05) return r[at + 1];
         return -1;
