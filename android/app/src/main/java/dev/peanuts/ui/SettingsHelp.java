@@ -56,6 +56,7 @@ public final class SettingsHelp {
         put(m, "Dynamic resolution", "Lets a game draw smaller while a scene is heavy, so its frame rate holds.", "40%");
         put(m, "Frame rate cap", "The highest frame rate games run at. A lower cap saves battery and keeps the device cooler.", "60 fps");
         put(m, "Thermal cap", "While the phone is hot, frame rates above 30 hold 30 fps, and the chosen rate comes back once it has cooled. A game can have its own switch in its settings.", "On");
+        put(m, "Adaptive resolution", "Draws one step smaller than the chosen Resolution scale while the game's own rate misses its target with the GPU as the bottleneck, or while the phone is hot, and back when both are fine. A game can have its own switch in its settings.", "Off");
         put(m, "Frame generation", "Draws frames between the game's own, for smoother motion with a little more input delay. Needs Lossless.dll.", "Off");
         put(m, "Use fast cores", "Keeps the game's busiest threads off the small cores of the processor. Faster, and a little warmer.", "Off");
         put(m, "Overlay", "Shows the frame rate and other values over the game. Tap the row to pick what it shows.", "On");

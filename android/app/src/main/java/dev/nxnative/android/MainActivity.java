@@ -447,6 +447,8 @@ public final class MainActivity extends Activity {
         perf.addView(capRow.view);
         perf.addView(new Ui.Setting(this, "🌡️", "Thermal cap", null).toggle(this, Prefs.thermalCap(this), (b, on) -> Prefs.thermalCap(this, on))
                 .says("Rates above 30 hold 30 fps while the phone is hot, then come back", "The chosen rate runs even while the phone is hot").view);
+        perf.addView(new Ui.Setting(this, "📐", "Adaptive resolution", null).toggle(this, Prefs.adaptiveRes(this), (b, on) -> Prefs.adaptiveRes(this, on))
+                .says("Draws one step smaller while the rate misses its target or the phone is hot, then back", "Always draws at the chosen Resolution scale").view);
         modeRow = GfxMode.defaultRow(this);   // PEANUTS: Graphics mode's default for every game (Speed / Normal / Quality)
         perf.addView(modeRow.view);
         perf.addView(ScreenMode.defaultRow(this).view);   // PEANUTS: Console mode's default for every game

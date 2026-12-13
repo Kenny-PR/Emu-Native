@@ -13,7 +13,7 @@ class ThermalCapSetting(unittest.TestCase):
         prefs = (JAVA / "Prefs.java").read_text()
         self.assertIn('static boolean thermalCap(Context c) { return of(c).getBoolean("thermal_cap", true); }', prefs)
         self.assertIn('getBoolean(gameKey("thermal_cap", titleId), thermalCap(c))', prefs)
-        self.assertIn('"thermal_cap", "decouple"', prefs)   # reset-to-defaults clears the per-game choice
+        self.assertIn('"thermal_cap", "adaptive_res", "decouple"', prefs)   # reset-to-defaults clears the per-game choice
 
     def test_launcher_passes_env_for_setting_or_profile(self):
         ga = (JAVA / "GameActivity.java").read_text()

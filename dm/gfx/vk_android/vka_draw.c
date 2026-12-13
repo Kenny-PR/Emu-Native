@@ -241,7 +241,7 @@ static struct {
     int dwrote;                                          // PEANUTS: the pass wrote its depth / stencil attachment (a draw, a clear in it, a CLEAR load op): a draw sampling it ends the pass first (vka_dfeed_split)
     int oqsys;                                           // PEANUTS: a draw of the pass announced the feedback loop for an occlusion query (DM_VK_OQ_SYSMEM, vka_oqsys.h)
     struct { vka_img *im, *sh; uint32_t lv, l0, nl, bw, bh; VkBuffer zb; VkDeviceSize zo; } bc[8]; int nbc;   // block-compressed targets drawn through their shadows (bcrt_attach), copied back at the pass end   // PEANUTS: zb is the staging buffer of a depth texture drawn through a colour view (zrt_attach)
-    int rsc; float rsf;                                  // PEANUTS: its targets are scaled images (DM_RES_SCALE, vka_rp_rs), and the factor (1.0 when not): viewports and scissors are scaled by it
+    int rsc; float rsf; uint32_t rs_q;   // rs_q: the factor the pass was opened at (an adaptive step mid-pass does not move its scissors)                                  // PEANUTS: its targets are scaled images (DM_RES_SCALE, vka_rp_rs), and the factor (1.0 when not): viewports and scissors are scaled by it
 } R;
 // Inline uniform updates (OP_UPDATE_UB) that came with a render pass open (DM_VK_UB_DEFER, default 1): Vulkan forbids vkCmdCopyBuffer inside a rendering pass, and ending the
 // pass for each update split Splatoon Raiders' 6400x6400 ink-map occlusion-query pass 150-1,550 times a frame (7 inline updates per query). While R.on is open, the updates are
@@ -647,17 +647,19 @@ int vka_rp_rs(const p_set_rt *rt, int has_rt) {
         if (x->rsc) any = 1; else if (vka_tex_rs_can(x)) could = 1; else all = 0;
     }
     if (!n || (!any && !could)) return 0;      // nothing here is or can be scaled
-    if (all && !could) return 1;               // all scaled already
+    if (all && !could && !any) return 0;
+    int wrong_q = 0; for (int i = 0; i < n; i++) if (im[i]->rsc && im[i]->rs_q != vka_rs_q) wrong_q = 1;   // an adaptive step since their last use
+    if (all && !could && !wrong_q) return 1;   // all scaled already, at the factor in force
     if (!all && !any) { g_rs_forced = 1; return 0; }
     if (PC.n) pc_flush();                      // clears waiting for these targets measured their rectangles at the scale the targets had
-    if (all) for (int i = 0; i < n; i++) if (!im[i]->rsc) { int r = vka_tex_rs_up(im[i], g_cb); if (r < 0) return -1; if (!r) { all = 0; break; } }
+    if (all) for (int i = 0; i < n; i++) if (im[i]->rs_q != vka_rs_q) { int r = vka_tex_rs_up(im[i], g_cb); if (r < 0) return -1; if (!r) { all = 0; break; } }
     if (!all) { g_rs_forced = 1; for (int i = 0; i < n; i++) if (im[i]->rsc && !vka_tex_rs_down(im[i], g_cb, RS_WHY_PASS_MIX)) return -1; }
     return all;
 }
 // A scissor's edges in a pass's pixels (rsc: the pass is over scaled targets): the game's own, clamped at 0 on the low side as before, or scaled with both edges rounded down
 static inline void rs_sc(const p_scissor *sc, int rsc, int64_t *x0, int64_t *y0, int64_t *x1, int64_t *y1) {
     *x0 = sc->x < 0 ? 0 : sc->x; *y0 = sc->y < 0 ? 0 : sc->y; *x1 = (int64_t)sc->x + sc->w; *y1 = (int64_t)sc->y + sc->h;
-    if (rsc) { vkrs_span(x0, x1, vka_rs_q); vkrs_span(y0, y1, vka_rs_q); }
+    if (rsc) { uint32_t q = R.rs_q ? R.rs_q : vka_rs_q; vkrs_span(x0, x1, q); vkrs_span(y0, y1, q); }
 }
 // PEANUTS end
 // PEANUTS(upstream-candidate) begin: colour attachments written only by shader image stores must keep DONT_CARE store on TBDRs (avoid stale tile overwrite)
@@ -696,7 +698,7 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
     vka_img *s_im[9] = {0}; uint32_t s_lv[9] = {0}, s_nl[9] = {0};   // per colour slot and the depth / stencil target (8): for a classic pass's framebuffer
     memset(&R, 0, sizeof R);
     if (has_rt) R.rt = *rt; R.has_rt = has_rt;
-    R.rsc = rs; R.rsf = rs ? vka_rs_q / 4.0f : 1.0f;   // PEANUTS: (DM_RES_SCALE)
+    R.rsc = rs; R.rs_q = rs ? vka_rs_q : 0; R.rsf = rs ? vka_rs_q / 4.0f : 1.0f;   // PEANUTS: (DM_RES_SCALE)
     int n = has_rt ? (rt->n < 8 ? rt->n : 8) : 0;
     for (int i = 0; i < n; i++) {
         ca[i] = (VkRenderingAttachmentInfo){VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .imageLayout = VK_IMAGE_LAYOUT_GENERAL, .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD, .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
@@ -1873,10 +1875,11 @@ static VkBufferView tbuf_view(const vka_shader *sh, int tid, const vka_res *r, i
 // fetch from the stage's i-th plain 2D texture (and unscales its size query): the library does not say which binding i is, so every entry gets the factor when all the
 // stage's plain 2D textures it fetches from or sizes are scaled images (the entries of textures it only samples are not read) and stays 1 when none is (rs_fetch_fix makes it one or the other); negative in a pixel shader whose pass and textures are
 // one size, which makes the helper fetch the pixel's own texel instead of every other one. Only shaders that read those entries are looked at (vka_shader.rs_fetch)
-static struct { uint8_t tx; uint32_t w, h; } g_rsx[VKA_NSTAGE];   // per stage, from rs_fetch_fix: its fetched 2D textures are scaled images, and their size when they have one size
+static struct { uint8_t tx; uint32_t w, h, q; } g_rsx[VKA_NSTAGE];   // q: the fetched textures' factor (an adaptive step may leave them at the old one for a frame)   // per stage, from rs_fetch_fix: its fetched 2D textures are scaled images, and their size when they have one size
 static int rs_support(const vka_dstate *d, int st, const vka_shader *sh, VkDescriptorBufferInfo *bi) {   // 1 = *bi is a support buffer with the scale in it
-    float f = vka_rs_q / 4.0f, rs0 = st == 1 && R.on && R.rsc ? f : 1.0f, v = 0;
-    if (g_rsx[st].tx) v = st == 1 && rs0 != 1.0f && g_rsx[st].w == R.full_w && g_rsx[st].h == R.full_h ? -f : f;
+    float f = (R.on && R.rsc && R.rs_q ? R.rs_q : vka_rs_q) / 4.0f, rs0 = st == 1 && R.on && R.rsc ? f : 1.0f, v = 0;
+    float fq = g_rsx[st].q ? g_rsx[st].q / 4.0f : f;
+    if (g_rsx[st].tx) v = st == 1 && rs0 != 1.0f && fq == rs0 && g_rsx[st].w == R.full_w && g_rsx[st].h == R.full_h ? -fq : fq;
     if (rs0 == 1.0f && !v) return 0;
     int alpha = st == 1 && (sh->e->flags & DMSH_VK_F_ALPHA_TEST) && d->color.alpha_func && d->color.alpha_func != NVN_ALPHA_FUNC_ALWAYS; uint32_t ref = 0;
     if (alpha) memcpy(&ref, &d->alpha_ref, 4);   // word 0: the alpha test's reference, as below
@@ -2281,21 +2284,23 @@ static int bind_sets(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], cons
 static void rs_fetch_fix(vka_shader *const sh[VKA_NSTAGE], const vka_dstate *d) {
     for (int st = 0; st < VKA_NSTAGE; st++) {
         const vka_shader *s = sh[st]; if (!s || !s->rs_fetch || (st == 1 && d->rast_discard)) continue;
-        const vka_res *r = g_wk.r[st]; int n = g_wk.n[st], ns = 0, nu = 0, same = 1, mixed = 0; uint32_t w = 0, h = 0;
+        const vka_res *r = g_wk.r[st]; int n = g_wk.n[st], ns = 0, nu = 0, same = 1, mixed = 0, qmix = 0, qonly = 0; uint32_t w = 0, h = 0, fq = 0;
         for (int pass = 0; pass < 2; pass++) {
-            ns = nu = 0; same = 1; w = h = 0;
+            ns = nu = 0; same = 1; w = h = 0; fq = 0; qmix = 0;
             for (int i = 0; i < n; i++) {
                 if (r[i].what != VKA_R_TEX || !r[i].tid || (r[i].dim & (DMSH_VK_DIM_MASK | DMSH_VK_DIM_ARRAY | DMSH_VK_DIM_MS)) != 1) continue;   // (SPIR-V Dim 2D)
                 if ((i && r[i - 1].binding == r[i].binding) || (i + 1 < n && r[i + 1].binding == r[i].binding)) continue;                       // an array of textures: read without the helper
                 if (!vkrs_fb_has(&s->rs_fb, r[i].binding)) continue;                                                                                // only sampled by normalized coordinates: right at any scale (#703)
                 vka_img *im = vka_tex_id_img(r[i].tid, g_cb); if (!im) continue;
-                if (pass && im->rsc) { vka_rs_st.ctx_key = s->key; if (!vka_tex_rs_down(im, g_cb, RS_WHY_FETCH_MIX)) vka_rs_st.skip++; vka_rs_st.ctx_key = 0; }
-                if (im->rsc) { ns++; if (w && (w != im->w || h != im->h)) same = 0; w = im->w; h = im->h; } else nu++;
+                if (pass && im->rsc && qonly) { if (im->rs_q != vka_rs_q && vka_tex_rs_up(im, g_cb) <= 0) vka_rs_st.skip++; }   // two factors only: the stale ones to the factor in force, not down for good
+                else if (pass && im->rsc) { vka_rs_st.ctx_key = s->key; if (!vka_tex_rs_down(im, g_cb, RS_WHY_FETCH_MIX)) vka_rs_st.skip++; vka_rs_st.ctx_key = 0; }
+                if (im->rsc) { ns++; if (fq && fq != im->rs_q) qmix = 1;   // fetched at two factors (an adaptive step between their last uses)
+                               fq = im->rs_q; if (w && (w != im->w || h != im->h)) same = 0; w = im->w; h = im->h; } else nu++;
             }
-            if (pass || !ns || !nu) break;
-            mixed = 1; vka_rs_st.fd_mixed++; vka_rp_end();   // a mix: the second round scales the scaled ones down (no pass open)
+            if (pass || !ns || (!nu && !qmix)) break;
+            mixed = 1; qonly = qmix && !nu; vka_rs_st.fd_mixed++; vka_rp_end();   // a mix: the second round scales the scaled ones down, or remakes the stale factor (no pass open)
         }
-        if (ns && !nu) { g_rsx[st].tx = 1; if (same) { g_rsx[st].w = w; g_rsx[st].h = h; } vka_rs_st.fd_all++; }
+        if (ns && !nu && !qmix) { g_rsx[st].tx = 1; g_rsx[st].q = fq; if (same) { g_rsx[st].w = w; g_rsx[st].h = h; } vka_rs_st.fd_all++; }
         else if (!ns && !mixed) vka_rs_st.fd_none++;
     }
 }

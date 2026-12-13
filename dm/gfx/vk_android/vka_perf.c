@@ -192,7 +192,8 @@ static int pace_thermal(float *headroom) {   // the thermal status (-1: not avai
 int dm_thermal_now(void) {
     static _Atomic int on = -1, cached = -1; static _Atomic uint64_t at;
     int o = atomic_load_explicit(&on, memory_order_relaxed);
-    if (o < 0) { const char *e = getenv("DM_THERMAL_CAP"); o = e && *e && strcmp(e, "0") != 0; atomic_store_explicit(&on, o, memory_order_relaxed); }
+    if (o < 0) { const char *e = getenv("DM_THERMAL_CAP"), *a = getenv("DM_ADAPTIVE_RES");
+                 o = (e && *e && strcmp(e, "0") != 0) || (a && *a && strcmp(a, "0") != 0); atomic_store_explicit(&on, o, memory_order_relaxed); }   // adaptive resolution reads the same state
     if (!o) return -1;
     struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); uint64_t t = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec + 1, a = atomic_load_explicit(&at, memory_order_relaxed);
     if (!a || t - a >= 1000000000ull) {   // two threads may both read it at the turn of a second: harmless

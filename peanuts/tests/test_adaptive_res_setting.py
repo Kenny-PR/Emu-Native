@@ -1,0 +1,33 @@
+"""The adaptive resolution user setting: off by default, per-game override, and the launcher
+passing DM_ADAPTIVE_RES=1 only for a game without its own dynamic resolution or Resolution
+presets. The mechanism is vka_resscale.inc vka_rs_frame / vka_resscale.h vkrs_adapt_eval."""
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+JAVA = REPO / "android/app/src/main/java/dev/nxnative/android"
+UI = REPO / "android/app/src/main/java/dev/peanuts/ui"
+
+
+class AdaptiveResSetting(unittest.TestCase):
+    def test_prefs_default_off_with_per_game_override(self):
+        prefs = (JAVA / "Prefs.java").read_text()
+        self.assertIn('static boolean adaptiveRes(Context c) { return of(c).getBoolean("adaptive_res", false); }', prefs)
+        self.assertIn('getBoolean(gameKey("adaptive_res", titleId), adaptiveRes(c))', prefs)
+        self.assertIn('"thermal_cap", "adaptive_res", "decouple"', prefs)   # reset-to-defaults clears the per-game choice
+
+    def test_launcher_passes_env_with_exclusions(self):
+        ga = (JAVA / "GameActivity.java").read_text()
+        self.assertIn('if (Prefs.adaptiveRes(this, id) && !Prefs.drsGame(id) && ResPresets.presets(prof).isEmpty()) env.add("DM_ADAPTIVE_RES=1");', ga)
+
+    def test_settings_rows_and_registries(self):
+        self.assertIn('"Adaptive resolution"', (JAVA / "MainActivity.java").read_text())
+        self.assertIn('"Adaptive resolution"', (JAVA / "GameSettings.java").read_text())
+        self.assertIn('r("Adaptive resolution", "dynamic")', (UI / "SettingsSections.java").read_text())
+        self.assertIn('"Adaptive resolution", "dynamic"', (UI / "GameAreas.java").read_text())
+        self.assertIn('"Adaptive resolution"', (UI / "SettingsHelp.java").read_text())
+        self.assertIn('"Adaptive resolution"', (UI / "GameHelp.java").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

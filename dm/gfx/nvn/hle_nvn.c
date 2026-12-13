@@ -2398,7 +2398,8 @@ __attribute__((weak)) int dm_movie_playing(void) { return 0; }   // hle_movie.c:
 // then took 17-26 ms a frame and dropped a frame in most windows; a steady 30 instead also lets the device cool. DM_THERMAL_CAP=0 turns it off; the Mac reports no thermal state
 // PEANUTS: on Android it is opt-in (DM_THERMAL_CAP=1, which the launcher sets for a profile with thermal_cap 1) and holds a frame limit above 30 as well (hle_fpslock.c limit_raw)
 #define THERMAL_CALM_NS 30000000000ull
-static int thermal_capped(void) {
+static int g_thermal_on;   // 1: the cap holds rates above 30; 2: adaptive resolution only (dm_thermal_hot)
+static int thermal_hot_state(void) {
     // Acquire, present and the display-link configuration can ask on different
     // threads. Serialize the sample and its recovery timer as one transition;
     // take the clock inside the lock so samples cannot arrive out of order.
@@ -2406,9 +2407,10 @@ static int thermal_capped(void) {
     static int on = -1, capped; static uint64_t last, calm_since;
     pthread_mutex_lock(&mu);
 #ifdef __ANDROID__
-    if (on < 0) { const char *e = getenv("DM_THERMAL_CAP"); on = e && *e && strcmp(e, "0") != 0; }   // PEANUTS: opt-in on Android (a profile's thermal_cap 1 sets DM_THERMAL_CAP=1; vka_perf.c dm_thermal_now)
+    if (on < 0) { const char *e = getenv("DM_THERMAL_CAP"), *a = getenv("DM_ADAPTIVE_RES");
+                  on = (e && *e && strcmp(e, "0") != 0) ? 1 : (a && *a && strcmp(a, "0") != 0) ? 2 : 0; g_thermal_on = on; }
 #else
-    if (on < 0) { const char *e = getenv("DM_THERMAL_CAP"); on = !(e && !strcmp(e, "0")); }
+    if (on < 0) { const char *e = getenv("DM_THERMAL_CAP"); on = !(e && !strcmp(e, "0")); g_thermal_on = on; }
 #endif
     if (on) {
         uint64_t now = now_ns();
@@ -2423,7 +2425,9 @@ static int thermal_capped(void) {
     pthread_mutex_unlock(&mu);
     return result;
 }
-int dm_thermal_capped(void) { return thermal_capped(); }   // PEANUTS: hle_fpslock.c limit_raw (a frame limit above 30 holds 30 while capped), the cap status (input_android.c nxhost_fps_cap_status: held for heat)
+static int thermal_capped(void) { int hot = thermal_hot_state(); return g_thermal_on == 1 && hot; }
+int dm_thermal_capped(void) { return thermal_capped(); }
+int dm_thermal_hot(void) { return thermal_hot_state(); }   // adaptive resolution (vka_resscale.inc): the same hot state, read even when the thermal cap itself is off   // PEANUTS: hle_fpslock.c limit_raw (a frame limit above 30 holds 30 while capped), the cap status (input_android.c nxhost_fps_cap_status: held for heat)
 __attribute__((weak)) int dm_fps_limit_step(void) { return 0; }   // hle_fpslock.c; graphics unit tests have no host
 static int fps_step_cap(void) {
     // PEANUTS: Elapsed-time hooks pace independently of whole steps.

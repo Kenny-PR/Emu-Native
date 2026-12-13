@@ -46,6 +46,35 @@ static inline int vkrs_region(int32_t *off, int32_t *len, uint32_t side, uint32_
 // The bytes a scaled image takes for one that takes `bytes` at 1x (an estimate before it is made: the memory limit's question)
 static inline uint64_t vkrs_bytes(uint64_t bytes, uint32_t q) { return bytes * q * q / 16; }
 
+// Adaptive resolution (DM_ADAPTIVE_RES, vka_resscale.inc): one quarter-step below the chosen factor while the native frame rate misses its target with the GPU
+// as the bottleneck, or while the phone is hot; back up only when both are fine. Evaluated once a second by the caller; pure so the unit test can drive it.
+// Speed (0.5x, q 2) has no step below it and stays as it is. The target is the game's own rate, never a frame-generated one
+typedef struct { int stepped, miss, fine, started; uint64_t start_ns, last_step_ns; } vkrs_adapt;
+static inline uint32_t vkrs_adapt_q(uint32_t chosen, int stepped) { return stepped && chosen > 2 ? chosen - 1 : chosen; }
+// -1 = step down now, +1 = step back up, 0 = stay. fps/gpu_ms are the last second's native rate and mean GPU time (-1: not known); hot is the thermal
+// cap's hysteresis state (serious or worse, back after 30 s fair); force is the diagnostic switch (DM_ADAPTIVE_RES_FORCE)
+static inline int vkrs_adapt_eval(vkrs_adapt *a, uint64_t now_ns, int target_fps, double fps, double gpu_ms, int hot, int force, uint32_t chosen_q) {
+    if (!a->started) { a->started = 1; a->start_ns = now_ns; }
+    uint64_t age = now_ns - a->start_ns;
+    if (chosen_q <= 2) return 0;
+    if (force) { if (!a->stepped) { a->stepped = 1; a->last_step_ns = now_ns; a->miss = a->fine = 0; return -1; } return 0; }
+    double budget = target_fps > 0 ? 1000.0 / target_fps : 0;
+    if (!a->stepped) {
+        if (hot && age >= 10000000000ull) { a->stepped = 1; a->last_step_ns = now_ns; a->miss = a->fine = 0; return -1; }
+        int miss = budget > 0 && fps > 0 && fps < 0.92 * target_fps && gpu_ms > 0.85 * budget;
+        a->miss = miss ? a->miss + 1 : 0;
+        if (a->miss >= 3 && age >= 30000000000ull) { a->stepped = 1; a->last_step_ns = now_ns; a->miss = a->fine = 0; return -1; }
+        return 0;
+    }
+    if (hot) { a->fine = 0; return 0; }
+    // The GPU time the chosen factor would take, from the stepped one by the pixel ratio: stepping back up into the same miss is a flap, not a recovery
+    double ratio = (double)(chosen_q - 1) / chosen_q, est = gpu_ms > 0 ? gpu_ms / (ratio * ratio) : -1;
+    int fine = budget > 0 && fps >= 0.95 * target_fps && (est < 0 || est < 0.80 * budget);
+    a->fine = fine ? a->fine + 1 : 0;
+    if (a->fine >= 10 && now_ns - a->last_step_ns >= 20000000000ull) { a->stepped = 0; a->last_step_ns = now_ns; a->miss = a->fine = 0; return 1; }
+    return 0;
+}
+
 // Shapes that are not scaled again: a texture of this size, format and flags was scaled and then used in a way a scaled image does not take (vka_resscale.inc
 // rs_set_locked's reasons), so the next image of that shape is made at 1x and nothing changes scale back and forth. For the run; a full table denies nothing new
 // (the images then keep changing when the use comes again, each change logged)
