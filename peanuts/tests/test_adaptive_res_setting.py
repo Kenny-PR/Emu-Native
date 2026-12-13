@@ -18,7 +18,7 @@ class AdaptiveResSetting(unittest.TestCase):
 
     def test_launcher_passes_env_with_exclusions(self):
         ga = (JAVA / "GameActivity.java").read_text()
-        self.assertIn('if (Prefs.adaptiveRes(this, id) && !Prefs.drsGame(id) && ResPresets.presets(prof).isEmpty()) env.add("DM_ADAPTIVE_RES=1");', ga)
+        self.assertIn('if ((saver || Prefs.adaptiveRes(this, id)) && !Prefs.drsGame(id) && ResPresets.presets(prof).isEmpty()) env.add("DM_ADAPTIVE_RES=1");', ga)
 
     def test_settings_rows_and_registries(self):
         self.assertIn('"Adaptive resolution"', (JAVA / "MainActivity.java").read_text())

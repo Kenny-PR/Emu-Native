@@ -248,6 +248,11 @@ final class Prefs {
     static void framePacing(Context c, boolean on) { of(c).edit().putBoolean("frame_pacing", on).commit(); }
     static boolean framePacing(Context c, String titleId) { return of(c).getBoolean(gameKey("frame_pacing", titleId), framePacing(c)); }
     static void framePacing(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("frame_pacing", titleId), on).commit(); }
+    /** Battery saver (Settings › Picture, global only): at a game's start it turns on the thermal cap and adaptive resolution, caps the game at 30 and
+     *  turns frame generation on, without touching the individual switches or the cap the player chose: off again, everything is as it was
+     *  (GameActivity settingsEnv). A game with its own dynamic resolution or Resolution presets still skips adaptive resolution, as its switch does */
+    static boolean batterySaver(Context c) { return of(c).getBoolean("battery_saver", false); }
+    static void batterySaver(Context c, boolean on) { of(c).edit().putBoolean("battery_saver", on).commit(); }
     /** The profile's default frame limit (game.tsv fps_limit), 0 without one */
     static int profileLimit(String titleId) { Profile p = Profile.of(titleId); return p == null ? 0 : p.fpsLimit; }
     /** A saved cap as one of PACE_CAPS: the highest at or below it, 20 below that (the main screen's 15 for the other games). Since 20 was added a saved 20 or 15 (only the main

@@ -526,7 +526,7 @@ JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_audioRouteChanged(JNIEnv
 // The overlay's frame rate (nxhost_fps): fills out (base fps, output fps, frame time ms, frame generation state, images per game frame, GPU ms a frame or -1); false = stale or not in this host
 JNIEXPORT jboolean JNICALL Java_dev_nxnative_android_Native_fps(JNIEnv *env, jclass cls, jfloatArray out) {
     (void)cls; if (!nxhost_fps || !out) return JNI_FALSE;
-    float v[6] = {0, 0, 0, 0, 0, -1}; int n = (*env)->GetArrayLength(env, out); if (n > 6) n = 6;
+    float v[8] = {0, 0, 0, 0, 0, -1, 0, 0}; int n = (*env)->GetArrayLength(env, out); if (n > 8) n = 8;
     int r = nxhost_fps(v, n);
     (*env)->SetFloatArrayRegion(env, out, 0, n, v);
     return r ? JNI_TRUE : JNI_FALSE;

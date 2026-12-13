@@ -17,7 +17,7 @@ class ThermalCapSetting(unittest.TestCase):
 
     def test_launcher_passes_env_for_setting_or_profile(self):
         ga = (JAVA / "GameActivity.java").read_text()
-        self.assertIn('if ((prof != null && prof.thermalCap) || Prefs.thermalCap(this, id)) env.add("DM_THERMAL_CAP=1");', ga)
+        self.assertIn('if (saver || (prof != null && prof.thermalCap) || Prefs.thermalCap(this, id)) env.add("DM_THERMAL_CAP=1");', ga)
 
     def test_settings_rows_exist(self):
         self.assertIn('"Thermal cap"', (JAVA / "MainActivity.java").read_text())

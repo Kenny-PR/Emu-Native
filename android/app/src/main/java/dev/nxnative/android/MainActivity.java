@@ -451,6 +451,8 @@ public final class MainActivity extends Activity {
                 .says("Draws one step smaller while the rate misses its target or the phone is hot, then back", "Always draws at the chosen Resolution scale").view);
         perf.addView(new Ui.Setting(this, "🎵", "Frame pacing", null).toggle(this, Prefs.framePacing(this), (b, on) -> Prefs.framePacing(this, on))
                 .says("Generated frames land evenly between the game's own, for steadier motion", "Generated frames present as soon as they are ready").view);
+        perf.addView(new Ui.Setting(this, "🔋", "Battery saver", null).toggle(this, Prefs.batterySaver(this), (b, on) -> Prefs.batterySaver(this, on))
+                .says("Thermal cap, adaptive resolution, 30 fps cap and frame generation together", "Each switch above works on its own").view);
         modeRow = GfxMode.defaultRow(this);   // PEANUTS: Graphics mode's default for every game (Speed / Normal / Quality)
         perf.addView(modeRow.view);
         perf.addView(ScreenMode.defaultRow(this).view);   // PEANUTS: Console mode's default for every game

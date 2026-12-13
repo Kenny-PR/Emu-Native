@@ -47,8 +47,10 @@ static float gpu_ms(void) {
     return n ? (float)(sum / n) : -1;
 }
 
+__attribute__((weak)) int dm_thermal_capped(void) { return 0; }   // hle_nvn.c: the thermal cap holds rates above 30 at 30 now
+
 int nxhost_fps(float *out, int n) {
-    float v[6];
+    float v[8];
     uint64_t t = atomic_load(&g_pub_t);
     int fresh = t && now_ns() - t < 2500000000ull;   // no present for 2.5 s (a load, the app in the background): nothing to show
     v[0] = fresh ? atomic_load(&g_pub_base) / 100.0f : 0;
@@ -57,7 +59,9 @@ int nxhost_fps(float *out, int n) {
     v[3] = (float)atomic_load(&g_fg_state);
     v[4] = (float)atomic_load(&g_fg_mult);
     v[5] = fresh && n > 5 ? gpu_ms() : -1;
-    for (int i = 0; i < n && i < 6; i++) out[i] = v[i];
+    v[6] = vka_rs_adaptive && vka_rs_q < vka_rs_chosen_q ? vka_rs_q / 4.0f : 0;   // adaptive resolution stepped down: the factor in force (0: not stepped)
+    v[7] = dm_thermal_capped() ? 1 : 0;   // the thermal cap is holding 30 now
+    for (int i = 0; i < n && i < 8; i++) out[i] = v[i];
     return fresh;
 }
 #endif

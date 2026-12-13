@@ -94,6 +94,10 @@ Not every game shows every row. A row appears only when the game's profile has t
 - With frame generation on, extra frames are shown evenly between the game's own frames, on the screen's own rhythm, so motion stays steady instead of bunching up. Also in **Settings**, for every game; this row is for this game only.
 - **Default:** off.
 
+### Battery saver
+- In **Settings › Picture**, for every game: one switch that turns on the thermal cap and adaptive resolution, caps the game at 30 and turns frame generation on, for longer play. Your own switches and cap stay as they were underneath; turn it off and everything is back. A game with its own dynamic resolution or Resolution presets still skips adaptive resolution.
+- **Default:** off.
+
 ### Frame generation for this game
 - **What it does:** turns [frame generation](#frame-generation) on or off for this game only. Its target, multiplier and motion estimation resolution are the ones in Settings, for every game. A `DM_LSFG=0` or `DM_LSFG=1` line in the game's **Extra environment** still wins at its start.
 - **Default:** follows Settings.
