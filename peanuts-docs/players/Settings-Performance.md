@@ -102,6 +102,7 @@ Folded on a phone; tap **Show**. These are for testers; the defaults are the tes
 | **Classic render passes** | Less CPU for each pass on Qualcomm's driver. | Off (same open report) |
 | **Background pipelines** | A pipeline the cache does not have is made on background threads: "A short pop-in, not a stutter". Off: "Made when first drawn: may stutter". | On |
 | **RAM saver** | Keeps texture data in a file instead of compressed RAM. Needs gigabytes of free storage and writes to storage at each area load. For phones short of RAM. | Off |
+| **Thermal cap** | While the phone is hot, frame rates above 30 hold 30 fps; the chosen rate comes back once it has cooled. Also in **Settings**, for every game; this row is for this game only. | On |
 | **Use fast cores** | Keeps busy threads off the small cores. Also in **Settings**. | Off: "not measured yet", and it may work against the app's own performance hints |
 | **Pause on return** | Returning from the background shows the game paused until a tap. | On |
 | **Extra environment** | One `KEY=VALUE` line per setting, for testers. | None |
