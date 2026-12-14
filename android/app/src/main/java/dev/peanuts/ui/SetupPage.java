@@ -35,7 +35,7 @@ import java.util.Locale;
  * peanut (About's, SetupPeanut) stands on its round tile, whole on the welcome, and cracks a little further with each step done; at the end it opens. Beside
  * it (under it on a phone) one question at a time: a welcome, file access, the keys, the firmware, the game folders (with the update and DLC folders as a
  * link), and the end with the games found, where the shell springs open and its halves and kernels fall; then, as when switching users, the peanut cracks
- * once more over the whole window ("Setting up Peanuts Native") until the library has read the folders, and Home shows the games. Each screen has the one
+ * once more over the whole window ("Setting up Emu Native") until the library has read the folders, and Home shows the games. Each screen has the one
  * button that leads on, and Later where a step may wait. The folders are the folder lists of Settings › Library (LibraryFolders), as chips with what the
  * library found in them. Home's header and upstream's file access card step aside meanwhile: the setup asks for the access in its first step. The second
  * Controller: the D-pad over the step's choices, A, B the screen before; X opens Settings, as on Home.
@@ -608,7 +608,7 @@ final class SetupPage {
     private static final long COVER_MIN_MS = 1800, COVER_MAX_MS = 10000, COVER_POLL_MS = 200;
 
     /**
-     * The end's kernels have fallen: over the whole window the app's peanut cracks once more with "Setting up Peanuts Native" under it (the cover of switching
+     * The end's kernels have fallen: over the whole window the app's peanut cracks once more with "Setting up Emu Native" under it (the cover of switching
      * users, ProfileButton), the setup is done, and the cover fades once the library has read the folders (at least as long as a user switch shows, at most
      * ten seconds). Touches and keys wait meanwhile
      */
