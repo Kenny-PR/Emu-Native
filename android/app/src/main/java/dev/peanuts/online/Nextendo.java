@@ -425,9 +425,9 @@ public final class Nextendo {
                 + "background:#14110d;color:#f4eedf;font:16px/1.5 system-ui,sans-serif}div{max-width:26em;padding:2em;text-align:center}"
                 + "h1{font-size:1.5em;margin:0 0 .4em}p{color:#c9bfa6;margin:0 0 1.6em}a{display:inline-block;padding:.8em 1.8em;border-radius:2em;"
                 + "background:#ffd43b;color:#3b2611;font-weight:700;text-decoration:none}</style></head><body><div>"
-                + (ok ? "<h1>Signed in to Nextendo</h1><p>Peanuts finishes the sign-in now. You can go back.</p>"
-                      : "<h1>The sign-in didn't finish</h1><p>Nothing changed. Go back to Peanuts to try again.</p>")
-                + "<a href=\"" + back + "\">Back to Peanuts</a></div></body></html>";
+                + (ok ? "<h1>Signed in to Nextendo</h1><p>Emu Native finishes the sign-in now. You can go back.</p>"
+                      : "<h1>The sign-in didn't finish</h1><p>Nothing changed. Go back to Emu Native to try again.</p>")
+                + "<a href=\"" + back + "\">Back to Emu Native</a></div></body></html>";
     }
 
     /** Nextendo's page in a Custom Tab where the browser has one (the protocol's own extras: no library), else the browser as it is */

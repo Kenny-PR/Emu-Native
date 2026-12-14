@@ -1,13 +1,13 @@
 # The session report
 
-Every game session in Peanuts is measured while it runs: the frame rate and its 1% low, the stutters, the power, the battery, the SoC's temperature. The
-quick menu's Peanuts tab shows it, and the Session report at the bottom of the tab exports it. The same report is written as files, so a tester gets it
+Every game session in Emu Native is measured while it runs: the frame rate and its 1% low, the stutters, the power, the battery, the SoC's temperature. The
+quick menu's Emu Native tab shows it, and the Session report at the bottom of the tab exports it. The same report is written as files, so a tester gets it
 with adb. It is the evidence for a new game's test build ([NEW-GAME.md](NEW-GAME.md#7-test-on-the-device)): how long the game ran, how smoothly it ran,
 on which driver and with which settings.
 
 ## In the game
 
-Open the quick menu (Home held, or Back held on the AYN Thor), then the Peanuts tab (the peanut at the top of the rail). At the bottom of the tab:
+Open the quick menu (Home held, or Back held on the AYN Thor), then the Emu Native tab (the peanut at the top of the rail). At the bottom of the tab:
 
 - **Export** writes the report now and sends its JSON file to another app (a chat, Files, a GitHub app).
 - **Share** sends the report as text, ready to paste into an issue or a comment.
@@ -35,9 +35,9 @@ adb shell ls /sdcard/Android/data/<application ID>/files/reports/
 The text report is meant for people:
 
 ```
-Peanuts session report
+Emu Native session report
 Game: <name> (<title ID>, <version>)
-App: Peanuts Native <version>
+App: Emu Native <version>
 Device: AYN Thor, Android 13
 GPU driver: <driver>
 Played: 42m
@@ -66,7 +66,7 @@ The JSON report is meant for tools. Its fields:
 | `stutters` | frames that took 50 ms or more and over 2.5 times the median (`dev.peanuts.shaders.ShaderWatch`) |
 | `watts_avg`, `wh_used` | the power on average while the game played and the device did not charge, and the energy used then; `watts_avg` -1 without a reading |
 | `soc_peak` | the SoC's highest temperature in °C, -1 without a reading |
-| `settings` | the frame rate cap, Battery target's profile and goal, the Peanuts tab's switches |
+| `settings` | the frame rate cap, Battery target's profile and goal, the Emu Native tab's switches |
 | `fps` | the frame rate over the session, up to 120 points, oldest first; each the worst of its stretch, so dips stay visible; `null` for no reading |
 
 Nothing in the report names the player, their account or their files: only the game, the app, the device and how the session ran.

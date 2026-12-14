@@ -76,7 +76,7 @@ Only for a game with mods: the game's mods, as on its Mods & Cheats page.
 Settings > App > **Mods tab** (and a game's own Mods & Cheats page) can hide the Cheats and Mods tabs.
 
 ### Players <!-- PEANUTS -->
-Only while the game runs in a [Peanuts Local](../multiplayer/local/README.md) room: everyone in the room, the host first and marked **Host**, your own row marked **This device**. The host also sees the room code and **Remove** on every other row (it asks first; the player sees **Removed by the host.** and can join again).
+Only while the game runs in a [Emu Native Local](../multiplayer/local/README.md) room: everyone in the room, the host first and marked **Host**, your own row marked **This device**. The host also sees the room code and **Remove** on every other row (it asks first; the player sees **Removed by the host.** and can join again).
 
 ### Controls
 - **Controllers > Player 1** (while a gamepad is connected).

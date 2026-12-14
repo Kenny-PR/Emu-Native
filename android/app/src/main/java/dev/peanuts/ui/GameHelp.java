@@ -49,7 +49,7 @@ public final class GameHelp {
         m.put("Button mapping", "Which button of your controller presses which Switch button, for this game. Default follows Settings.");
         m.put("On-screen controller", "The touch buttons for this game: its own Show, Size, sticks and layout. What is not set here follows Settings.");
         m.put("Motion sensitivity", "How far the phone's gyro turns the aim. From the next start.");
-        m.put("amiibo", "Lets this game find your amiibo on Peanuts' own stand. Off, it finds none, as before. Default follows Settings › Users › amiibo. From the next start.");
+        m.put("amiibo", "Lets this game find your amiibo on Emu Native's own stand. Off, it finds none, as before. Default follows Settings › Users › amiibo. From the next start.");
         // Saves
         m.put("Back up saves", "Copies the save into a backup you can bring back. The game and its save stay as they are.");
         m.put("Restore saves", "Brings back a backup. The save you have now is backed up first.");
