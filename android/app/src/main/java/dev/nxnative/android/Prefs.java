@@ -258,6 +258,24 @@ final class Prefs {
     static boolean gentlePrewarm(Context c) { return of(c).getBoolean("gentle_prewarm", true); }
     static void gentlePrewarm(Context c, boolean on) { of(c).edit().putBoolean("gentle_prewarm", on).commit(); }
     static void batterySaver(Context c, boolean on) { of(c).edit().putBoolean("battery_saver", on).commit(); }
+    /** GPU clock (Settings > Picture, global only, EMU NATIVE): how the GPU clock floor (DM_VK_GPU_FLOOR, default the highest
+     *  clock) behaves. Auto (the default): the floor follows what the frame needs (DM_VK_GPU_FLOOR_AUTO=1, steps of 25 %,
+     *  back to the highest at once when a frame nears its period) when the start is capped at 30 or below, Battery saver
+     *  is on, or a Power budget is set; a 60 fps start keeps the fixed floor, as before. Always auto: it follows at any
+     *  cap. Full: the fixed highest clock always (DM_VK_GPU_FLOOR_AUTO=0, DM_VK_GPU_FLOOR=100), the old behaviour, for
+     *  comparing. GameActivity writes the env at the start; an env.txt line comes later and wins */
+    static final String[] GPU_CLOCK_NAMES = {"Auto", "Always auto", "Full"};
+    static final int GPU_CLOCK_AUTO = 0, GPU_CLOCK_ALWAYS = 1, GPU_CLOCK_FULL = 2;
+    static int gpuClockMode(Context c) { int v = of(c).getInt("gpu_clock", GPU_CLOCK_AUTO); return v < 0 || v >= GPU_CLOCK_NAMES.length ? GPU_CLOCK_AUTO : v; }
+    static void gpuClockMode(Context c, int v) { of(c).edit().putInt("gpu_clock", v < 0 || v >= GPU_CLOCK_NAMES.length ? GPU_CLOCK_AUTO : v).commit(); }
+    /** Whether this start gets the following floor: Always auto always; Auto with Battery saver (not a game-owned start,
+     *  which keeps its own timing), a Power budget, or a start cap of 30 or below (fpsMode: Prefs.paceCap as it runs,
+     *  0 = 60, -2 = Game owned; cap: Prefs.fpsCap, 0/-1 = no cap of the player's); Full never */
+    static boolean gpuClockAutoEngages(int mode, boolean saver, boolean gameOwned, int fpsMode, int cap, int budgetDeci) {
+        if (mode == GPU_CLOCK_ALWAYS) return true;
+        if (mode != GPU_CLOCK_AUTO) return false;
+        return (saver && !gameOwned) || budgetDeci > 0 || (fpsMode >= 1 && fpsMode <= 30) || (cap >= 1 && cap <= 30);
+    }
     /** Power budget (Settings > Picture, EMU NATIVE): keep the whole phone (screen included) under a chosen draw, in deciwatts: 0 off, else 30..100
      *  (3.0-10.0 W in 0.5 W steps). The in-game loop (dev.peanuts.ingame.Power) steps the cap down/up inside the chosen cap's range every 30 s,
      *  pauses while charging, and never goes under 20 fps. Off by default; a game can have its own (the in-game panel writes that one) */

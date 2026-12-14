@@ -54,7 +54,7 @@ public final class MainActivity extends Activity {
     private LinearLayout gameBox;   // the game cards (refresh)
     private BananaBackgroundView bananas;   // the drifting bananas behind the screen
     private TextView poppedText;   // Settings › About: "Bananas Popped: n" (null when Settings is not shown)
-    private Ui.Setting overlayRow, resRow, capRow, modeRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow, budgetRow;
+    private Ui.Setting overlayRow, resRow, capRow, modeRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow, budgetRow, gpuClockRow;
     private boolean resumed, settingsPage;
     private boolean advancedOpen;   // the Advanced page (AdvancedPage) is open over Settings or a game's page
     private String advancedTitleId, advancedName;   // its game (null: Settings' page for every game)
@@ -456,6 +456,11 @@ public final class MainActivity extends Activity {
         budgetRow = new Ui.Setting(this, "⚡", "Power budget", v -> PowerBudgetSlider.dialog(this, "", Prefs.powerBudget(this), null, true,
                 w -> Prefs.powerBudget(this, w), this::refreshSettings)).chevron(this);
         perf.addView(budgetRow.view);
+        gpuClockRow = new Ui.Setting(this, "🌡️", "GPU clock", null).chevron(this);   // EMU NATIVE: the GPU clock floor follows the frame (Auto), always, or stays at the highest clock (Full)
+        gpuClockRow.view.setOnClickListener(v -> new dev.peanuts.ui.Sheet(this).setTitle("GPU clock")
+                .setSingleChoiceItems(Prefs.GPU_CLOCK_NAMES, Prefs.gpuClockMode(this), (d, w) -> { Prefs.gpuClockMode(this, w); refreshSettings(); d.dismiss(); })
+                .setNegativeButton("Cancel", null).show());
+        perf.addView(gpuClockRow.view);
         perf.addView(new Ui.Setting(this, "🧊", "Gentle shader preparation", null).toggle(this, Prefs.gentlePrewarm(this), (b, on) -> Prefs.gentlePrewarm(this, on))
                 .says("Shader preparation rests while the phone is hot, so it stays cooler", "Shader preparation runs at full speed even while hot").view);
         modeRow = GfxMode.defaultRow(this);   // PEANUTS: Graphics mode's default for every game (Speed / Normal / Quality)
@@ -570,6 +575,7 @@ public final class MainActivity extends Activity {
         sharpRow.view.setVisibility(GameUpscaler.mode(this) == GameUpscaler.MODE_FSR ? View.VISIBLE : View.GONE);
         drsRow.value(Prefs.DRS_NAMES[Prefs.drs(this)]);
         budgetRow.value(Prefs.powerBudgetLabel(Prefs.powerBudget(this)));
+        gpuClockRow.value(Prefs.GPU_CLOCK_NAMES[Prefs.gpuClockMode(this)]);
         lsfgRow.value(!BuildConfig.NX_LSFG ? "Not in this build" : Lsfg.on(this) ? "On · " + Lsfg.multiplier(this) + "x" + (!Lsfg.own(this) && Lsfg.find(this) == null ? " · Lossless.dll missing" : "") : "Off");
         GpuDriver.Info d = GpuDriver.selected(this);
         gpuRow.value(d == null ? "System" : d.label());
