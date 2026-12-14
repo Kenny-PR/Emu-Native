@@ -461,6 +461,8 @@ public final class MainActivity extends Activity {
                 .setSingleChoiceItems(Prefs.GPU_CLOCK_NAMES, Prefs.gpuClockMode(this), (d, w) -> { Prefs.gpuClockMode(this, w); refreshSettings(); d.dismiss(); })
                 .setNegativeButton("Cancel", null).show());
         perf.addView(gpuClockRow.view);
+        perf.addView(new Ui.Setting(this, "👻", "EmuFlow ghosting", null).toggle(this, Prefs.fgGhost(this), (b, on) -> Prefs.fgGhost(this, on))
+                .says("Extra frames lean on the sharp picture where motion is unsure, so edges double less", "Extra frames use the old mix, which can double edges in fast motion").view);
         perf.addView(new Ui.Setting(this, "🧊", "Gentle shader preparation", null).toggle(this, Prefs.gentlePrewarm(this), (b, on) -> Prefs.gentlePrewarm(this, on))
                 .says("Shader preparation rests while the phone is hot, so it stays cooler", "Shader preparation runs at full speed even while hot").view);
         modeRow = GfxMode.defaultRow(this);   // PEANUTS: Graphics mode's default for every game (Speed / Normal / Quality)

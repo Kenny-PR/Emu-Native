@@ -255,6 +255,12 @@ final class Prefs {
     /** Gentle shader preparation (DM_PREWARM_THROTTLE, Settings › Picture, global only): while the phone is hot, the ahead-of-time
      *  shader threads rest between compiles (longer at critical, a shorter rest while charging and warm), so preparing a game
      *  does not push a hot phone hotter; a pipeline a draw waits for is never rested (vka_pso.c pw_throttle_rest). On by default */
+    /** EmuFlow ghosting (Settings > Picture, global only, EMU NATIVE): the own chain's anti-ghosting generate
+     *  (DM_FG_GHOST, fg_generate.comp): continuous motion field, smooth still edge, and where the warped samples
+     *  disagree the mix leans on the current frame's own pixel instead of crossfading into a double image. On by
+     *  default; off is the old generate, for comparing. GameActivity writes the env at the start; env.txt wins */
+    static boolean fgGhost(Context c) { return of(c).getBoolean("fg_ghost", true); }
+    static void fgGhost(Context c, boolean on) { of(c).edit().putBoolean("fg_ghost", on).commit(); }
     static boolean gentlePrewarm(Context c) { return of(c).getBoolean("gentle_prewarm", true); }
     static void gentlePrewarm(Context c, boolean on) { of(c).edit().putBoolean("gentle_prewarm", on).commit(); }
     static void batterySaver(Context c, boolean on) { of(c).edit().putBoolean("battery_saver", on).commit(); }
