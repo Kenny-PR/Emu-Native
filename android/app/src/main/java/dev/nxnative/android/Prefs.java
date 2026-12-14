@@ -264,16 +264,13 @@ final class Prefs {
     static boolean gentlePrewarm(Context c) { return of(c).getBoolean("gentle_prewarm", true); }
     static void gentlePrewarm(Context c, boolean on) { of(c).edit().putBoolean("gentle_prewarm", on).commit(); }
     static void batterySaver(Context c, boolean on) { of(c).edit().putBoolean("battery_saver", on).commit(); }
-    /** GPU clock (Settings > Graphics > Performance, global only, EMU NATIVE): how the GPU clock floor (DM_VK_GPU_FLOOR, default the highest
-     *  clock) behaves. Auto (the default): the floor follows what the frame needs (DM_VK_GPU_FLOOR_AUTO=1, steps of 25 %,
-     *  back to the highest at once when a frame nears its period) when the start is capped at 30 or below, Battery saver
-     *  is on, or a Power budget is set; a 60 fps start keeps the fixed floor, as before. Always auto: it follows at any
-     *  cap. Full: the fixed highest clock always (DM_VK_GPU_FLOOR_AUTO=0, DM_VK_GPU_FLOOR=100), the old behaviour, for
-     *  comparing. GameActivity writes the env at the start; an env.txt line comes later and wins */
-    static final String[] GPU_CLOCK_NAMES = {"Auto", "Always auto", "Full"};
+    /** GPU clock floor (EMU NATIVE, no Settings row: owner 2026-12-13, it would confuse people): always Auto, so the
+     *  floor follows what the frame needs (DM_VK_GPU_FLOOR_AUTO=1, steps of 25 %, back to the highest at once when a
+     *  frame nears its period) when the start is capped at 30 or below, Battery saver is on, or a Power budget is set;
+     *  a 60 fps start keeps the fixed floor, as before. A stored gpu_clock choice from the test builds is ignored.
+     *  GameActivity writes the env at the start; an env.txt line comes later and wins */
     static final int GPU_CLOCK_AUTO = 0, GPU_CLOCK_ALWAYS = 1, GPU_CLOCK_FULL = 2;
-    static int gpuClockMode(Context c) { int v = of(c).getInt("gpu_clock", GPU_CLOCK_AUTO); return v < 0 || v >= GPU_CLOCK_NAMES.length ? GPU_CLOCK_AUTO : v; }
-    static void gpuClockMode(Context c, int v) { of(c).edit().putInt("gpu_clock", v < 0 || v >= GPU_CLOCK_NAMES.length ? GPU_CLOCK_AUTO : v).commit(); }
+    static int gpuClockMode(Context c) { return GPU_CLOCK_AUTO; }
     /** Whether this start gets the following floor: Always auto always; Auto with Battery saver (not a game-owned start,
      *  which keeps its own timing), a Power budget, or a start cap of 30 or below (fpsMode: Prefs.paceCap as it runs,
      *  0 = 60, -2 = Game owned; cap: Prefs.fpsCap, 0/-1 = no cap of the player's); Full never */
@@ -753,7 +750,12 @@ final class Prefs {
      * tree had changes. The play app adds " · official" when the release key signed the APK, else " · unofficial build" (Signer). The main screen shows it and it
      * is the first line of every game log ("[nxlaunch] build ...").
      */
-    static String buildTag(Context ctx) { return Signer.tag(buildTag(), false, signers(ctx)); }
+    static String buildTag(Context ctx) {
+        // EMU NATIVE: the label over the game, on Home and in every log is the release name and version
+        // ("Emu Native v0.1.0"), never the test branch tag (owner 2026-12-13)
+        if (ctx.getPackageName().endsWith(".emunative")) return "Emu Native v" + BuildConfig.VERSION_NAME;
+        return Signer.tag(buildTag(), false, signers(ctx));
+    }
 
     private static String[] signers;
 

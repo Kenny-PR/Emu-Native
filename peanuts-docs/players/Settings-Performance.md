@@ -103,8 +103,7 @@ Not every game shows every row. A row appears only when the game's profile has t
 - **Default:** off.
 
 ### GPU clock
-- In **Settings › Graphics › Performance**, for every game: how high the GPU clock is held while a frame's work runs. **Auto** lets it follow what each frame needs — stepping down in light scenes, back to the highest clock at once when a frame nears its time — when the game starts capped at 30 or below, Battery saver is on, or a Power budget is set; a 60 fps start keeps the highest clock, as before. **Always auto** follows at any cap (a light 60 fps game can run cooler). **Full** keeps the highest clock always, the old behaviour, for comparing. The log's pace line shows the floor it is at (`GPU clock floor KGSL 50 %` and the like), and each change is logged while it follows.
-- **Default:** Auto.
+- Automatic, no row to set: how high the GPU clock is held while a frame's work runs follows what each frame needs — stepping down in light scenes, back to the highest clock at once when a frame nears its time — when the game starts capped at 30 or below, Battery saver is on, or a Power budget is set; a 60 fps start keeps the highest clock, as before. The log's pace line shows the floor it is at (`GPU clock floor KGSL 50 %` and the like), and each change is logged while it follows.
 
 ### EmuFlow ghosting
 - In **Settings › Graphics › Performance**, for every game: how the extra frames EmuFlow draws handle unsure motion. **On** follows the motion smoothly between blocks, keeps still pixels (the HUD) in place, and where the two warped pictures disagree leans on the sharp current picture instead of blending two positions, so silhouettes and fast pans double less. **Off** is the old mix, for comparing.

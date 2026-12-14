@@ -2,12 +2,11 @@
 
 The GPU clock floor was fixed at the highest clock on GMU devices, so a
 30 fps cap with frame generation heated like native 60 (the floor, not
-EmuFlow, held the voltage up). Settings > Graphics > Performance > GPU clock: Auto (the
-default) lets the existing floor_auto follow the frame when the start is
-capped at 30 or below, Battery saver is on, or a Power budget is set;
-Always auto at any cap; Full pins the highest clock (the old behaviour)
-for A/B. Auto at a 60 start writes no env, so devices whose floor already
-follows by default (host-DCVS) keep it.
+EmuFlow, held the voltage up). No Settings row (owner 2026-12-13: it would
+confuse people): Auto always, so the existing floor_auto follows the frame
+when the start is capped at 30 or below, Battery saver is on, or a Power
+budget is set. Auto at a 60 start writes no env, so devices whose floor
+already follows by default (host-DCVS) keep it.
 """
 import unittest
 from pathlib import Path
@@ -27,11 +26,11 @@ def engages(mode, saver, game_owned, fps_mode, cap, budget_deci):
 
 
 class GpuClockAuto(unittest.TestCase):
-    def test_pref_default_auto_global_only(self):
+    def test_always_auto_no_row(self):
         prefs = (JAVA / "dev/nxnative/android/Prefs.java").read_text()
-        self.assertIn('of(c).getInt("gpu_clock", GPU_CLOCK_AUTO)', prefs)
-        self.assertIn('{"Auto", "Always auto", "Full"}', prefs)
-        self.assertNotIn('gameKey("gpu_clock"', prefs)   # global only
+        self.assertIn('static int gpuClockMode(Context c) { return GPU_CLOCK_AUTO; }', prefs)
+        self.assertNotIn('GPU_CLOCK_NAMES', prefs)   # no row, no choices
+        self.assertNotIn('gameKey("gpu_clock"', prefs)
 
     def test_engages_table(self):
         # Auto: cap 30 or below, Battery saver, or a Power budget
@@ -48,21 +47,18 @@ class GpuClockAuto(unittest.TestCase):
         # Full: never, the A/B pin at the highest clock
         self.assertFalse(engages(2, True, False, 30, 30, 35))
 
-    def test_registries_and_env(self):
-        self.assertIn('"GPU clock"', (JAVA / "dev/nxnative/android/MainActivity.java").read_text())
+    def test_no_registries_env_stays(self):
+        self.assertNotIn('"GPU clock"', (JAVA / "dev/nxnative/android/MainActivity.java").read_text())
         ui = JAVA / "dev/peanuts/ui"
-        self.assertIn('r("GPU clock", "temp")', (ui / "SettingsSections.java").read_text())
-        help_text = (ui / "SettingsHelp.java").read_text()
-        line = [l for l in help_text.splitlines() if '"GPU clock"' in l][0]
-        self.assertNotIn("frame rate", line)   # search expectation must not move
-        self.assertNotIn("generated", line)
+        self.assertNotIn('r("GPU clock"', (ui / "SettingsSections.java").read_text())
+        self.assertNotIn('"GPU clock"', (ui / "SettingsHelp.java").read_text())
         self.assertIn("### GPU clock", (REPO / "peanuts-docs/players/Settings-Performance.md").read_text())
         ga = (JAVA / "dev/nxnative/android/GameActivity.java").read_text()
         self.assertIn("Prefs.gpuClockAutoEngages(gpuClock, saver, gameOwnedAtStart, fpsModeAtStart, cap, Prefs.powerBudget(this, id))", ga)
         self.assertIn('env.add("DM_VK_GPU_FLOOR_AUTO=1"); env.add("DM_VK_GPU_FLOOR_LOG=1");', ga)
         self.assertIn('env.add("DM_VK_GPU_FLOOR_AUTO=0"); env.add("DM_VK_GPU_FLOOR=100");', ga)
         tsv = (REPO / "peanuts-docs/reference/env_switches.tsv").read_text()
-        self.assertIn("Settings > Graphics > Performance > GPU clock Auto", tsv)
+        self.assertIn("automatically, no Settings row", tsv)
 
     def test_native_floor_follows_and_recovers(self):
         dev = (REPO / "dm/gfx/vk_android/vka_dev.c").read_text()
