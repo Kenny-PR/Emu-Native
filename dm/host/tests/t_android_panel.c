@@ -145,9 +145,17 @@ int main(void) {
     t = run(&q, t, THOR + 134000, 400, &lost);
     CHECK(lost == 1 && vkpn_absdiff(q.period, THOR + 134000) < 500, "measured again after the jump: %llu", (unsigned long long)q.period);
 
-    // implausible: 250 Hz and 30 Hz figures are not taken
-    vkpanel z = {0}; vkpanel_seed(&z, 4000000); run(&z, 1000000000, 4000000, 200, NULL);
-    CHECK(!z.seed && !z.period, "4 ms");
+    // EMU NATIVE: a 240 Hz panel (4.167 ms, Galaxy Z Fold8) is believed and measured: frame generation's images hold four refreshes
+    // (30 fps x2), the game frame eight; the old 5 ms floor rejected the seed, so the grid never engaged
+    { vkpanel f = {0}; vkpanel_seed(&f, 4166666); uint64_t tf = 1000000000ull;
+      for (int i = 0; i < 400; i++) { tf += 4 * 4166666ull; vkpanel_sample(&f, tf); }
+      CHECK(f.period && vkpn_absdiff(f.period, 4166666) < 500, "240 Hz panel measured: %llu", (unsigned long long)f.period);
+      CHECK(vkpanel_hold(16666666, f.period) == 4 && vkpanel_hold(33333333, f.period) == 8, "FG holds at 240 Hz: generated 4, game 8");
+      vkgrid g = {0}; int late; uint64_t tg = vkgrid_next(&g, tf, f.period, 16666666, tf + 1000000, &late);
+      CHECK(tg && (tg - tf) % f.period == 0, "240 Hz grid target on phase"); }
+    // implausible: 500 Hz and 30 Hz figures are not taken
+    vkpanel z = {0}; vkpanel_seed(&z, 2000000); run(&z, 1000000000, 2000000, 200, NULL);
+    CHECK(!z.seed && !z.period, "2 ms");
     vkpanel_seed(&z, 33333333); run(&z, 1000000000, 33333333, 200, NULL);
     CHECK(!z.seed && !z.period, "33 ms");
     vkpanel_seed(&z, SIXTY); run(&z, 1000000000, THOR, 100, NULL); CHECK(z.period, "a good seed after bad ones");
@@ -244,6 +252,30 @@ int main(void) {
     // PEANUTS: the measured Thor grids and Android-reported queue deadlines at nominal 120/60 Hz.
     deadline_grid_cases(8437500, 11333333, "Thor 118.52 Hz");
     deadline_grid_cases(16710000, 16666666, "Thor 59.84 Hz");
+
+    // EMU NATIVE: frame generation on the grid (DM_VK_FG_GRID): generated and game frames alternate on one chain, each one hold after the last, so at
+    // 30 fps x2 on a 60 Hz panel every image holds one refresh and the generated frame lands midway; on 120 Hz each holds two. A game frame a little
+    // late pays one refresh once and the chain stays on phase (no 1-and-3 pair after it)
+    { vkgrid g = {0}; uint64_t r = THOR, a = 4000000000ull, now = a + 1000000, prev = 0; int late, bad = 0, lates = 0;
+      for (int i = 0; i < 600; i++) {
+          uint64_t ready = now + (i == 300 ? r * 3 / 4 : 0);   // one frame ready three quarters of a refresh late
+          uint64_t tg = vkgrid_next_deadline(&g, a, r, r, ready, 0, &late);
+          if (prev && tg - prev != r && !(i == 300 && tg - prev == 2 * r)) bad++;
+          if ((tg - a) % r) bad++;
+          lates += late; prev = tg; now += r;
+      }
+      CHECK(!bad && lates == 1, "FG 30x2 on 60 Hz: %d off-grid or uneven holds, %d late starts", bad, lates); }
+    { vkgrid g = {0}; uint64_t r = THOR / 2, a = 4000000000ull, now = a + 1000000, prev = 0; int late, bad = 0;
+      for (int i = 0; i < 600; i++) { uint64_t tg = vkgrid_next_deadline(&g, a, r, 2 * r, now, 0, &late); if (prev && tg - prev != 2 * r) bad++; prev = tg; now += 2 * r; }
+      CHECK(!bad, "FG 30x2 on 120 Hz: %d holds not two refreshes", bad); }
+
+    // EMU NATIVE: pacing error classification (vkpace_classify)
+    CHECK(vkpace_classify(2 * THOR, THOR, 2) == 0, "pacing: even hold");
+    CHECK(vkpace_classify(THOR, THOR, 2) == -1, "pacing: short hold (1 of 2 refreshes)");
+    CHECK(vkpace_classify(3 * THOR, THOR, 2) == 1, "pacing: long hold (3 of 2 refreshes)");
+    CHECK(vkpace_classify(2 * THOR + THOR / 4, THOR, 2) == 0, "pacing: jitter within half a refresh is even");
+    CHECK(vkpace_classify(20 * THOR, THOR, 2) == 2, "pacing: a pause is not counted");
+    CHECK(vkpace_classify(2 * THOR, THOR, 0) == 2 && vkpace_classify(2 * THOR, 0, 2) == 2 && vkpace_classify(0, THOR, 2) == 2, "pacing: unknown hold or refresh is not counted");
 
     printf(fails ? "t_android_panel: %d FAILED\n" : "t_android_panel: all passed\n", fails);
     return fails != 0;

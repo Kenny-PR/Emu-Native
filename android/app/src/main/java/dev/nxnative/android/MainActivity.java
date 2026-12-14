@@ -54,7 +54,7 @@ public final class MainActivity extends Activity {
     private LinearLayout gameBox;   // the game cards (refresh)
     private BananaBackgroundView bananas;   // the drifting bananas behind the screen
     private TextView poppedText;   // Settings › About: "Bananas Popped: n" (null when Settings is not shown)
-    private Ui.Setting overlayRow, resRow, capRow, modeRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow;
+    private Ui.Setting overlayRow, resRow, capRow, modeRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow, budgetRow;
     private boolean resumed, settingsPage;
     private boolean advancedOpen;   // the Advanced page (AdvancedPage) is open over Settings or a game's page
     private String advancedTitleId, advancedName;   // its game (null: Settings' page for every game)
@@ -445,6 +445,22 @@ public final class MainActivity extends Activity {
         if (!Profile.anyResolution()) resRow.view.setVisibility(View.GONE);   // no game of this APK has a window_fn or graphics_scale lever: the default would do nothing
         capRow = new Ui.Setting(this, "⏱️", "Frame rate cap", v -> fpsCap()).chevron(this);
         perf.addView(capRow.view);
+        perf.addView(new Ui.Setting(this, "🌡️", "Thermal cap", null).toggle(this, Prefs.thermalCap(this), (b, on) -> Prefs.thermalCap(this, on))
+                .says("Rates above 30 hold 30 fps while the phone is hot, then come back", "The chosen rate runs even while the phone is hot").view);
+        perf.addView(new Ui.Setting(this, "📐", "Adaptive resolution", null).toggle(this, Prefs.adaptiveRes(this), (b, on) -> Prefs.adaptiveRes(this, on))
+                .says("Draws one step smaller while the rate misses its target or the phone is critically hot, then back", "Always draws at the chosen Resolution scale").view);
+        perf.addView(new Ui.Setting(this, "🎵", "Frame pacing", null).toggle(this, Prefs.framePacing(this), (b, on) -> Prefs.framePacing(this, on))
+                .says("Generated frames land evenly between the game's own, for steadier motion", "Generated frames present as soon as they are ready").view);
+        perf.addView(new Ui.Setting(this, "🔋", "Battery saver", null).toggle(this, Prefs.batterySaver(this), (b, on) -> Prefs.batterySaver(this, on))
+                .says("Thermal cap, adaptive resolution, 30 fps cap and frame generation together", "Each switch below works on its own").view);
+        budgetRow = new Ui.Setting(this, "⚡", "Power budget", v -> PowerBudgetSlider.dialog(this, "", Prefs.powerBudget(this), null, true,
+                w -> Prefs.powerBudget(this, w), this::refreshSettings)).chevron(this);
+        perf.addView(budgetRow.view);
+        // EMU NATIVE: no GPU clock row (owner 2026-12-13: it would confuse people); the Auto behaviour stays on underneath (Prefs.gpuClockMode)
+        perf.addView(new Ui.Setting(this, "👻", "EmuFlow ghosting", null).toggle(this, Prefs.fgGhost(this), (b, on) -> Prefs.fgGhost(this, on))
+                .says("Extra frames lean on the sharp picture where motion is unsure, so edges double less", "Extra frames use the old mix, which can double edges in fast motion").view);
+        perf.addView(new Ui.Setting(this, "🧊", "Gentle shader preparation", null).toggle(this, Prefs.gentlePrewarm(this), (b, on) -> Prefs.gentlePrewarm(this, on))
+                .says("Shader preparation rests while the phone is hot, so it stays cooler", "Shader preparation runs at full speed even while hot").view);
         modeRow = GfxMode.defaultRow(this);   // PEANUTS: Graphics mode's default for every game (Speed / Normal / Quality)
         perf.addView(modeRow.view);
         perf.addView(ScreenMode.defaultRow(this).view);   // PEANUTS: Console mode's default for every game
@@ -556,6 +572,7 @@ public final class MainActivity extends Activity {
         sharpRow.value(GameUpscaler.sharpName(GameUpscaler.sharp(this)));
         sharpRow.view.setVisibility(GameUpscaler.mode(this) == GameUpscaler.MODE_FSR ? View.VISIBLE : View.GONE);
         drsRow.value(Prefs.DRS_NAMES[Prefs.drs(this)]);
+        budgetRow.value(Prefs.powerBudgetLabel(Prefs.powerBudget(this)));
         lsfgRow.value(!BuildConfig.NX_LSFG ? "Not in this build" : Lsfg.on(this) ? "On · " + Lsfg.multiplier(this) + "x" + (!Lsfg.own(this) && Lsfg.find(this) == null ? " · Lossless.dll missing" : "") : "Off");
         GpuDriver.Info d = GpuDriver.selected(this);
         gpuRow.value(d == null ? "System" : d.label());

@@ -27,7 +27,7 @@ final class InGamePeanuts {
         Session.start(a, id, a.getIntent().getStringExtra("name"), android.os.SystemClock.elapsedRealtime());
         Session.settings(() -> settings(a, id));
         caps = new FpsCaps(a, id);
-        Power.attach(a, id, caps);
+        Power.attach(a, id, caps, Prefs.powerBudget(a, id), Prefs.batterySaver(a) ? 30 : 0);   // EMU NATIVE: Power budget (Settings > Graphics > Performance) inside the saver range
         SaveGuard.start(a);
         a.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {   // the game leaves the screen: the report as it is now
             @Override public void onActivityPaused(Activity x) { if (x == a) Session.save(); }
@@ -54,6 +54,8 @@ final class InGamePeanuts {
             @Override public long guardLast() { return SaveGuard.lastAt(); }
             @Override public void guardListen(Runnable r) { SaveGuard.listen(r); }
             @Override public String guardNote() { return SaveGuard.problem(); }
+            @Override public int powerBudget() { return Prefs.powerBudget(a, id); }
+            @Override public void powerBudget(int deci) { Prefs.powerBudget(a, id, deci); }   // EMU NATIVE: the panel syncs this game's pref
         });
         return true;
     }
@@ -66,6 +68,7 @@ final class InGamePeanuts {
         int p = Power.profile(a), g = Power.goal();
         if (p >= 0) s.append(s.length() > 0 ? ", " : "").append(Power.NAMES[p]);
         if (g > 0) s.append(s.length() > 0 ? ", " : "").append("play for ").append(dev.peanuts.ui.GameStats.duration(g));
+        if (Power.budget() > 0) s.append(s.length() > 0 ? ", " : "").append("power budget ").append(Prefs.powerBudgetLabel(Power.budget()));
         if (ShaderWatch.on(a, id)) s.append(s.length() > 0 ? ", " : "").append("learning shaders");
         if (SaveGuard.on(a, id)) s.append(s.length() > 0 ? ", " : "").append("save guard");
         return s.toString();
@@ -110,6 +113,18 @@ final class InGamePeanuts {
                 int live = Integer.parseInt(Native.fpsCapStatus().split(" ")[0]);
                 return live >= 0 ? live : Math.max(0, Prefs.fpsCap(a, id));
             } catch (RuntimeException | UnsatisfiedLinkError e) { return -1; }
+        }
+
+        @Override public int chosen() {
+            try {
+                if (limited()) { int v = Prefs.paceCap(a, id); return v == FrameRateCaps.GAME_OWNED ? 0 : v <= 0 ? 60 : v; }
+                return Prefs.ownRate(a, id) ? 0 : Math.max(0, Prefs.fpsCap(a, id));
+            } catch (RuntimeException e) { return current(); }
+        }
+
+        @Override public boolean thermalHeld() {
+            try { float[] rate = new float[8]; return Native.fps(rate) && rate[7] == 1; }
+            catch (RuntimeException | UnsatisfiedLinkError e) { return false; }
         }
 
         @Override public void set(int fps, boolean keep) {

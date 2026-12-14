@@ -2,7 +2,7 @@
 
 The settings that change how fast a game runs and how sharp it looks: frame rate cap, resolution, upscaler, dynamic resolution, GPU driver, frame generation and the Advanced rows. Most are on the **Performance** tab of a game's page; the same choices exist globally under **Settings > Game defaults**. For what to try in what order, see [Settings: Performance](Settings-Performance.md).
 
-<!-- TODO screenshot: a game page, Performance tab, Picture and Speed sections -->
+<!-- TODO screenshot: a game page, Performance tab, Picture section -->
 
 Not every game shows every row. A row appears only when the game's profile has the lever behind it, so the rows below say which games have them. Performance numbers are in [Settings: Performance](Settings-Performance.md) and on each game's page; this page does not give any that were not measured.
 
@@ -58,8 +58,6 @@ Not every game shows every row. A row appears only when the game's profile has t
 - **What it does:** shown only for a game with an aspect mod in its profile. **16:9 (as shipped)** or another ratio, marked "native" (cameras and menus laid out for it) or "3D view" (the 3D view follows it; HUD and menus keep their 16:9 layout). **Screen shape** lets the picture fill the window's own shape; it is read at the start.
 - **Default:** 16:9 (as shipped).
 
-## Speed
-
 ### Frame rate cap
 - **What it does:** limits the game to a frame rate.
   - Most games: **Default**, **The game's own**, **60**, **30**, **20**, **15 fps**. The app writes the cap into the game's own frame limiter, so the game runs at that rate and at the right speed. A rate the game cannot hold is greyed.
@@ -83,6 +81,37 @@ Not every game shows every row. A row appears only when the game's profile has t
 - **When to toggle:** on a game that drops frames in heavy scenes; off if you want a steady sharp picture.
 - **What to expect:** hidden for a game with Resolution presets unless Tester settings are on.
 - **Default:** 40 % to 100 %.
+
+### Thermal cap
+- While the phone is hot, frame rates above 30 hold 30 fps; the chosen rate comes back once it has cooled. Also in **Settings**, for every game; this row is for this game only.
+- **Default:** on.
+
+### Adaptive resolution
+- Draws one step smaller than the chosen Resolution scale while the game's own rate misses its target with the GPU as the bottleneck, or while the phone is critically hot (severe alone does not step it down); back when both are fine. Also in **Settings**, for every game; this row is for this game only. A game with its own dynamic resolution or Resolution presets is left alone.
+- **Default:** off.
+
+### Frame pacing
+- With frame generation on, extra frames are shown evenly between the game's own frames, on the screen's own rhythm, so motion stays steady instead of bunching up. Also in **Settings**, for every game; this row is for this game only.
+- **Default:** off.
+
+### Battery saver
+- In **Settings › Graphics › Performance**, for every game: one switch that turns on the thermal cap and adaptive resolution, caps the game at 30 and turns frame generation on, for longer play. Your own switches and cap stay as they were underneath; turn it off and everything is back. A game with its own dynamic resolution or Resolution presets still skips adaptive resolution.
+- **Default:** off.
+
+### Power budget
+- In **Settings › Graphics › Performance**, for every game (a game can have its own in its settings): keep the whole phone, screen included, under a chosen draw — **Off**, or 3.0 to 10.0 W in 0.5 W steps. The cap steps down or up to stay inside it (checked every 30 seconds, and every 5 seconds while it is holding the cap down inside the budget, so raising the watts recovers promptly), never under 20 fps, never above the cap you chose (inside Battery saver's 30 when that is on; the thermal cap still wins while hot). The budget is a hard ceiling: if the watts you picked cannot sustain 30 fps, the cap drops below 30 (to 20 fps) and the panel and overlay say so plainly — "3.0 W is not enough for 30 fps: capped at 20 fps. Raise the watts to get 30 fps back." Raise it (say to 3.5 W) and, if that sustains 30, the cap steps back up promptly and stays there; the choice of watts is yours, the app does not raise it for you. Even at the 20 fps floor a very low budget may still be over (a 3.0 W budget on a phone drawing 6 W); the tab then says it is still above budget. It pauses while charging, holding the last cap. The in-game panel's Peanuts tab adjusts it live with a slider and −/+ and keeps it for that game; raising the watts is judged at once on the recent draw and the cap steps back up, and turning it off gives your chosen cap back at once. Picking a play-time goal there turns the budget off, and the other way round. The overlay shows it only while it is holding the cap down.
+- **Default:** off.
+
+### GPU clock
+- Automatic, no row to set: how high the GPU clock is held while a frame's work runs follows what each frame needs — stepping down in light scenes, back to the highest clock at once when a frame nears its time — when the game starts capped at 30 or below, Battery saver is on, or a Power budget is set; a 60 fps start keeps the highest clock, as before. The log's pace line shows the floor it is at (`GPU clock floor KGSL 50 %` and the like), and each change is logged while it follows.
+
+### EmuFlow ghosting
+- In **Settings › Graphics › Performance**, for every game: how the extra frames EmuFlow draws handle unsure motion. **On** follows the motion smoothly between blocks, keeps still pixels (the HUD) in place, and where the two warped pictures disagree leans on the sharp current picture instead of blending two positions, so silhouettes and fast pans double less. **Off** is the old mix, for comparing.
+- **Default:** on.
+
+### Gentle shader preparation
+- In **Settings › Graphics › Performance**, for every game: while the phone is hot, preparing a game's shaders ahead of play rests between compiles (longer when very hot, a shorter rest while charging and warm), so the phone stays cooler. Preparation can take a little longer; playing is never slowed.
+- **Default:** on.
 
 ### Frame generation for this game
 - **What it does:** turns [frame generation](#frame-generation) on or off for this game only. Its target, multiplier and motion estimation resolution are the ones in Settings, for every game. A `DM_LSFG=0` or `DM_LSFG=1` line in the game's **Extra environment** still wins at its start.
@@ -110,7 +139,7 @@ Folded on a phone; tap **Show**. These are for testers; the defaults are the tes
 
 - **What it does:** adds generated frames between the game's frames, using Lossless Scaling's frame generation (LSFG). It needs a `Lossless.dll` you already own: the app looks in `Documents/Emulation/bios`, `Switch2` and `Download` on the phone's storage and copies the first it finds, or you pick one with **Pick Lossless.dll**. Without a usable file the overlay says LSFG is unavailable.
 - **Settings:** on / off; **Target frame rate** (Fixed, 60, 90, 120); **Frames per game frame** (2x, 3x, 4x, with Fixed); **Motion estimation resolution** (25, 50, 75, 100 %; lower is faster). The in-game panel applies changes from the next frame.
-- **Per game:** on / off can be set for one game on its page ([Speed](#frame-generation-for-this-game)); a game without its own follows Settings. The in-game panel's switch changes the running game's own on / off; its other choices change the ones for every game.
+- **Per game:** on / off can be set for one game on its page ([Picture](#frame-generation-for-this-game)); a game without its own follows Settings. The in-game panel's switch changes the running game's own on / off; its other choices change the ones for every game.
 - **What to expect:** the game's own frame is shown last, so the picture is one game frame behind. The app also makes no more generated frames than the screen's refresh leaves room for. A game that is limited by the GPU gets no free frames from it: how much it costs on a phone is **not measured yet** in this wiki.
 - **Default:** off; motion estimation 50 %.
 

@@ -226,8 +226,73 @@ final class Prefs {
     static final String HOLD60_TEXT = "Off: the game drops to 30 fps when it cannot keep 60, as on the console. On: the game always runs its 60 fps mode and the app does not hold frames, so it never drops to 30; the frame rate is less even and the game runs a little slower while under 60. Only with the 60 fps cap";
     // PEANUTS: Include opt-in presentation caps in the game settings.
     static boolean limited(String titleId) { return FrameRateCaps.limited(Profile.of(titleId)); }
-    /** PEANUTS: the in-game panel's and the stats page's line while the thermal cap holds (Native.fpsCapStatus' fifth: a profile's thermal_cap) */
+    /** PEANUTS: the in-game panel's and the stats page's line while the thermal cap holds (Native.fpsCapStatus' fifth) */
     static final String HEAT_TEXT = "Held at 30 fps while the phone is hot; the chosen rate comes back 30 s after it has cooled.";
+    /** Thermal cap (DM_THERMAL_CAP): while the phone is thermally serious or worse, frame rates above 30 hold 30 until it has been fair again for 30 s
+     *  (hle_nvn.c thermal_capped). On by default for every game; a profile with thermal_cap 1 (Hogwarts Legacy) always has it, whatever this says */
+    static boolean thermalCap(Context c) { return of(c).getBoolean("thermal_cap", true); }   // the main screen's default (Settings › Performance)
+    static void thermalCap(Context c, boolean on) { of(c).edit().putBoolean("thermal_cap", on).commit(); }
+    static boolean thermalCap(Context c, String titleId) { return of(c).getBoolean(gameKey("thermal_cap", titleId), thermalCap(c)); }
+    static void thermalCap(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("thermal_cap", titleId), on).commit(); }
+    /** Adaptive resolution (DM_ADAPTIVE_RES): the render factor steps one quarter below the chosen Resolution scale while the native rate misses its
+     *  target with the GPU as the bottleneck, or while the phone is critically hot (Android critical only; severe keeps the chosen resolution), and back when both are fine (vka_resscale.inc vka_rs_frame, hle_nvn.c dm_thermal_hot). Off by default;
+     *  a game with its own dynamic resolution or Resolution presets never gets it (GameActivity) */
+    static boolean adaptiveRes(Context c) { return of(c).getBoolean("adaptive_res", false); }
+    static void adaptiveRes(Context c, boolean on) { of(c).edit().putBoolean("adaptive_res", on).commit(); }
+    static boolean adaptiveRes(Context c, String titleId) { return of(c).getBoolean(gameKey("adaptive_res", titleId), adaptiveRes(c)); }
+    static void adaptiveRes(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("adaptive_res", titleId), on).commit(); }
+    /** Frame pacing (DM_VK_FG_GRID): with frame generation on, generated frames and the game frame after them are presented on the panel's
+     *  measured refresh grid, each one hold after the last, so the generated frame lands midway (vka_present.c present_one). Off by default
+     *  for the A/B; a profile with fg_grid on always has it, whatever this says (GameActivity) */
+    static boolean framePacing(Context c) { return of(c).getBoolean("frame_pacing", false); }
+    static void framePacing(Context c, boolean on) { of(c).edit().putBoolean("frame_pacing", on).commit(); }
+    static boolean framePacing(Context c, String titleId) { return of(c).getBoolean(gameKey("frame_pacing", titleId), framePacing(c)); }
+    static void framePacing(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("frame_pacing", titleId), on).commit(); }
+    /** Battery saver (Settings › Graphics › Performance, global only): at a game's start it turns on the thermal cap and adaptive resolution, caps the game at 30 and
+     *  turns frame generation on, without touching the individual switches or the cap the player chose: off again, everything is as it was
+     *  (GameActivity settingsEnv). A game with its own dynamic resolution or Resolution presets still skips adaptive resolution, as its switch does */
+    static boolean batterySaver(Context c) { return of(c).getBoolean("battery_saver", false); }
+    /** Gentle shader preparation (DM_PREWARM_THROTTLE, Settings › Graphics › Performance, global only): while the phone is hot, the ahead-of-time
+     *  shader threads rest between compiles (longer at critical, a shorter rest while charging and warm), so preparing a game
+     *  does not push a hot phone hotter; a pipeline a draw waits for is never rested (vka_pso.c pw_throttle_rest). On by default */
+    /** EmuFlow ghosting (Settings > Graphics > Performance, global only, EMU NATIVE): the own chain's anti-ghosting generate
+     *  (DM_FG_GHOST, fg_generate.comp): continuous motion field, smooth still edge, and where the warped samples
+     *  disagree the mix leans on the current frame's own pixel instead of crossfading into a double image. On by
+     *  default; off is the old generate, for comparing. GameActivity writes the env at the start; env.txt wins */
+    static boolean fgGhost(Context c) { return of(c).getBoolean("fg_ghost", true); }
+    static void fgGhost(Context c, boolean on) { of(c).edit().putBoolean("fg_ghost", on).commit(); }
+    static boolean gentlePrewarm(Context c) { return of(c).getBoolean("gentle_prewarm", true); }
+    static void gentlePrewarm(Context c, boolean on) { of(c).edit().putBoolean("gentle_prewarm", on).commit(); }
+    static void batterySaver(Context c, boolean on) { of(c).edit().putBoolean("battery_saver", on).commit(); }
+    /** GPU clock floor (EMU NATIVE, no Settings row: owner 2026-12-13, it would confuse people): always Auto, so the
+     *  floor follows what the frame needs (DM_VK_GPU_FLOOR_AUTO=1, steps of 25 %, back to the highest at once when a
+     *  frame nears its period) when the start is capped at 30 or below, Battery saver is on, or a Power budget is set;
+     *  a 60 fps start keeps the fixed floor, as before. A stored gpu_clock choice from the test builds is ignored.
+     *  GameActivity writes the env at the start; an env.txt line comes later and wins */
+    static final int GPU_CLOCK_AUTO = 0, GPU_CLOCK_ALWAYS = 1, GPU_CLOCK_FULL = 2;
+    static int gpuClockMode(Context c) { return GPU_CLOCK_AUTO; }
+    /** Whether this start gets the following floor: Always auto always; Auto with Battery saver (not a game-owned start,
+     *  which keeps its own timing), a Power budget, or a start cap of 30 or below (fpsMode: Prefs.paceCap as it runs,
+     *  0 = 60, -2 = Game owned; cap: Prefs.fpsCap, 0/-1 = no cap of the player's); Full never */
+    static boolean gpuClockAutoEngages(int mode, boolean saver, boolean gameOwned, int fpsMode, int cap, int budgetDeci) {
+        if (mode == GPU_CLOCK_ALWAYS) return true;
+        if (mode != GPU_CLOCK_AUTO) return false;
+        return (saver && !gameOwned) || budgetDeci > 0 || (fpsMode >= 1 && fpsMode <= 30) || (cap >= 1 && cap <= 30);
+    }
+    /** Power budget (Settings > Graphics > Performance, EMU NATIVE): keep the whole phone (screen included) under a chosen draw, in deciwatts: 0 off, else 30..100
+     *  (3.0-10.0 W in 0.5 W steps). The in-game loop (dev.peanuts.ingame.Power) steps the cap down/up inside the chosen cap's range every 30 s,
+     *  pauses while charging, and never goes under 20 fps. Off by default; a game can have its own (the in-game panel writes that one) */
+    static int powerBudgetNorm(int deci) { return deci <= 0 ? 0 : Math.max(30, Math.min(100, Math.round(deci / 5f) * 5)); }
+    static int powerBudget(Context c) { return powerBudgetNorm(of(c).getInt("power_budget", 0)); }
+    static void powerBudget(Context c, int deci) { of(c).edit().putInt("power_budget", powerBudgetNorm(deci)).commit(); }
+    static int powerBudget(Context c, String titleId) { return powerBudgetNorm(of(c).getInt(gameKey("power_budget", titleId), powerBudget(c))); }
+    static boolean ownPowerBudget(Context c, String titleId) { return of(c).contains(gameKey("power_budget", titleId)); }
+    static void powerBudget(Context c, String titleId, Integer deci) {
+        SharedPreferences.Editor e = of(c).edit();
+        if (deci == null) e.remove(gameKey("power_budget", titleId)); else e.putInt(gameKey("power_budget", titleId), powerBudgetNorm(deci));
+        e.commit();
+    }
+    static String powerBudgetLabel(int deci) { return deci <= 0 ? "Off" : String.format(java.util.Locale.ROOT, "%.1f W", deci / 10f); }
     /** The profile's default frame limit (game.tsv fps_limit), 0 without one */
     static int profileLimit(String titleId) { Profile p = Profile.of(titleId); return p == null ? 0 : p.fpsLimit; }
     /** A saved cap as one of PACE_CAPS: the highest at or below it, 20 below that (the main screen's 15 for the other games). Since 20 was added a saved 20 or 15 (only the main
@@ -251,7 +316,7 @@ final class Prefs {
     /** The recommended frame rate cap as the launcher stores it (Recommend.cap), null for none */
     static Integer recCap(Context c, String titleId) { return Recommend.cap(rec(c, titleId, Recommend.FPS_CAP), limited(titleId)); }
     /** Game settings › Reset to defaults: every choice of the game's own back to the main screen's default (Extra environment's lines stay) */
-    static final String[] GAME_SETTINGS = {"window", "render_pct", "gfx_quality", "fps_cap", "gpu_driver", "gpu_ts", "pause_return", "ndsr_choice2", "ndsr_sharp", "drs2", "ram_saver", "decouple", "hold60", "full_vegetation", "gsr2_clarity", "dlss_sharp", "dlss_mode", "scene_res", "res_preset", "aspect", "cheats", "console_mode", "res_scale", "gfx_mode", "lsfg"};   // PEANUTS: console_mode (ScreenMode), res_scale (ResScale), gfx_mode (GfxMode); lsfg: frame generation on / off (Lsfg.on)
+    static final String[] GAME_SETTINGS = {"window", "render_pct", "gfx_quality", "fps_cap", "gpu_driver", "gpu_ts", "pause_return", "ndsr_choice2", "ndsr_sharp", "drs2", "ram_saver", "thermal_cap", "adaptive_res", "frame_pacing", "decouple", "hold60", "full_vegetation", "gsr2_clarity", "dlss_sharp", "dlss_mode", "scene_res", "res_preset", "aspect", "cheats", "console_mode", "res_scale", "gfx_mode", "lsfg"};   // PEANUTS: console_mode (ScreenMode), res_scale (ResScale), gfx_mode (GfxMode); lsfg: frame generation on / off (Lsfg.on)
     static void resetGame(Context c, String titleId) {
         SharedPreferences.Editor e = of(c).edit();
         for (String k : GAME_SETTINGS) e.remove(gameKey(k, titleId));
@@ -685,7 +750,12 @@ final class Prefs {
      * tree had changes. The play app adds " · official" when the release key signed the APK, else " · unofficial build" (Signer). The main screen shows it and it
      * is the first line of every game log ("[nxlaunch] build ...").
      */
-    static String buildTag(Context ctx) { return Signer.tag(buildTag(), false, signers(ctx)); }
+    static String buildTag(Context ctx) {
+        // EMU NATIVE: the label over the game, on Home and in every log is the release name and version
+        // ("Emu Native v0.1.0"), never the test branch tag (owner 2026-12-13)
+        if (ctx.getPackageName().endsWith(".emunative")) return "Emu Native v" + BuildConfig.VERSION_NAME;
+        return Signer.tag(buildTag(), false, signers(ctx));
+    }
 
     private static String[] signers;
 

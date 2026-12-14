@@ -149,10 +149,15 @@ public final class GitHubTextJvmTest {
         for (String seed : seeds) {
             for (String tail : new String[] {"", "x", "\n\n| a |\n|---|\n"}) {
                 String md = seed.repeat(125000 / seed.length()) + tail;
-                long t0 = System.nanoTime();
-                GitHubText.parseRelease(md);
-                GitHubText.parse(md);
-                long ms = (System.nanoTime() - t0) / 1000000;
+                // EMU NATIVE: best of two runs: a busy CI runner can stretch one run past the limit
+                // (build #145), while text that is truly slow is slow on both.
+                long ms = Long.MAX_VALUE;
+                for (int run = 0; run < 2 && ms > 4000; run++) {
+                    long t0 = System.nanoTime();
+                    GitHubText.parseRelease(md);
+                    GitHubText.parse(md);
+                    ms = Math.min(ms, (System.nanoTime() - t0) / 1000000);
+                }
                 if (ms > 4000) throw new AssertionError("\"" + seed + "\" took " + ms + " ms");
                 n++;
             }

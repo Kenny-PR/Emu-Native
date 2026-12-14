@@ -63,6 +63,7 @@ final class Profile {
     boolean handheld;   // PEANUTS: game.tsv op_mode handheld (build.gradle opModeOf); ScreenMode reads it only for a game a build kit added (kitAdded), the APK's games keep BuildConfig.NX_PEANUTS_HANDHELD
     boolean code;   // PEANUTS: the profile has a patches.py (build.gradle codeOf): such a game comes only with an APK (Kits.overlay refuses a kit row that would add it)
     boolean kitAdded;   // PEANUTS: a game of the build kit index that the APK's own table (BuildConfig.NX_PROFILES) lacks (Kits.overlay, all)
+    boolean fgGrid;   // game.tsv fg_grid on (build.gradle column 57): the launcher passes DM_VK_FG_GRID=1 (frame generation presents on the panel grid; vka_present.c)
     String onlinePlay = "";   // game.tsv online_play (build.gradle onlinePlayOf): "tested ...", another word (offered, not tested yet) or "" (no online play); read by dev.peanuts.online.Nextendo
     String localPlay = "";   // PEANUTS: game.tsv local_play (build.gradle localPlayOf): "0", "tested <hints>" or "<hints>", "" without the row; read by dev.peanuts.local.LdnGames
     boolean linkPlay;   // game.tsv link_play 1: offer the opt-in phone-to-PC join settings (LinkPlay); absent means no row.
@@ -562,6 +563,7 @@ final class Profile {
             p.fpsLocks = c.length > 54 ? c[54] : "";   // PEANUTS: fps_lock
             p.drsFloors = c.length > 55 ? c[55] : "";   // drs_floor
             p.onlinePlay = c.length > 56 ? c[56] : "";   // online_play (Nextendo)
+            p.fgGrid = c.length > 57 && c[57].equals("1");   // fg_grid on
             out.add(p);
         }
         return Collections.unmodifiableList(out);

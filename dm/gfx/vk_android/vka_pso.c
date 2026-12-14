@@ -34,6 +34,42 @@ static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static _Atomic int g_pso_paused;
 void vka_pso_pause(int on) { atomic_store(&g_pso_paused, on != 0); }
 static void pause_point(void) { while (atomic_load_explicit(&g_pso_paused, memory_order_relaxed)) usleep(100000); }
+// EMU NATIVE: waits audit. Background compile threads yield to the asynchronous queue (a draw is waiting
+// for its pipeline) by polling its depth; a fixed 2 ms poll is 500 wake-ups a second per thread for the
+// whole wait, and compiles run 60 ms and up, so resuming a few ms later costs nothing measurable.
+// Back off 2 -> 16 ms: at most an eighth of the wake-ups once the wait is established.
+static void as_depth_pause(int *backoff_us) { usleep((useconds_t)*backoff_us); if (*backoff_us < 16000) *backoff_us *= 2; pause_point(); }
+// EMU NATIVE: prewarm throttling (DM_PREWARM_THROTTLE=1, Settings > Picture "Gentle shader preparation",
+// on by default; the launcher sets it, no env.txt needed). Making pipelines ahead of the game is the
+// heaviest sustained CPU/GPU work at a start; while the phone is thermally serious or worse (severe,
+// dm_thermal_now >= 2) each background compile is followed by a rest, longer at critical, and while
+// charging and already warm (fair or worse) a shorter one, so preparation stops pushing a hot phone
+// hotter. It only slows the ahead-of-time threads: a pipeline a draw waits for is never rested.
+int dm_thermal_now(void);   // vka_perf.c (reads the status at most once a second, only when a heat switch is on)
+static int pw_charging(void) {
+    static _Atomic int cached = -1; static _Atomic uint64_t at;
+    uint64_t t = now_ns(), a = atomic_load_explicit(&at, memory_order_relaxed);
+    if (!a || t - a >= 5000000000ull) {
+        int c = 0; FILE *f = fopen("/sys/class/power_supply/battery/status", "re"); char b[32] = "";
+        if (f) { if (fgets(b, sizeof b, f)) c = !strncmp(b, "Charging", 8) || !strncmp(b, "Full", 4); fclose(f); }
+        atomic_store_explicit(&cached, c, memory_order_relaxed); atomic_store_explicit(&at, t, memory_order_relaxed);
+    }
+    return atomic_load_explicit(&cached, memory_order_relaxed) == 1;
+}
+static _Atomic uint64_t g_pw_throttle_ns;
+static void pw_throttle_rest(void) {
+    static _Atomic int on = -1;
+    int o = atomic_load_explicit(&on, memory_order_relaxed);
+    if (o < 0) { const char *e = getenv("DM_PREWARM_THROTTLE"); o = e && *e && strcmp(e, "0") != 0; atomic_store_explicit(&on, o, memory_order_relaxed); }
+    if (!o) return;
+    int th = dm_thermal_now();   // 0 nominal, 1 fair, 2 serious (severe), 3 critical; -1 not read
+    int ms = th >= 3 ? 500 : th == 2 ? 200 : th == 1 && pw_charging() ? 100 : 0;
+    if (!ms) return;
+    static _Atomic int logged;
+    if (!atomic_exchange(&logged, 1)) VLOG("prewarm throttling: resting %d ms between background compiles while the phone is hot (thermal %d%s; Settings > Gentle shader preparation)", ms, th, pw_charging() ? ", charging" : "");
+    uint64_t t0 = now_ns(); usleep((useconds_t)ms * 1000); pause_point();
+    atomic_fetch_add_explicit(&g_pw_throttle_ns, now_ns() - t0, memory_order_relaxed);
+}
 // The keys' hash, 8 bytes a step: the draw path hashes a pipeline key (about 1 KB) per draw, and FNV a byte at a time took 1 us of it on the Adreno 840 phone's cores
 static inline uint64_t fnv(const void *p, size_t n, uint64_t h) { return vka_pw_fnv(p, n, h); }
 _Static_assert(VKA_PW_TOPO_MAX == VK_PRIMITIVE_TOPOLOGY_PATCH_LIST && VKA_PW_POLY_MAX == VK_POLYGON_MODE_POINT && VKA_PW_LOGIC_MAX == VK_LOGIC_OP_SET
@@ -1069,7 +1105,8 @@ static void *opt_main(void *a) {
         pthread_mutex_unlock(&g_opt_mu);
         const vka_shader *pre = j->sh[7] ? j->sh[7] : j->sh[0];
         uint64_t key = pre ? pre->key : (j->sh[1] ? j->sh[1]->key : 0);
-        while (atomic_load(&g_as_depth) > 0) { usleep(2000); pause_point(); }   // PEANUTS: not while a draw waits for its pipeline (Turnip compiles one at a time)
+        { int bo = 2000; while (atomic_load(&g_as_depth) > 0) as_depth_pause(&bo); }   // EMU NATIVE: backoff poll (as_depth_pause)   // PEANUTS: not while a draw waits for its pipeline (Turnip compiles one at a time)
+        pw_throttle_rest();   // EMU NATIVE: gentle shader preparation while hot
         int tok = gate_enter(0, gate_heavy(pre, j->sh[1]));   // speculative: its linked pipeline draws meanwhile
         gate_hold(tok, key);
         pstate *P = malloc(sizeof *P);
@@ -1533,7 +1570,7 @@ static void *pw_main(void *a) {
     // of the same shader runs (gate_hold)
     uint32_t sw_cur = UINT32_MAX;   // PEANUTS: the record in hand, for sw_step (Smoother next start)
     for (;; sw_step(&sw_cur)) {   // PEANUTS: report each processed key while the start waits for them (sw_step, g_pw_counting)
-        pause_point();
+        pause_point(); pw_throttle_rest();   // EMU NATIVE: gentle shader preparation while hot
         if (g_sw_only && mem_mb) { uint64_t av = mem_avail_mb(); if (av && av < mem_mb) { static _Atomic int once; if (!atomic_exchange(&once, 1)) VLOG("Smoother next start: the prewarm stopped at %llu MB available (DM_VK_PREWARM_MEM_MB=%u): this driver holds memory for each pipeline", (unsigned long long)av, mem_mb); break; } }   // PEANUTS: on a driver that does not prewarm, every thread stops (before the wait below, which would wait for a thread that stopped)
         if (me > 0 && mem_mb && !g_sw_only) { uint64_t t0 = 0, av; while ((av = mem_avail_mb()) && av < mem_mb && nm < limit && atomic_load(&g_pw_next) < limit - nm) { if (!t0) t0 = now_ns(); usleep(250000); pause_point(); }   // PEANUTS: !g_sw_only
                                 if (t0) atomic_fetch_add(&g_pw_memwait_ns, now_ns() - t0); }
@@ -1572,7 +1609,7 @@ static void *pw_main(void *a) {
         if (!bad) {   // through the gate after the frame's compiles (gate_enter), then held while another build of this shader runs (gate_hold)
             const vka_shader *pre = r.kind == VKA_PW_CS ? sh[5] : r.kind == VKA_PW_MESH ? sh[7] : sh[0];
             uint64_t key = pre ? pre->key : 0;
-            while (atomic_load(&g_as_depth) > 0 && !atomic_load(&g_pw_counting)) { usleep(2000); pause_point(); }   // PEANUTS: while the game runs, not while a draw waits for its pipeline (as pf_main, opt_main)
+            { int bo = 2000; while (atomic_load(&g_as_depth) > 0 && !atomic_load(&g_pw_counting)) as_depth_pause(&bo); }   // EMU NATIVE: backoff poll   // PEANUTS: while the game runs, not while a draw waits for its pipeline (as pf_main, opt_main)
             tok = gate_enter(0, gate_heavy(pre, r.kind == VKA_PW_CS ? NULL : sh[1]));
             atomic_fetch_add(&g_pw_heavywait_ns, gate_hold(tok, key));
         }
@@ -1756,7 +1793,8 @@ static void *cw_main(void *a) {
         uint64_t av; while (mem_mb && (av = mem_avail_mb()) && av < mem_mb / 2) { usleep(250000); pause_point(); }   // (half the prewarm's threshold: one thread)
         vka_shader *s7[VKA_NSTAGE] = {0}; s7[5] = it[i].sh; vka_layout lay;
         if (!vka_layout_of(s7, 1, &lay)) { bad++; continue; }
-        while (atomic_load(&g_as_depth) > 0) { usleep(2000); pause_point(); }   // PEANUTS: not while a draw or dispatch waits for its pipeline (as pf_main, opt_main)
+        { int bo = 2000; while (atomic_load(&g_as_depth) > 0) as_depth_pause(&bo); }   // EMU NATIVE: backoff poll (as_depth_pause)   // PEANUTS: not while a draw or dispatch waits for its pipeline (as pf_main, opt_main)
+        pw_throttle_rest();   // EMU NATIVE: gentle shader preparation while hot
         int tok = gate_enter(0, 0); gate_hold(tok, it[i].sh->key);
         int mk = 0; uint64_t tb = now_ns(); cs_obtain(it[i].sh, &lay, 1, &mk, 0, 0, 0, 0, 0, 0);   // PEANUTS: fmask / h4mask / h2mask (vka_spv_img_floatize)
         gate_leave(tok);
@@ -2263,7 +2301,7 @@ static void *pf_main(void *a) {
         if (isnew) {
             atomic_fetch_add(&g_pf_new, 1);
             if (gpl_on() && g_pcl && VKA_ENV("DM_VK_PSO_PREFETCH", 1)) {
-                while (atomic_load(&g_as_depth) > 0) { usleep(2000); pause_point(); }
+                { int bo = 2000; while (atomic_load(&g_as_depth) > 0) as_depth_pause(&bo); }   // EMU NATIVE: backoff poll (as_depth_pause)
                 uint64_t t0 = now_ns();
                 int tok = gate_enter(0, 0);
                 if (prog_parts(&j->r)) atomic_fetch_add(&g_pf_made, 1);

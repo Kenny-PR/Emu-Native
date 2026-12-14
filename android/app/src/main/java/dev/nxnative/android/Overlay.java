@@ -57,6 +57,7 @@ final class Overlay {
     static final String[][] ITEMS = {
             {"fps", "Frame rate and frame time"},
             {"throttle", "Throttle dot (green / yellow / red)"},
+            {"saver", "Heat / resolution state (only while active)"},
             {"gpu", "GPU load, clock and time a frame"},
             {"cpu", "CPU clock caps"},
             {"battery", "Battery temperature and level"},
@@ -99,7 +100,7 @@ final class Overlay {
     private float headroom = Float.NaN, batTemp = Float.NaN;
     private boolean charging;
     private long notedAt;
-    private final float[] rate = new float[6];
+    private final float[] rate = new float[8];
 
     // The memory, read every 2 s on a thread of its own (ActivityManager.getMemoryInfo is a call into the system server; the UI thread only formats what it last read)
     private static ExecutorService memThread;
@@ -204,15 +205,15 @@ final class Overlay {
     /** The text for the top-right view, or null when no item there is on */
     CharSequence tick() {
         ticks++;
-        boolean fps = Prefs.overlayItem(ctx, "fps"), dot = Prefs.overlayItem(ctx, "throttle"), gpu = Prefs.overlayItem(ctx, "gpu"),
+        boolean fps = Prefs.overlayItem(ctx, "fps"), dot = Prefs.overlayItem(ctx, "throttle"), saver = Prefs.overlayItem(ctx, "saver"), gpu = Prefs.overlayItem(ctx, "gpu"),
                 cpu = Prefs.overlayItem(ctx, "cpu"), bat = Prefs.overlayItem(ctx, "battery"), mem = Prefs.overlayItem(ctx, "memory");
         boolean soc = Prefs.overlayItem(ctx, "soc");   // PEANUTS: SoC temperature (SocTemp)
-        if (!fps && !dot && !gpu && !cpu && !bat && !mem && !soc && !dev.peanuts.overlay.Hud.extra(ctx)) return null;   // PEANUTS: && !soc (SocTemp), graph / driver items (Hud)
+        if (!fps && !dot && !saver && !gpu && !cpu && !bat && !mem && !soc && !dev.peanuts.overlay.Hud.extra(ctx)) return null;   // PEANUTS: && !soc (SocTemp), graph / driver items (Hud)
         if (mem) askMemory();
         if (dot || cpu) readCpu();
         if (dot) { readThermal(); level = level(); note(); }
         if (bat) readBattery();
-        boolean fresh = (fps || gpu) && Native.fps(rate);
+        boolean fresh = (fps || gpu || saver) && Native.fps(rate);
 
         // One short item a line, so that the block fits in the black bar right of the game's 16:9 picture on a wide phone and stays off the game's own HUD
         SpannableStringBuilder s = new SpannableStringBuilder();
@@ -230,6 +231,9 @@ final class Overlay {
         if (fps && fresh) line(s, String.format(Locale.ROOT, "%.1f ms", rate[2]));
         if (fps && (rate[3] == 1 || rate[3] == 2)) line(s, Native.frameGenEngine() == 1 ? "EmuFlow FG" : "LSFG");   // the engine in use (the own chain generates nothing in stage 1, so its fps line reads the same on both sides)
         if (fps && rate[3] < 0) line(s, "no FG");
+        if (saver && fresh && rate[7] == 1) line(s, "🌡️ 30 fps (hot)");   // the thermal cap is holding 30 now (nxhost_fps out[7]); only while active, no clutter otherwise
+        if (saver && fresh && rate[6] > 0) line(s, String.format(Locale.ROOT, "📐 x%.2f", rate[6]));   // adaptive resolution stepped down to this factor (out[6])
+        if (saver) { String hold = dev.peanuts.ingame.Power.holding(); if (hold != null) line(s, hold); }   // EMU NATIVE: power budget holding below the chosen cap, only while active
         if (gpu && dev.peanuts.overlay.Hud.classic(ctx)) {   // PEANUTS: GPU load % and clock (Hud.gpuText)
             String gpuVal = dev.peanuts.overlay.Hud.gpuText(rate[5], fresh);   // PEANUTS
             if (!gpuVal.isEmpty()) line(s, "GPU " + gpuVal);

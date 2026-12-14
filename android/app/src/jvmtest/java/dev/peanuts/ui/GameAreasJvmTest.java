@@ -46,8 +46,11 @@ public final class GameAreasJvmTest {
         eq("graphics/Picture/scale", GameAreas.place("Resolution scale", "Picture", "🔍"));
         eq("graphics/Picture/docked", GameAreas.place("Console mode", null, "📺"));
         eq("graphics/Picture/display", GameAreas.place("Display", "Picture", "📺"));
-        eq("graphics/Speed/lock", GameAreas.place("Hold 60 fps", "Speed", "🎯"));
-        eq("graphics/Speed/frame-gen", GameAreas.place("Frame generation", "Speed", "✨"));   // on / off for this game (#893)
+        eq("graphics/Picture/lock", GameAreas.place("Hold 60 fps", "Speed", "🎯"));
+        eq("graphics/Picture/frame-gen", GameAreas.place("Frame generation", "Speed", "✨"));   // on / off for this game (#893)
+        eq("graphics/Picture/gauge", GameAreas.place("Graphics mode", "Picture", "⚡"));
+        eq("graphics/Performance/temp", GameAreas.place("Thermal cap", "Advanced", "🌡️"));
+        eq("graphics/Performance/clock", GameAreas.place("Frame pacing", "Advanced", "🎵"));
         eq("controls/Controls/aim", GameAreas.place("Motion sensitivity", "Controls", "🎯"));
         eq("controls/Controls/touch-controls", GameAreas.place("On-screen controller", "Controls", "🎮"));
         eq("options/Game options/cartridge", GameAreas.place("Switch 2 Edition", null, "🎮"));
@@ -76,7 +79,7 @@ public final class GameAreasJvmTest {
         for (String t : GameAreas.titles()) yes(GameAreas.place(t, null, null).icon != null, t + " has an icon");
 
         // the groups of an area in their order, More last
-        eq("[Driver, Picture, Speed, More]", GameAreas.groups(GameAreas.GRAPHICS));
+        eq("[Driver, Picture, Performance, More]", GameAreas.groups(GameAreas.GRAPHICS));
         eq("[Pack, On this device, More]", GameAreas.groups(GameAreas.FILES));
         eq("[Prepare, More]", GameAreas.groups(GameAreas.BUILD));   // PEANUTS: upstream's Prepare rows, in the Build area
         eq("[More]", GameAreas.groups(GameAreas.MODS));

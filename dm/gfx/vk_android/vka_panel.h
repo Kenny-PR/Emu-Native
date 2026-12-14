@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 enum {
-    VKPN_MIN_NS = 5000000, VKPN_MAX_NS = 25000000,   // a refresh period outside 5-25 ms (200-40 Hz) is not believed
+    VKPN_MIN_NS = 2500000, VKPN_MAX_NS = 25000000,   // EMU NATIVE: a refresh period outside 2.5-25 ms (400-40 Hz) is not believed; the old 5 ms floor rejected a 240 Hz panel (4.167 ms: Galaxy Z Fold8), so no estimate ever formed and DM_VK_FG_GRID / DM_VK_PRESENT_GRID never engaged there
     VKPN_FIRST = 32,    // refreshes of unbroken readings before the first estimate is given out
     VKPN_BLOCK = 256,   // refreshes a block spans: the estimate is the block's whole span over its refreshes, so one reading's jitter is divided by the block's length
     VKPN_BAD = 8,       // readings in a row off the grid: the panel changed, the estimate is dropped
@@ -119,5 +119,15 @@ static inline uint64_t vkgrid_next_deadline(vkgrid *g, uint64_t anchor, uint64_t
 // PEANUTS: callers without Android display metadata retain the previous fallback.
 static inline uint64_t vkgrid_next(vkgrid *g, uint64_t anchor, uint64_t r, uint64_t period_ns, uint64_t now, int *late) {
     return vkgrid_next_deadline(g, anchor, r, period_ns, now, 0, late);
+}
+// EMU NATIVE: pacing error of one shown frame: how many refreshes it stayed on screen (the interval to the next frame's actual present time, in whole refreshes
+// of the measured panel) against the hold it was presented for. 0 = even, -1 = short (shown for fewer refreshes: a generated frame dropped or squeezed),
+// 1 = long, 2 = not counted (no hold known, no refresh figure, or a pause: an interval over eight holds is a load or the background, not pacing)
+static inline int vkpace_classify(uint64_t interval_ns, uint64_t r, uint32_t intended_hold) {
+    if (!r || !intended_hold || !interval_ns) return 2;
+    if (interval_ns > 8ull * intended_hold * r) return 2;
+    uint64_t k = (interval_ns + r / 2) / r;
+    if (!k) return 2;
+    return k < intended_hold ? -1 : k > intended_hold ? 1 : 0;
 }
 #endif

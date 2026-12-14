@@ -187,8 +187,32 @@ static void t_fetch_bindings(void) {
     m.w[3] = 400; vkrs_spv_scan(m.w, m.n, 130, &fb); CHECK(fb.all && fb.n == VKRS_FB_MAX, "more bindings than the list holds: every texture counts (n %u)", fb.n);
 }
 
+// Adaptive resolution (vkrs_adapt_eval): fps miss with the GPU as bottleneck, or hot, steps one quarter down; both fine steps back, no flap
+static void t_adapt(void) {
+    const uint64_t S = 1000000000ull;
+    CHECK(vkrs_adapt_q(4, 1) == 3 && vkrs_adapt_q(6, 1) == 5 && vkrs_adapt_q(5, 1) == 4 && vkrs_adapt_q(2, 1) == 2 && vkrs_adapt_q(4, 0) == 4, "one quarter down, floor 0.5x");
+    vkrs_adapt a = {0};
+    // CPU-bound miss (GPU well under budget): never steps
+    for (int i = 0; i < 40; i++) CHECK(vkrs_adapt_eval(&a, (uint64_t)i * S, 30, 24, 10, 0, 0, 4) == 0, "CPU-bound miss at %d s", i);
+    // GPU-bound miss: needs 3 s sustained and 30 s of age
+    a = (vkrs_adapt){0};
+    for (int i = 0; i < 32; i++) { int r = vkrs_adapt_eval(&a, (uint64_t)i * S, 30, 24, 32, 0, 0, 4); CHECK(r == (i == 30 ? -1 : 0), "GPU miss step at %d s: %d", i, r); }
+    // Hot alone steps (after 10 s), and holds while hot
+    a = (vkrs_adapt){0};
+    CHECK(vkrs_adapt_eval(&a, 0, 30, 30, 10, 1, 0, 4) == 0, "hot in the first seconds: no step yet");
+    CHECK(vkrs_adapt_eval(&a, 11 * S, 30, 30, 10, 1, 0, 4) == -1, "hot steps down");
+    for (int i = 12; i < 60; i++) CHECK(vkrs_adapt_eval(&a, (uint64_t)i * S, 30, 30, 10, 1, 0, 4) == 0, "hot holds at %d s", i);
+    // Recovery: 10 fine seconds and 20 s dwell; estimated chosen GPU time must fit
+    for (int i = 60; i < 70; i++) { int r = vkrs_adapt_eval(&a, (uint64_t)i * S, 30, 30, 10, 0, 0, 4); CHECK(r == (i == 69 ? 1 : 0), "recovery at %d s: %d", i, r); }
+    // Stepped GPU time that would miss again at the chosen factor: no step up
+    a = (vkrs_adapt){0}; vkrs_adapt_eval(&a, 0, 30, 30, 10, 0, 1, 4);
+    for (int i = 1; i < 60; i++) CHECK(vkrs_adapt_eval(&a, (uint64_t)i * S, 30, 30, 20, 0, 0, 4) == 0, "no step up into a miss at %d s", i);
+    // Force steps at once; Speed (q 2) never does
+    a = (vkrs_adapt){0}; CHECK(vkrs_adapt_eval(&a, 0, 30, 30, 10, 0, 1, 4) == -1, "force steps");
+    a = (vkrs_adapt){0}; CHECK(vkrs_adapt_eval(&a, 60 * S, 30, 10, 40, 1, 1, 2) == 0, "0.5x is inert");
+}
 int main(void) {
-    t_parse(); t_dim(); t_px(); t_tile(); t_region(); t_deny(); t_scan(); t_fetch_bindings();   // PEANUTS: #734
+    t_parse(); t_adapt(); t_dim(); t_px(); t_tile(); t_region(); t_deny(); t_scan(); t_fetch_bindings();   // PEANUTS: #734
     if (fails) { printf("t_android_resscale: %d FAILED\n", fails); return 1; }
     printf("t_android_resscale: ok\n");
     return 0;

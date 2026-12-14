@@ -138,7 +138,7 @@ static void warm_frame(uint64_t f) {
 __attribute__((visibility("default"))) int nxhost_warm_status(void) { return atomic_load_explicit(&g_warm_n, memory_order_acquire); }
 // PEANUTS end
 void mtl_set_frame(uint64_t f) {
-    g_frame = f; vka_ctl_frame(f);
+    g_frame = f; vka_ctl_frame(f); vka_rs_frame(f);   // adaptive resolution's decision (DM_ADAPTIVE_RES)
     { if (atomic_load_explicit(&vka_synclog_n, memory_order_relaxed) > 0) VLOG("sync frame %llu begins at %.2f ms", (unsigned long long)f, (now_ns() % 1000000000000ull) / 1e6); }
     skipwarn_frame(f);
     warm_frame(f);   // PEANUTS
@@ -943,7 +943,7 @@ static int scissored(const vka_img *im, uint32_t lv, VkRect2D *rc) {   // 1 = th
     *rc = (VkRect2D){{0, 0}, {w, h}};
     if (!S.has_sc) return 0;
     int64_t x0 = S.sc.x > 0 ? S.sc.x : 0, y0 = S.sc.y > 0 ? S.sc.y : 0, x1 = (int64_t)S.sc.x + S.sc.w, y1 = (int64_t)S.sc.y + S.sc.h;
-    if (im->rsc) { vkrs_span(&x0, &x1, vka_rs_q); vkrs_span(&y0, &y1, vka_rs_q); }   // PEANUTS: the scissor in a scaled target's pixels (DM_RES_SCALE), as the draws' is (vka_draw.c rs_sc)
+    if (im->rsc) { vkrs_span(&x0, &x1, im->rs_q); vkrs_span(&y0, &y1, im->rs_q); }   // PEANUTS: the scissor in a scaled target's pixels (DM_RES_SCALE), as the draws' is (vka_draw.c rs_sc)
     if (x1 > w) x1 = w; if (y1 > h) y1 = h;
     if (x1 <= x0 || y1 <= y0) { rc->extent = (VkExtent2D){0, 0}; return 1; }
     *rc = (VkRect2D){{(int32_t)x0, (int32_t)y0}, {(uint32_t)(x1 - x0), (uint32_t)(y1 - y0)}};
@@ -1402,6 +1402,9 @@ static void copy_t2t(const p_copy_t2t *c) {
     if (vka_rs_on() && (s->rsc || d->rsc)) {
         NVNcopyRegion sr = c->sr, dr = c->dr; int same = sr.width == dr.width && sr.height == dr.height, lin = 0;
         int resolve = (c->flags & DM_COPY_RESOLVE) && s->samples > 1 && d->samples == 1;
+        if (s->rsc && d->rsc && s->rs_q != d->rs_q && !resolve) {   // an adaptive step between their last uses: both to the factor in force, else convert below
+            if (vka_tex_rs_up(s, g_cb) <= 0 || vka_tex_rs_up(d, g_cb) <= 0) { same = 0; lin = 1; vka_rs_st.conv++; }
+        }
         if (s->rsc != d->rsc) {
             vka_img *lo = s->rsc ? d : s, *hi = s->rsc ? s : d;
             if (resolve || vka_tex_rs_up(lo, g_cb) <= 0) {

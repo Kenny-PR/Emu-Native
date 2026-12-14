@@ -43,18 +43,48 @@ final class PowerPlan {
 
     /**
      * One step of the goal: the cap to set now, or -1 to leave it. The budget is the energy left spread over the goal's time left. A session drawing more than
-     * 5 % over it goes one cap down; one cap up only when the power, grown with the frame rate, would stay under 95 % of it (so the cap does not swing between
-     * two steps every half minute). The game's own rate counts as 60 for that. A cap outside the range goes to the one nearest 30 first. Nothing with under a
+     * 5 % over it goes one cap down; one cap up only when the power predicted at the next cap would stay under that same 105 % (so the cap does not swing
+     * between two steps). The prediction grows only the draw above the phone's base (screen and idle, about 1.2 W) with the frame rate: growing whole-phone
+     * watts linearly trapped a raised budget at the floor on device (2.4 W actual at 20 fps under a 3.5 W budget predicted 3.6 W at 30 and stayed, and the
+     * 20-second average behind it was staler still), when the screen's share does not grow with the cap at all.
+     * The game's own rate counts as 60 for that. A cap outside the range goes to the one nearest 30 first. Nothing with under a
      * minute of the goal left, or without a reading.
      */
     static int step(int[] r, int cur, float watts, double whLeft, long leftMs) {
-        if (r.length == 0 || Float.isNaN(watts) || watts <= 0 || Double.isNaN(whLeft) || whLeft <= 0 || leftMs <= 60_000) return -1;
+        if (Double.isNaN(whLeft) || whLeft <= 0 || leftMs <= 60_000) return -1;
+        return stepBudget(r, cur, watts, whLeft / (leftMs / 3_600_000.0));
+    }
+
+    /** The draw predicted at another cap: the base (screen and idle) stays, only the rest grows or shrinks with the frame rate */
+    static double predicted(float watts, int from, int to) {
+        double base = Math.min(1.2, watts * 0.6);
+        return base + (watts - base) * rate(to) / rate(from);
+    }
+
+    /** The caps at or under a ceiling (the chosen cap, Battery saver's 30, the thermal cap's 30 while hot; 0 = the game's own rate, counted 60):
+     *  a power budget only ever steps below what the player chose, never above it */
+    static int[] capRange(int[] r, int ceiling) {
+        if (ceiling <= 0) return r;
+        java.util.List<Integer> out = new java.util.ArrayList<>();
+        for (int v : r) if (rate(v) <= ceiling) out.add(v);
+        int[] o = new int[out.size()];
+        for (int i = 0; i < o.length; i++) o[i] = out.get(i);
+        return o;
+    }
+
+    /** One step against a watt budget typed in (Power budget, EMU NATIVE): the goal's rules with the budget given, not derived. The budget is a
+     *  hard ceiling: a draw over it steps down even below 30 fps (a 3.0 W budget that cannot sustain 30 caps at 20, and Power.line says the
+     *  watts are not enough and to raise them; raising to 3.5 steps back up promptly when the predicted draw fits). No hold-30 band. */
+    static int stepBudget(int[] r, int cur, float watts, double budget) {
+        if (r.length == 0 || Float.isNaN(watts) || watts <= 0 || Double.isNaN(budget) || budget <= 0) return -1;
         int at = -1;
         for (int i = 0; i < r.length; i++) if (r[i] == cur) at = i;
         if (at < 0) return near(r, 30);
-        double budget = whLeft / (leftMs / 3_600_000.0);
-        if (watts > budget * 1.05) return at > 0 ? r[at - 1] : -1;
-        if (at < r.length - 1 && watts * rate(r[at + 1]) / rate(cur) < budget * 0.95) return r[at + 1];
+        if (watts > budget * 1.05) {
+            if (at == 0) return -1;
+            return r[at - 1];
+        }
+        if (at < r.length - 1 && predicted(watts, cur, r[at + 1]) < budget * 1.05) return r[at + 1];
         return -1;
     }
 

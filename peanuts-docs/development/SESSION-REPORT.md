@@ -42,6 +42,7 @@ Device: AYN Thor, Android 13
 GPU driver: <driver>
 Played: 42m
 Frame rate: 29.8 fps on average, 1% low 24 fps
+Pacing: 98.2% even holds, 0.6% short, 1.2% long, 59.9 shown fps
 Stutters: 3
 Power: 7.9 W on average, 5.5 Wh used
 SoC: peak 61 C
@@ -60,6 +61,8 @@ The JSON report is meant for tools. Its fields:
 | `driver` | the GPU driver the game ran on |
 | `played_s` | the session's length in seconds |
 | `fps_avg`, `fps_low1` | the session's frames over their time, and the frame rate of its slowest 1% of frames; -1 when there was no reading |
+| `pacing_even_pct`, `pacing_short_pct`, `pacing_long_pct` | shown frames held exactly / fewer / more refreshes than they were presented for, as percents (generated frames count too); only when the display reported present times |
+| `shown_fps` | the rate the display actually showed over the reported span; with the pacing fields |
 | `stutters` | frames that took 50 ms or more and over 2.5 times the median (`dev.peanuts.shaders.ShaderWatch`) |
 | `watts_avg`, `wh_used` | the power on average while the game played and the device did not charge, and the energy used then; `watts_avg` -1 without a reading |
 | `soc_peak` | the SoC's highest temperature in °C, -1 without a reading |

@@ -121,8 +121,8 @@ typedef struct { int32_t src_w, src_h, dst_w, dst_h, level, has_coarse; float st
 _Static_assert(sizeof(fpush_search) == 32, "search push constants");
 typedef struct { int32_t src_w, src_h, dst_w, dst_h; float thresh; } fpush_still;
 _Static_assert(sizeof(fpush_still) == 20, "still push constants");
-typedef struct { int32_t src_w, src_h, grid_w, grid_h; float t, sad_lo, sad_hi; } fpush_generate;
-_Static_assert(sizeof(fpush_generate) == 28, "generate push constants");
+typedef struct { int32_t src_w, src_h, grid_w, grid_h; float t, sad_lo, sad_hi, ghost; } fpush_generate;
+_Static_assert(sizeof(fpush_generate) == 32, "generate push constants");
 static void pass_new(fg_chain *c, fpass *p, const uint32_t *spv, size_t spv_bytes, int nbind, uint32_t push_bytes, const char *name) {
     if (c->bad) return;
     VkDescriptorSetLayoutBinding bs[5];
@@ -387,6 +387,13 @@ void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count) {
 // the warp at time (gen + 1) / (ngen + 1) (gen 0 is the earliest, shown first),
 // still blocks unwarped. The motion and still mask are this pair's, written by
 // fg_chain_shared just before this in the same command buffer
+// DM_FG_GHOST (Settings > Picture > EmuFlow ghosting, on by default; env.txt
+// wins): the generate's ghosting package (fg_generate.comp). Read once
+static float fg_ghost(void) {
+    static int ghost = -1;
+    if (ghost < 0) { const char *e = getenv("DM_FG_GHOST"); ghost = e ? atoi(e) != 0 : 1; }
+    return ghost ? 1.0f : 0.0f;
+}
 void fg_chain_generate(fg_chain *c, VkCommandBuffer cb, uint64_t count, size_t ngen, size_t gen) {
     unsigned slot = (unsigned)(count % FG_SLOTS);
     cbar(cb);   // shared's motion and still writes before the warp reads them
@@ -395,7 +402,7 @@ void fg_chain_generate(fg_chain *c, VkCommandBuffer cb, uint64_t count, size_t n
     // threshold above (0.02) is the scale -- a block that barely changed
     fpush_generate pc = {(int32_t)c->ext.width, (int32_t)c->ext.height,
                          (int32_t)c->motion[0]->ext.width, (int32_t)c->motion[0]->ext.height,
-                         (float)(gen + 1) / (float)(ngen + 1), 0.03f, 0.10f};
+                         (float)(gen + 1) / (float)(ngen + 1), 0.03f, 0.10f, fg_ghost()};
     vk.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->gen_pass.pipe);
     vk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->gen_pass.pl, 0, 1, &c->gen_sets[slot][gen], 0, NULL);
     vk.vkCmdPushConstants(cb, c->gen_pass.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);

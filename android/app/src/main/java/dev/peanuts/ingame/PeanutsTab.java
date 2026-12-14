@@ -45,6 +45,10 @@ public final class PeanutsTab extends LinearLayout {
         void guardListen(Runnable r);
         /** Why the last backup did not finish, null when it did */
         String guardNote();
+        /** The power budget in effect for this game (deciwatts, 0 off; EMU NATIVE) */
+        default int powerBudget() { return 0; }
+        /** The panel picked a budget: keep it as this game's own (Settings > Graphics > Performance is the default it follows) */
+        default void powerBudget(int deci) {}
     }
 
     static final long REFRESH_MS = 1000;
@@ -86,13 +90,54 @@ public final class PeanutsTab extends LinearLayout {
         goal.setProgress(at);
         goal.setKeyProgressIncrement(1);
         goalValue.setText(goalText(Power.GOALS[at]));
+        SeekBar[] budgetBar = new SeekBar[1];
         goal.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int v, boolean user) { goalValue.setText(goalText(Power.GOALS[v])); if (user) Power.goal(Power.GOALS[v]); }
+            @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
+                goalValue.setText(goalText(Power.GOALS[v]));
+                if (user) { Power.goal(Power.GOALS[v]); if (Power.GOALS[v] > 0) { h.powerBudget(0); if (budgetBar[0] != null) budgetBar[0].setProgress(0); } }
+            }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
         });
         addView(goalRow);
         addView(goal);
+        // Power budget (EMU NATIVE): a watt ceiling for the whole phone, adjusted live here with the slider or -/+; syncs this game's pref
+        LinearLayout budgetRow = valueRow(a, "Power budget");
+        TextView budgetValue = (TextView) budgetRow.getChildAt(1);
+        SeekBar budget = new SeekBar(a);
+        budgetBar[0] = budget;
+        budget.setMax(Power.BUDGETS.length - 1);
+        int bAt = 0;
+        for (int i = 0; i < Power.BUDGETS.length; i++) if (Power.BUDGETS[i] == Power.budget()) bAt = i;
+        budget.setProgress(bAt);
+        budget.setKeyProgressIncrement(1);
+        budgetValue.setText(budgetText(Power.BUDGETS[bAt]));
+        java.util.function.IntConsumer pickBudget = v -> {
+            budgetValue.setText(budgetText(Power.BUDGETS[v]));
+            h.powerBudget(Power.BUDGETS[v]);
+            Power.budget(Power.BUDGETS[v]);
+            if (Power.BUDGETS[v] > 0) { goal.setProgress(0); goalValue.setText(goalText(0)); }
+        };
+        budget.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int v, boolean user) { budgetValue.setText(budgetText(Power.BUDGETS[v])); if (user) pickBudget.accept(v); }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        LinearLayout stepRow = new LinearLayout(a);
+        stepRow.setOrientation(HORIZONTAL);
+        TextView minus = text(a, 18, Look.TEXT, true), plus = text(a, 18, Look.TEXT, true);
+        minus.setText("−"); plus.setText("+");
+        minus.setGravity(Gravity.CENTER); plus.setGravity(Gravity.CENTER);
+        minus.setPadding(Look.dp(a, 18), Look.dp(a, 4), Look.dp(a, 18), Look.dp(a, 4));
+        plus.setPadding(Look.dp(a, 18), Look.dp(a, 4), Look.dp(a, 18), Look.dp(a, 4));
+        minus.setOnClickListener(v -> { int i = Math.max(0, budget.getProgress() - 1); budget.setProgress(i); pickBudget.accept(i); });
+        plus.setOnClickListener(v -> { int i = Math.min(Power.BUDGETS.length - 1, budget.getProgress() + 1); budget.setProgress(i); pickBudget.accept(i); });
+        stepRow.addView(minus);
+        stepRow.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1));
+        stepRow.addView(plus);
+        addView(budgetRow);
+        addView(budget);
+        addView(stepRow);
         TextView powerLine = note(a, Power.line(a));
         addView(powerLine);
         live.add(() -> powerLine.setText(Power.line(a)));
@@ -320,6 +365,7 @@ public final class PeanutsTab extends LinearLayout {
     // ---- Lines ----
 
     private static String goalText(int minutes) { return minutes <= 0 ? "No goal" : GameStats.duration(minutes); }
+    private static String budgetText(int deci) { return deci <= 0 ? "Off" : String.format(Locale.ROOT, "%.1f W", deci / 10f); }
 
     private static String guardText(Host h) {
         String why = h.guardNote();

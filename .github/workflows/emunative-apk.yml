@@ -96,6 +96,18 @@ jobs:
           zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/ondevice" all
           ls -la "$RUNNER_TEMP/ondevice/stage/lib"
 
+      # EMU NATIVE: cache Gradle's dependency downloads between runs: a cold runner re-downloads every
+      # dependency from Maven Central, whose rate limit on shared runner IPs (HTTP 429) failed builds
+      # that had nothing wrong with them. Keyed on the build files; a partial restore still helps.
+      - name: Restore the Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/app/build.gradle', 'android/app/settings.gradle', 'android/app/gradle.properties', 'android/app/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+
       - name: Build the APK
         run: |
           cd android/app

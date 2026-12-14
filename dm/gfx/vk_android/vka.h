@@ -370,7 +370,7 @@ typedef struct vka_img {
     int live_ix; struct vka_img *mnext; uint64_t vep;
     // PEANUTS: resolution scale (vka_resscale.inc): rsc: its VkImage is DM_RES_SCALE times the texture's size (w, h are the image's, d.width / d.height the texture's);
     // rs_no: it is not to be scaled (what it is, or its shape was denied): not asked again
-    uint8_t rsc, rs_no;
+    uint8_t rsc, rs_no, rs_q;   // rs_q: the factor its VkImage was made at, in quarters (0: the texture's own size; adaptive resolution remakes it at the new factor on its next use)
     // PEANUTS: region writes queued for it and not yet copied (vka_tex.c mtl_tex_write_region; each holds a reference): it is not evicted meanwhile, and a pool drop
     // takes them back (rw_cancel_locked), since both give the image up whatever its reference count says
     uint32_t rw_pend;
@@ -387,8 +387,10 @@ _Static_assert(sizeof(void *) != 8 || (sizeof(vka_imem) == 40 && sizeof(vka_img)
 // PEANUTS begin: resolution scale (DM_RES_SCALE, restart only): vka_resscale.h the arithmetic, vka_resscale.inc (in vka_tex.c) the images and what the rest is for
 #include "vka_resscale.h"
 #include "vka_imgdecl.h"   // PEANUTS: the formats its shader images declare (vka_shader.c, vka_draw.c)
-extern uint32_t vka_rs_q;   // the factor in quarters (VKRS_ONE = 1x: off), set once by vka_rs_init before anything is replayed
-static inline int vka_rs_on(void) { return vka_rs_q != VKRS_ONE; }
+extern uint32_t vka_rs_q;   // the factor in quarters in force (VKRS_ONE = 1x); the chosen one, or one quarter below it while adaptive resolution is stepped down
+extern uint32_t vka_rs_chosen_q;   // the chosen factor (DM_RES_SCALE), set once by vka_rs_init
+extern int vka_rs_adaptive;   // DM_ADAPTIVE_RES: the factor may step down and back (vka_resscale.inc vka_rs_frame); armed from the start even at a chosen 1x
+static inline int vka_rs_on(void) { return vka_rs_q != VKRS_ONE || vka_rs_adaptive; }
 // Why a scaled image went back to 1x (counted; the first 16 of each logged)
 enum { RS_WHY_PASS_MIX, RS_WHY_B2T, RS_WHY_T2B, RS_WHY_STORAGE, RS_WHY_COPY_KIND, RS_WHY_RESOLVE, RS_WHY_FETCH_MIX, RS_WHY_STANDIN, RS_WHY_UPLOAD, RS_WHY_N };
 // The counts of the `res scale:` statistics line (written by the recording thread, or under the texture cache's lock; read for the line without either)
@@ -409,11 +411,12 @@ int vka_tex_rs_can(vka_img *im);                                  // im could be
 int vka_tex_rs_up(vka_img *im, VkCommandBuffer cb);               // 1 = scaled (now or already), 0 = not and not later, -1 = not this time; no render pass open in cb
 int vka_tex_rs_down(vka_img *im, VkCommandBuffer cb, int why);    // 1 = at 1x (now or already), 0 = it could not be made 1x now; no render pass open in cb
 void vka_rs_stats(char *b, size_t n, double frames);
+void vka_rs_frame(uint64_t f);   // mtl_set_frame: adaptive resolution's once-a-second decision (a no-op while it is off)
 int vka_rp_rs(const p_set_rt *rt, int has_rt);                    // vka_draw.c: the targets brought to one scale: 1 scaled, 0 at 1x, -1 not possible this time
 // A rectangle of the texture's level 0 as im's pixels (unchanged for an unscaled image); 0 = nothing of it lies inside
 static inline int vka_rs_rect(const vka_img *im, int32_t *x, int32_t *y, int32_t *w, int32_t *h) {
     if (!im->rsc) return 1;
-    return vkrs_region(x, w, (uint32_t)im->d.width, vka_rs_q) && vkrs_region(y, h, (uint32_t)im->d.height, vka_rs_q);
+    return vkrs_region(x, w, (uint32_t)im->d.width, im->rs_q) && vkrs_region(y, h, (uint32_t)im->d.height, im->rs_q);   // the image's own factor: an adaptive step remakes it lazily
 }
 // PEANUTS end
 // Texture level lv as a level of im (a sparse or soft texture's image starts at level im->base): 0 when the image does not hold it

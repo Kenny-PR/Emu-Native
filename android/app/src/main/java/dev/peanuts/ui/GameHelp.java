@@ -18,6 +18,7 @@ public final class GameHelp {
         Map<String, String> m = new HashMap<>();
         // Graphics
         m.put("GPU driver", "The Vulkan driver this game runs on. A driver picked here is for this game only; Default follows Settings.");
+        m.put("Graphics mode", "One tap sets how big this game draws and how it is sharpened: Speed is smaller and cooler, Normal usual, Quality bigger and sharper. Default follows Settings.");
         m.put("Resolution", "The size the game draws at. Higher is sharper and needs more of the GPU. From the next start.");
         m.put("Window", "The size of the game's window, set apart from its 3D scene. For testers.");
         m.put("3D scene", "The size of the game's 3D scene inside its window. Menus and text stay sharp. From the next start.");
@@ -28,6 +29,7 @@ public final class GameHelp {
         m.put("Sharpness", "How strongly the upscaler sharpens the picture. Higher is crisper and can show hard edges.");
         m.put("Temporal sharpness", "How strongly the upscaler sharpens the picture. Higher is crisper and can show hard edges.");
         m.put("FSR sharpness", "How strongly FSR sharpens the picture. Higher is crisper and can show hard edges.");
+        m.put("CRT filter", "Draws this game as a CRT shows it: scanlines, and for the CRT looks a mask and a vignette, curved as well. The quick menu changes it live.");
         m.put("Display", "Fit keeps the game's shape with bars at its sides, Stretch fills the screen, and Fill lets a game that can draw for this screen's shape fill it.");
         m.put("Aspect ratio", "A wider picture where the game can draw one. From the next start.");
         m.put("Frame rate cap", "The highest frame rate this game runs at. A lower cap saves battery and keeps the device cooler. It changes at once in a running game.");
@@ -72,6 +74,10 @@ public final class GameHelp {
         m.put("Classic render passes", "Render passes as before dynamic rendering: less work on the CPU with Qualcomm's driver. For testing.");
         m.put("Background pipelines", "Makes the game's pipelines in the background: a short pop-in instead of a stutter.");
         m.put("RAM saver", "Keeps texture data in a file instead of compressed memory. Needs gigabytes free.");
+        m.put("Thermal cap", "While the phone is hot, rates above 30 hold 30 fps for this game, then come back once it has cooled. Default follows Settings.");
+        m.put("Adaptive resolution", "Draws one step smaller while this game's rate misses its target with the GPU as bottleneck, or while the phone is critically hot, then back. Default follows Settings.");
+        m.put("Frame pacing", "Extra frames are shown evenly between this game's own frames, on the screen's own rhythm, so motion stays steady. Default follows Settings.");
+        m.put("Power budget", "Hard watt ceiling for this game: if it cannot hold 30 fps, the cap drops and the panel says to raise the watts. Pauses while charging. Default follows Settings.");
         m.put("Use fast cores", "Keeps the game's busiest threads off the small cores. Faster, and a little warmer.");
         m.put("Pause on return", "When you come back to the game from another app, it waits paused until a tap.");
         m.put("Advanced switches", "Every switch the app's host has for this game, by area, with a search. Each starts at Auto.");

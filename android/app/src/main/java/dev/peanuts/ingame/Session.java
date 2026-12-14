@@ -213,6 +213,8 @@ public final class Session {
         s.append("Played: ").append(GameStats.duration((int) (playedMs() / 60000))).append('\n');
         float f = fpsAverage(), l = low1Session(), w = wattsAverage();
         if (!Float.isNaN(f)) s.append(String.format(Locale.ROOT, "Frame rate: %.1f fps on average, 1%% low %.0f fps%n", f, l));
+        double[] pace = pacing();
+        if (pace != null) s.append(String.format(Locale.ROOT, "Pacing: %.1f%% even holds, %.1f%% short, %.1f%% long, %.1f shown fps%n", pace[0], pace[1], pace[2], pace[3]));
         s.append("Stutters: ").append(sw.stutters).append('\n');
         if (!Float.isNaN(w)) s.append(String.format(Locale.ROOT, "Power: %.1f W on average, %.1f Wh used%n", w, whUsed()));
         if (socPeak != Integer.MIN_VALUE) s.append("SoC: peak ").append(socPeak).append(" C\n");
@@ -234,12 +236,25 @@ public final class Session {
         s.append(",\"played_s\":").append(playedMs() / 1000);
         s.append(String.format(Locale.ROOT, ",\"fps_avg\":%.2f,\"fps_low1\":%.2f,\"stutters\":%d,\"watts_avg\":%.2f,\"wh_used\":%.2f,\"soc_peak\":%d",
                 nz(fpsAverage()), nz(low1Session()), sw.stutters, nz(wattsAverage()), whUsed(), socPeak == Integer.MIN_VALUE ? -1 : socPeak));
+        double[] pace = pacing();
+        if (pace != null) s.append(String.format(Locale.ROOT, ",\"pacing_even_pct\":%.1f,\"pacing_short_pct\":%.1f,\"pacing_long_pct\":%.1f,\"shown_fps\":%.2f", pace[0], pace[1], pace[2], pace[3]));
         if (settings != null) s.append(",\"settings\":\"").append(esc(settings)).append('"');
         s.append(",\"fps\":[");
         float[] h = fpsHistory(120);
         for (int i = 0; i < h.length; i++) s.append(i > 0 ? "," : "").append(Float.isNaN(h[i]) ? "null" : String.format(Locale.ROOT, "%.1f", h[i]));
         s.append("]}");
         return s.toString();
+    }
+
+    /** Pacing error from the host (Bridge.pacing): even / short / long as percents of shown frames, and the shown rate; null without readings */
+    private static double[] pacing() {
+        String[] p = dev.peanuts.Bridge.pacingSafe().trim().split("\\s+");
+        if (p.length < 4) return null;
+        try {
+            double e = Double.parseDouble(p[0]), s = Double.parseDouble(p[1]), l = Double.parseDouble(p[2]), fps = Double.parseDouble(p[3]);
+            double n = e + s + l;
+            return n > 0 ? new double[]{100 * e / n, 100 * s / n, 100 * l / n, fps} : null;
+        } catch (NumberFormatException ex) { return null; }
     }
 
     private static float nz(float v) { return Float.isNaN(v) ? -1 : v; }

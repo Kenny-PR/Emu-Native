@@ -17,6 +17,8 @@ DMSH_VK_WORKER	developer	Diagnostics			text			both
 DMSH_VK_WORKERS	developer	Packing			text			both						
 DMSH_VK_XLATE_J	developer	Packing			text			both						
 DMSH_VK_ZSTD_LEVEL	developer	Packing			text			both						
+DM_ADAPTIVE_RES	developer	Game			text			both						
+DM_ADAPTIVE_RES_FORCE	developer	Diagnostics			text			both						
 DM_ALIAS_SIZE	internal	Diagnostics			text			both						any platform (an iPhone: the profile's size at most)
 DM_ALIAS_WINDOWS	developer	Diagnostics			text			both						
 DM_ALLOC_BIG_ALIGN	developer	Memory			text			both						
@@ -211,6 +213,7 @@ DM_PATCH_FRONT	developer	Game			text			both
 DM_PATCH_VARIANT	developer	Game			text			both						
 DM_PHONE_MOTION	internal	Input			text			both						Mac or iOS only
 DM_PRELOAD	internal	Diagnostics			text			both						Mac or iOS only
+DM_PREWARM_THROTTLE	developer	Game			text			both						
 DM_PRESENT_HZ	developer	Performance			text			both						
 DM_PRESENT_INTERVAL	developer	Performance			text			both						
 DM_PREV_PROGRAM	internal	Diagnostics			text			both						set by the launcher on a program switch
@@ -386,6 +389,7 @@ DM_VK_EVENT_WAIT	developer	Graphics			text			both
 DM_VK_FB_LOOP	developer	Diagnostics			text			both						
 DM_VK_FD_ALIAS	developer	Graphics			text			both						
 DM_VK_FG	internal	Graphics			text			both						prefix in a skip list, not a switch
+DM_VK_FG_GRID	developer	Graphics			text			both						
 DM_VK_FG_REFRESH_CAP	developer	Graphics			text			both						
 DM_VK_FOUT_COMPS	developer	Graphics			text			both						
 DM_VK_FRAME_RATE	developer	Memory			text			both						
