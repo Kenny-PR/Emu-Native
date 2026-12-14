@@ -202,7 +202,7 @@ public final class LocalText {
         switch (k) {
             case OTHER_MODS: return "Other mods";
             case OTHER_VERSION: return "Other version";
-            case OTHER_PROTOCOL: return "Other Emu Native";
+            case OTHER_PROTOCOL: return "Other app";   // the mark stays short (14 at most, LocalTextJvmTest); the room's own line names Emu Native
             case OTHER_GAME: return "Other game";
             case NOT_BUILT: return "Build first";
             default: return null;
