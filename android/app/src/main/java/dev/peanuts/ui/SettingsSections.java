@@ -163,7 +163,7 @@ public final class SettingsSections {
 
     /** What each section holds in the fewest words: a phone's card of it when it has no value to show */
     private static final String[][] BRIEF = {
-            {"library", "Folders, builds and space"}, {"console", "Keys, firmware and the clock"}, {"graphics", "Driver, picture and performance"},
+            {"library", "Folders, builds and space"}, {"console", "Keys, firmware and the clock"}, {"graphics", "Driver, picture, performance"},
             {"controls", "Buttons, touch and controller"}, {"screens", "TV and rotation"}, {"users", "Users, Miis and amiibo"},
             {"app", "Look, feel and updates"}, {"help", "Checks, log and answers"}, {"developer", "Advanced and testing"},
             {"about", "The app, credits and licenses"}};
