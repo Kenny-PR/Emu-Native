@@ -50,8 +50,8 @@ public final class SettingsSectionsJvmTest {
         eq("graphics/Picture", SettingsSections.place("Upscaler", "Performance and picture"));
         eq("graphics/Picture", SettingsSections.place("Overlay", "Display"));
         eq("graphics/Picture", SettingsSections.place("Graphics mode", "Performance and picture"));
-        eq("graphics/Picture", SettingsSections.place("Thermal cap", "Performance and picture"));
-        eq("graphics/Picture", SettingsSections.place("Frame pacing", "Performance and picture"));
+        eq("graphics/Performance", SettingsSections.place("Thermal cap", "Performance and picture"));
+        eq("graphics/Performance", SettingsSections.place("Frame pacing", "Performance and picture"));
         eq("screens/Display", SettingsSections.place("Keep the screen on while preparing", "System"));
         // PEANUTS: the Xbox button label swap row is removed (owner 2026-11-26)
         eq("users/Users", SettingsSections.place("Users", "System"));
@@ -98,6 +98,7 @@ public final class SettingsSectionsJvmTest {
         eq("graphics/null", SettingsSections.find("Graphics"));
         eq("graphics/null", SettingsSections.find("  graphics "));
         eq("graphics/Picture", SettingsSections.find("picture"));
+        eq("graphics/Performance", SettingsSections.find("performance"));
         eq("graphics/null", SettingsSections.find("Performance and picture"));
         eq("console/null", SettingsSections.find("System"));
         eq("app/Updates", SettingsSections.find("Updates"));   // a group of App now, and the old heading's rows are there

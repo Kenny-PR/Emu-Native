@@ -27,7 +27,7 @@ final class InGamePeanuts {
         Session.start(a, id, a.getIntent().getStringExtra("name"), android.os.SystemClock.elapsedRealtime());
         Session.settings(() -> settings(a, id));
         caps = new FpsCaps(a, id);
-        Power.attach(a, id, caps, Prefs.powerBudget(a, id), Prefs.batterySaver(a) ? 30 : 0);   // EMU NATIVE: Power budget (Settings > Picture) inside the saver range
+        Power.attach(a, id, caps, Prefs.powerBudget(a, id), Prefs.batterySaver(a) ? 30 : 0);   // EMU NATIVE: Power budget (Settings > Graphics > Performance) inside the saver range
         SaveGuard.start(a);
         a.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {   // the game leaves the screen: the report as it is now
             @Override public void onActivityPaused(Activity x) { if (x == a) Session.save(); }

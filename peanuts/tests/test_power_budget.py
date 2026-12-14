@@ -1,6 +1,6 @@
 """Power budget Tier 1 (EMU NATIVE).
 
-A watt ceiling for the whole phone (Settings > Picture slider, Off or
+A watt ceiling for the whole phone (Settings > Graphics > Performance slider, Off or
 3.0-10.0 W, default off, per-game override): the Battery target loop steps
 the cap every 30 s with the budget typed in, inside the chosen cap /
 Battery saver 30 / thermal 30 ceiling, floor 20 fps, pauses while

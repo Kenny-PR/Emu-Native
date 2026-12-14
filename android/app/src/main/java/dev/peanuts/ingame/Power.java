@@ -54,7 +54,7 @@ public final class Power {
     private static String titleId = "";
     private static int goal;        // minutes, 0 none: this session's, so a new start does not hold a time set days ago
     private static long goalFrom;   // when it was set (elapsedRealtime)
-    private static int budget;      // deciwatts, 0 off (Power budget, EMU NATIVE): from Settings > Picture, a game can have its own
+    private static int budget;      // deciwatts, 0 off (Power budget, EMU NATIVE): from Settings > Graphics > Performance, a game can have its own
     private static int saverCeiling;   // Battery saver's 30 while it is on, 0 none: the budget works inside saver's range
 
     /** InGamePeanuts.attach: the screen made anew keeps the goal; another game in this process starts without one */

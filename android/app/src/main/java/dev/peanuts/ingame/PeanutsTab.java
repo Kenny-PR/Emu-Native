@@ -47,7 +47,7 @@ public final class PeanutsTab extends LinearLayout {
         String guardNote();
         /** The power budget in effect for this game (deciwatts, 0 off; EMU NATIVE) */
         default int powerBudget() { return 0; }
-        /** The panel picked a budget: keep it as this game's own (Settings > Picture is the default it follows) */
+        /** The panel picked a budget: keep it as this game's own (Settings > Graphics > Performance is the default it follows) */
         default void powerBudget(int deci) {}
     }
 

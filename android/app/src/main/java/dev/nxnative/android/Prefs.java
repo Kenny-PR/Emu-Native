@@ -248,14 +248,14 @@ final class Prefs {
     static void framePacing(Context c, boolean on) { of(c).edit().putBoolean("frame_pacing", on).commit(); }
     static boolean framePacing(Context c, String titleId) { return of(c).getBoolean(gameKey("frame_pacing", titleId), framePacing(c)); }
     static void framePacing(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("frame_pacing", titleId), on).commit(); }
-    /** Battery saver (Settings › Picture, global only): at a game's start it turns on the thermal cap and adaptive resolution, caps the game at 30 and
+    /** Battery saver (Settings › Graphics › Performance, global only): at a game's start it turns on the thermal cap and adaptive resolution, caps the game at 30 and
      *  turns frame generation on, without touching the individual switches or the cap the player chose: off again, everything is as it was
      *  (GameActivity settingsEnv). A game with its own dynamic resolution or Resolution presets still skips adaptive resolution, as its switch does */
     static boolean batterySaver(Context c) { return of(c).getBoolean("battery_saver", false); }
-    /** Gentle shader preparation (DM_PREWARM_THROTTLE, Settings › Picture, global only): while the phone is hot, the ahead-of-time
+    /** Gentle shader preparation (DM_PREWARM_THROTTLE, Settings › Graphics › Performance, global only): while the phone is hot, the ahead-of-time
      *  shader threads rest between compiles (longer at critical, a shorter rest while charging and warm), so preparing a game
      *  does not push a hot phone hotter; a pipeline a draw waits for is never rested (vka_pso.c pw_throttle_rest). On by default */
-    /** EmuFlow ghosting (Settings > Picture, global only, EMU NATIVE): the own chain's anti-ghosting generate
+    /** EmuFlow ghosting (Settings > Graphics > Performance, global only, EMU NATIVE): the own chain's anti-ghosting generate
      *  (DM_FG_GHOST, fg_generate.comp): continuous motion field, smooth still edge, and where the warped samples
      *  disagree the mix leans on the current frame's own pixel instead of crossfading into a double image. On by
      *  default; off is the old generate, for comparing. GameActivity writes the env at the start; env.txt wins */
@@ -264,7 +264,7 @@ final class Prefs {
     static boolean gentlePrewarm(Context c) { return of(c).getBoolean("gentle_prewarm", true); }
     static void gentlePrewarm(Context c, boolean on) { of(c).edit().putBoolean("gentle_prewarm", on).commit(); }
     static void batterySaver(Context c, boolean on) { of(c).edit().putBoolean("battery_saver", on).commit(); }
-    /** GPU clock (Settings > Picture, global only, EMU NATIVE): how the GPU clock floor (DM_VK_GPU_FLOOR, default the highest
+    /** GPU clock (Settings > Graphics > Performance, global only, EMU NATIVE): how the GPU clock floor (DM_VK_GPU_FLOOR, default the highest
      *  clock) behaves. Auto (the default): the floor follows what the frame needs (DM_VK_GPU_FLOOR_AUTO=1, steps of 25 %,
      *  back to the highest at once when a frame nears its period) when the start is capped at 30 or below, Battery saver
      *  is on, or a Power budget is set; a 60 fps start keeps the fixed floor, as before. Always auto: it follows at any
@@ -282,7 +282,7 @@ final class Prefs {
         if (mode != GPU_CLOCK_AUTO) return false;
         return (saver && !gameOwned) || budgetDeci > 0 || (fpsMode >= 1 && fpsMode <= 30) || (cap >= 1 && cap <= 30);
     }
-    /** Power budget (Settings > Picture, EMU NATIVE): keep the whole phone (screen included) under a chosen draw, in deciwatts: 0 off, else 30..100
+    /** Power budget (Settings > Graphics > Performance, EMU NATIVE): keep the whole phone (screen included) under a chosen draw, in deciwatts: 0 off, else 30..100
      *  (3.0-10.0 W in 0.5 W steps). The in-game loop (dev.peanuts.ingame.Power) steps the cap down/up inside the chosen cap's range every 30 s,
      *  pauses while charging, and never goes under 20 fps. Off by default; a game can have its own (the in-game panel writes that one) */
     static int powerBudgetNorm(int deci) { return deci <= 0 ? 0 : Math.max(30, Math.min(100, Math.round(deci / 5f) * 5)); }

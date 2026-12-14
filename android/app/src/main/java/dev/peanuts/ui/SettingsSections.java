@@ -65,8 +65,10 @@ public final class SettingsSections {
             new Section("graphics", "Graphics", "driver", DEFAULTS,
                     new Group("Driver", r("GPU driver", "driver")),
                     new Group("Picture", r("Graphics mode", "gauge"), r("Console mode", "docked"), r("Resolution", "resolution"), r("Resolution scale", "scale"), r("Upscaler", "upscale"),
-                            r("FSR sharpness", "contrast"), r("CRT filter", "crt"), r("Dynamic resolution", "dynamic"), r("Adaptive resolution", "dynamic"),
-                            r("Frame rate cap", "gauge"), r("Thermal cap", "temp"), r("Frame pacing", "clock"), r("Battery saver", "battery"), r("Power budget", "battery"), r("GPU clock", "temp"), r("EmuFlow ghosting", "frame-gen"), r("Gentle shader preparation", "temp"), r("Frame generation", "frame-gen"), r("Overlay", "list")),
+                            r("FSR sharpness", "contrast"), r("CRT filter", "crt"), r("Dynamic resolution", "dynamic"),
+                            r("Frame rate cap", "gauge"), r("Frame generation", "frame-gen"), r("Overlay", "list")),
+                    new Group("Performance", r("Battery saver", "battery"), r("Thermal cap", "temp"), r("Adaptive resolution", "dynamic"), r("Frame pacing", "clock"),
+                            r("Power budget", "battery"), r("GPU clock", "temp"), r("EmuFlow ghosting", "frame-gen"), r("Gentle shader preparation", "temp")),
                     new Group("Speed", r("Use fast cores", "cores"))),
             new Section("controls", "Controls", "controller", DEFAULTS,
                     new Group("Controllers", r("Controllers", "controller")),
@@ -98,7 +100,7 @@ public final class SettingsSections {
     /** What each section holds, in a few words: a tablet's tile of it (SettingsPage's hub) */
     private static final String[][] SUMMARY = {
             {"library", "Game, update and DLC folders, builds, space and play time"}, {"console", "Keys, firmware and the clock"},
-            {"graphics", "GPU driver and picture"}, {"controls", "Buttons, touch controls and the controller"},
+            {"graphics", "GPU driver, picture and performance"}, {"controls", "Buttons, touch controls and the controller"},
             {"screens", "A TV, rotation, keeping the screen on"}, {"users", "Users, Miis and amiibo"},
             {"app", "Home view, theme, haptics, motion, sounds, pop-ups, the in-game panel, updates, Smooth Experience and other apps' sound"},
             {"help", "Readiness check, self-test, log and answers"}, {"developer", "Advanced, tester settings, adb and Developer view"},
@@ -161,7 +163,7 @@ public final class SettingsSections {
 
     /** What each section holds in the fewest words: a phone's card of it when it has no value to show */
     private static final String[][] BRIEF = {
-            {"library", "Folders, builds and space"}, {"console", "Keys, firmware and the clock"}, {"graphics", "Driver and picture"},
+            {"library", "Folders, builds and space"}, {"console", "Keys, firmware and the clock"}, {"graphics", "Driver, picture and performance"},
             {"controls", "Buttons, touch and controller"}, {"screens", "TV and rotation"}, {"users", "Users, Miis and amiibo"},
             {"app", "Look, feel and updates"}, {"help", "Checks, log and answers"}, {"developer", "Advanced and testing"},
             {"about", "The app, credits and licenses"}};

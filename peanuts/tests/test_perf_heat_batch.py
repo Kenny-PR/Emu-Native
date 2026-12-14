@@ -1,5 +1,5 @@
 """Perf/heat batch (EMU NATIVE): Gradle cache in CI, waits-audit backoff, gentle
-shader preparation (prewarm throttling) as a Settings > Picture switch, on by
+shader preparation (prewarm throttling) as a Settings > Graphics > Performance switch, on by
 default. Auto-driver per game was declined by the owner and is not here."""
 import unittest
 from pathlib import Path

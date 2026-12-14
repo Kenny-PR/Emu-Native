@@ -1,6 +1,6 @@
 """Battery saver preset + overlay heat/resolution indicator (EMU NATIVE).
 
-Battery saver is a global Settings > Picture switch, off by default: at a game's
+Battery saver is a global Settings > Graphics > Performance switch, off by default: at a game's
 start it forces the thermal cap and adaptive resolution on, caps at 30 and turns
 frame generation on, without mutating the individual switches or the chosen cap.
 The overlay shows a discreet line only while the thermal cap holds 30 or

@@ -7,7 +7,7 @@ current frame's own unmoved pixel where the two warps disagree and keeps
 still HUD pixels; FSR 3 inpaints low-confidence gaps instead of blending
 them. Our old generate was constant per 16x16 block, binary still, and
 faded bad matches to a plain crossfade: a double image exactly where
-ghosting shows. The package (DM_FG_GHOST, Settings > Picture > EmuFlow
+ghosting shows. The package (DM_FG_GHOST, Settings > Graphics > Performance > EmuFlow
 ghosting, on by default; off = old generate for A/B) takes those small
 pieces, credited in fg_generate.comp. No whole project imported.
 """

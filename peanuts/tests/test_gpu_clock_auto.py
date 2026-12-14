@@ -2,7 +2,7 @@
 
 The GPU clock floor was fixed at the highest clock on GMU devices, so a
 30 fps cap with frame generation heated like native 60 (the floor, not
-EmuFlow, held the voltage up). Settings > Picture > GPU clock: Auto (the
+EmuFlow, held the voltage up). Settings > Graphics > Performance > GPU clock: Auto (the
 default) lets the existing floor_auto follow the frame when the start is
 capped at 30 or below, Battery saver is on, or a Power budget is set;
 Always auto at any cap; Full pins the highest clock (the old behaviour)
@@ -62,7 +62,7 @@ class GpuClockAuto(unittest.TestCase):
         self.assertIn('env.add("DM_VK_GPU_FLOOR_AUTO=1"); env.add("DM_VK_GPU_FLOOR_LOG=1");', ga)
         self.assertIn('env.add("DM_VK_GPU_FLOOR_AUTO=0"); env.add("DM_VK_GPU_FLOOR=100");', ga)
         tsv = (REPO / "peanuts-docs/reference/env_switches.tsv").read_text()
-        self.assertIn("Settings > Picture > GPU clock Auto", tsv)
+        self.assertIn("Settings > Graphics > Performance > GPU clock Auto", tsv)
 
     def test_native_floor_follows_and_recovers(self):
         dev = (REPO / "dm/gfx/vk_android/vka_dev.c").read_text()
