@@ -261,6 +261,14 @@ final class Prefs {
      *  default; off is the old generate, for comparing. GameActivity writes the env at the start; env.txt wins */
     static boolean fgGhost(Context c) { return of(c).getBoolean("fg_ghost", true); }
     static void fgGhost(Context c, boolean on) { of(c).edit().putBoolean("fg_ghost", on).commit(); }
+    /** Background off fast cores (Settings > Graphics > Performance, global only, EMU NATIVE test): the
+     *  background compile threads (prewarm, optimizer, compute warm-up, asynchronous pipelines, the
+     *  compute lane, shader parts, the pipeline-cache saver) are kept off the phone's fastest cores
+     *  while the game runs, so they do not compete with the game and the replay for the hot cores
+     *  (Native.placeBackgroundThreads, nxlaunch.c; checked every few seconds, as Use fast cores is).
+     *  On by default in this test; off leaves placement to Android, for comparing heat and smoothness */
+    static boolean bgOffPrime(Context c) { return of(c).getBoolean("bg_off_prime", true); }
+    static void bgOffPrime(Context c, boolean on) { of(c).edit().putBoolean("bg_off_prime", on).commit(); }
     static boolean gentlePrewarm(Context c) { return of(c).getBoolean("gentle_prewarm", true); }
     static void gentlePrewarm(Context c, boolean on) { of(c).edit().putBoolean("gentle_prewarm", on).commit(); }
     static void batterySaver(Context c, boolean on) { of(c).edit().putBoolean("battery_saver", on).commit(); }
@@ -697,8 +705,17 @@ final class Prefs {
     static boolean keepScreenPreparing(Context c) { return of(c).getBoolean("keep_screen_preparing", true); }
     static void keepScreenPreparing(Context c, boolean on) { of(c).edit().putBoolean("keep_screen_preparing", on).commit(); }
 
-    /** Game language (Game settings): a console language code (GameLanguage.CODES) passed as DM_LANG, null for the phone's language (the default) */
-    static String gameLang(Context c, String titleId) { return of(c).getString(gameKey("lang", titleId), null); }
+    // PEANUTS(upstream-candidate): global console language fallback in Settings > System
+    /** Global console language (Settings › System): a console language code (GameLanguage.CODES), null for the phone's language */
+    static String consoleLang(Context c) { return of(c).getString("lang", null); }
+    static void consoleLang(Context c, String code) { put(c, "lang", code); }
+
+    /** Game language (Game settings): per-game override (GameLanguage.CODES), falling back to global console language */
+    static String ownGameLang(Context c, String titleId) { return of(c).getString(gameKey("lang", titleId), null); }
+    static String gameLang(Context c, String titleId) {
+        String own = ownGameLang(c, titleId);
+        return own != null ? own : consoleLang(c);
+    }
     static void gameLang(Context c, String titleId, String code) { put(c, gameKey("lang", titleId), code); }
 
     static String gameEnv(Context c, String titleId) { return of(c).getString(gameKey("env", titleId), ""); }
@@ -753,7 +770,10 @@ final class Prefs {
     static String buildTag(Context ctx) {
         // EMU NATIVE: the label over the game, on Home and in every log is the release name and version
         // ("Emu Native v0.1.0"), never the test branch tag (owner 2026-12-13)
-        if (ctx.getPackageName().endsWith(".emunative")) return "Emu Native v" + BuildConfig.VERSION_NAME;
+        if (ctx.getPackageName().endsWith(".emunative")) {
+            String t = BuildConfig.NX_TEST_LABEL;   // a test branch build names its change (CI passes the branch); a release build has none
+            return "Emu Native v" + BuildConfig.VERSION_NAME + (t.isEmpty() || t.equals("emunative-rebrand") ? "" : " \u00b7 " + t);
+        }
         return Signer.tag(buildTag(), false, signers(ctx));
     }
 
