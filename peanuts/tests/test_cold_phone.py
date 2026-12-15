@@ -26,7 +26,7 @@ class ColdPhone(unittest.TestCase):
 
     def test_launch_env(self):
         ga = (NX / 'GameActivity.java').read_text(encoding='utf-8')
-        self.assertIn('boolean saver = cold || Prefs.batterySaver(this);', ga)   # cap 30 + frame generation + thermal + adaptive
+        self.assertIn('boolean saver = cold;', ga)   # cap 30 + frame generation + thermal + adaptive
         self.assertIn('if (cold || (prof != null && prof.fgGrid)', ga)          # frame pacing automatic
         self.assertIn('cold || Prefs.fgGhost(this)', ga)                          # ghosting automatic
         self.assertIn('if (cold || Prefs.gentlePrewarm(this))', ga)               # gentle preparation automatic

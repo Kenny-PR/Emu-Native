@@ -330,7 +330,7 @@ int fg_chain_debug_images(fg_chain *c, fg_dbg_img *out, int max) {
 // motion search coarse to fine and the still mask. The first frame compares
 // against the other slot's luma, which nothing has written yet; its motion and
 // mask are meaningless for one frame and nothing is generated from them
-void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count) {
+void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count, int quality) {   // EMU NATIVE: quality = EmuFlow Quality (below), 0 = Cold
     unsigned slot = (unsigned)(count % FG_SLOTS);
     barrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT,
             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
@@ -353,8 +353,12 @@ void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count) {
     for (int l = FG_LEVELS - 1; l >= 0; l--) {
         cbar(cb);
         fimg *dst = c->motion[l];
+        // EmuFlow Quality: no predictor early-out (every candidate is scored) and half the still
+        // threshold, so fewer blocks are called still and the motion is surer -- more GPU, less ghosting.
+        // Cold (quality 0) keeps the early-outs and the still threshold, the cheap phone-first search
         fpush_search pc = {(int32_t)c->luma[slot][l]->ext.width, (int32_t)c->luma[slot][l]->ext.height,
-                           (int32_t)dst->ext.width, (int32_t)dst->ext.height, l, l + 1 < FG_LEVELS ? 1 : 0, FG_STILL_SAD, 0.01f};
+                           (int32_t)dst->ext.width, (int32_t)dst->ext.height, l, l + 1 < FG_LEVELS ? 1 : 0,
+                           quality ? FG_STILL_SAD * 0.5f : FG_STILL_SAD, quality ? 0.0f : 0.01f};
         vk.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->search_pass.pipe);
         vk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->search_pass.pl, 0, 1, &c->search_sets[l][slot], 0, NULL);
         vk.vkCmdPushConstants(cb, c->search_pass.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
@@ -365,7 +369,7 @@ void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count) {
     cbar(cb);
     {   fimg *dst = c->still;
         fpush_still pc = {(int32_t)c->luma[slot][0]->ext.width, (int32_t)c->luma[slot][0]->ext.height,
-                          (int32_t)dst->ext.width, (int32_t)dst->ext.height, FG_STILL_SAD};
+                          (int32_t)dst->ext.width, (int32_t)dst->ext.height, quality ? FG_STILL_SAD * 0.5f : FG_STILL_SAD};   // the still mask follows the search's threshold, as ever
         vk.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->still_pass.pipe);
         vk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->still_pass.pl, 0, 1, &c->still_sets[slot], 0, NULL);
         vk.vkCmdPushConstants(cb, c->still_pass.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);

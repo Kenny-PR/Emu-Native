@@ -26,6 +26,7 @@
 
 static _Atomic int g_on = -1, g_mult = 2, g_target, g_flow = 75, g_state;   // g_state: 0 off, 1 generating, 2 on and not generating, -1 unavailable
 static _Atomic int g_own = 0;   // DM_FG_OWN=1: the own chain (fg/) instead of LSFG
+static _Atomic int g_quality = 0;   // EMU NATIVE: DM_FG_QUALITY=1, EmuFlow Quality (full motion search); 0 Cold, the default
 static char g_reason[256] = "off";
 static pthread_mutex_t g_rmu = PTHREAD_MUTEX_INITIALIZER;
 static void reason(const char *fmt, const char *a) { pthread_mutex_lock(&g_rmu); snprintf(g_reason, sizeof g_reason, fmt, a); pthread_mutex_unlock(&g_rmu); }
@@ -38,6 +39,7 @@ static void settings_init(void) {
     if ((e = getenv("DM_LSFG_TARGET"))) atomic_store(&g_target, atoi(e));
     if ((e = getenv("DM_LSFG_FLOW"))) atomic_store(&g_flow, atoi(e));
     if ((e = getenv("DM_FG_OWN"))) atomic_store(&g_own, atoi(e) ? 1 : 0);   // the own chain instead of LSFG
+    if ((e = getenv("DM_FG_QUALITY"))) atomic_store(&g_quality, atoi(e) ? 1 : 0);   // EMU NATIVE: EmuFlow Quality at the start (the in-game switch changes it live)
     e = getenv("DM_LSFG");
     atomic_compare_exchange_strong(&g_on, &exp, e && atoi(e) ? 1 : 0);
 }
@@ -61,6 +63,13 @@ void nxhost_framegen_engine_set(int own) {
 }
 
 int nxhost_framegen_engine(void) { settings_init(); return atomic_load(&g_own); }
+
+// EMU NATIVE: EmuFlow Quality, the in-game menu's switch. vka_fg_frame reads g_quality every frame and
+// hands it to the own chain's shared passes, so it takes effect on the next frame; LSFG ignores it
+void nxhost_framegen_quality_set(int quality) {
+    atomic_store(&g_quality, quality ? 1 : 0);
+    VLOG("frame generation: EmuFlow %s", quality ? "Quality (full motion search)" : "Cold");
+}
 
 int nxhost_framegen_status(char *buf, int n) {
     settings_init();
@@ -396,7 +405,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         vk.vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
     }
     if (vka_gp_fg_active) vka_gp_fg_mark(cb, 50);   // EMU NATIVE: the input copy done
-    if (own) { if (run_shared) fg_chain_shared(F.own, cb, count); }   // EMU NATIVE: the luma pyramid, motion search and still mask, skipped while idle (above)
+    if (own) { if (run_shared) fg_chain_shared(F.own, cb, count, atomic_load(&g_quality)); }   // EMU NATIVE: the luma pyramid, motion search and still mask, skipped while idle (above)
     else if (warm) lsfg_chain_shared(F.chain, cb, count);
     if (own) for (size_t g = 0; g < ng; g++) fg_chain_generate(F.own, cb, count, ng, g);
     else for (size_t g = 0; g < ng; g++) lsfg_chain_generate(F.chain, cb, count, ng, g);

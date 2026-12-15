@@ -248,10 +248,6 @@ final class Prefs {
     static void framePacing(Context c, boolean on) { of(c).edit().putBoolean("frame_pacing", on).commit(); }
     static boolean framePacing(Context c, String titleId) { return of(c).getBoolean(gameKey("frame_pacing", titleId), framePacing(c)); }
     static void framePacing(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("frame_pacing", titleId), on).commit(); }
-    /** Battery saver (Settings › Graphics › Performance, global only): at a game's start it turns on the thermal cap and adaptive resolution, caps the game at 30 and
-     *  turns frame generation on, without touching the individual switches or the cap the player chose: off again, everything is as it was
-     *  (GameActivity settingsEnv). A game with its own dynamic resolution or Resolution presets still skips adaptive resolution, as its switch does */
-    static boolean batterySaver(Context c) { return of(c).getBoolean("battery_saver", false); }
     /** Cold phone mode (Settings > Graphics > Performance, global only, EMU NATIVE test): the phone-first
      *  default for phones without a cooler. On: every start is capped at 30 with frame generation, the
      *  thermal cap, adaptive resolution (stepping down early, on the thermal-headroom forecast, before
@@ -269,17 +265,23 @@ final class Prefs {
      *  default; off is the old generate, for comparing. GameActivity writes the env at the start; env.txt wins */
     static boolean fgGhost(Context c) { return of(c).getBoolean("fg_ghost", true); }
     static void fgGhost(Context c, boolean on) { of(c).edit().putBoolean("fg_ghost", on).commit(); }
+    /** EmuFlow Quality (in-game menu > Emu Native, global only, EMU NATIVE test): off is Cold, the cheap
+     *  motion search with its predictor early-outs (the phone-first default); on is Quality, the full
+     *  search on every block with a stricter still threshold, so motion is surer and ghosting less, for
+     *  more GPU work (DM_FG_QUALITY, fg_chain.c). The in-game switch applies live (Native.frameGenQualitySet)
+     *  and is kept for the next starts; GameActivity writes the env at the start, env.txt wins */
+    static boolean fgQuality(Context c) { return of(c).getBoolean("fg_quality", false); }
+    static void fgQuality(Context c, boolean on) { of(c).edit().putBoolean("fg_quality", on).commit(); }
     static boolean gentlePrewarm(Context c) { return of(c).getBoolean("gentle_prewarm", true); }
     static void gentlePrewarm(Context c, boolean on) { of(c).edit().putBoolean("gentle_prewarm", on).commit(); }
-    static void batterySaver(Context c, boolean on) { of(c).edit().putBoolean("battery_saver", on).commit(); }
     /** GPU clock floor (EMU NATIVE, no Settings row: owner 2026-12-13, it would confuse people): always Auto, so the
      *  floor follows what the frame needs (DM_VK_GPU_FLOOR_AUTO=1, steps of 25 %, back to the highest at once when a
-     *  frame nears its period) when the start is capped at 30 or below, Battery saver is on, or a Power budget is set;
+     *  frame nears its period) when the start is capped at 30 or below, Cold phone mode is on, or a Power budget is set;
      *  a 60 fps start keeps the fixed floor, as before. A stored gpu_clock choice from the test builds is ignored.
      *  GameActivity writes the env at the start; an env.txt line comes later and wins */
     static final int GPU_CLOCK_AUTO = 0, GPU_CLOCK_ALWAYS = 1, GPU_CLOCK_FULL = 2;
     static int gpuClockMode(Context c) { return GPU_CLOCK_AUTO; }
-    /** Whether this start gets the following floor: Always auto always; Auto with Battery saver (not a game-owned start,
+    /** Whether this start gets the following floor: Always auto always; Auto with Cold phone mode (not a game-owned start,
      *  which keeps its own timing), a Power budget, or a start cap of 30 or below (fpsMode: Prefs.paceCap as it runs,
      *  0 = 60, -2 = Game owned; cap: Prefs.fpsCap, 0/-1 = no cap of the player's); Full never */
     static boolean gpuClockAutoEngages(int mode, boolean saver, boolean gameOwned, int fpsMode, int cap, int budgetDeci) {

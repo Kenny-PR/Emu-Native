@@ -4,7 +4,7 @@ The GPU clock floor was fixed at the highest clock on GMU devices, so a
 30 fps cap with frame generation heated like native 60 (the floor, not
 EmuFlow, held the voltage up). No Settings row (owner 2026-12-13: it would
 confuse people): Auto always, so the existing floor_auto follows the frame
-when the start is capped at 30 or below, Battery saver is on, or a Power
+when the start is capped at 30 or below, Cold phone mode is on, or a Power
 budget is set. Auto at a 60 start writes no env, so devices whose floor
 already follows by default (host-DCVS) keep it.
 """
@@ -33,11 +33,11 @@ class GpuClockAuto(unittest.TestCase):
         self.assertNotIn('gameKey("gpu_clock"', prefs)
 
     def test_engages_table(self):
-        # Auto: cap 30 or below, Battery saver, or a Power budget
+        # Auto: cap 30 or below, Cold phone mode, or a Power budget
         self.assertTrue(engages(0, False, False, 30, 60, 0))    # BOTW cap 30
         self.assertTrue(engages(0, False, False, 0, 30, 0))     # target cap 30
         self.assertTrue(engages(0, False, False, 20, 60, 0))
-        self.assertTrue(engages(0, True, False, 0, 60, 0))      # Battery saver
+        self.assertTrue(engages(0, True, False, 0, 60, 0))      # Cold phone mode
         self.assertTrue(engages(0, False, False, 0, 60, 35))    # Power budget 3.5 W
         self.assertFalse(engages(0, False, False, 0, 60, 0))    # Ori 60 native: unchanged
         self.assertFalse(engages(0, True, True, 0, 60, 0))      # game-owned keeps its timing
