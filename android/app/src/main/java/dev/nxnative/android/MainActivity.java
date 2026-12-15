@@ -461,6 +461,8 @@ public final class MainActivity extends Activity {
                 .says("Extra frames lean on the sharp picture where motion is unsure, so edges double less", "Extra frames use the old mix, which can double edges in fast motion").view);
         perf.addView(new Ui.Setting(this, "🧊", "Gentle shader preparation", null).toggle(this, Prefs.gentlePrewarm(this), (b, on) -> Prefs.gentlePrewarm(this, on))
                 .says("Shader preparation rests while the phone is hot, so it stays cooler", "Shader preparation runs at full speed even while hot").view);
+        perf.addView(new Ui.Setting(this, "🧵", "Background off fast cores", null).toggle(this, Prefs.bgOffPrime(this), (b, on) -> Prefs.bgOffPrime(this, on))
+                .says("Background shader work stays off the fastest cores, so the game keeps them", "Android places background shader work on any core").view);
         modeRow = GfxMode.defaultRow(this);   // PEANUTS: Graphics mode's default for every game (Speed / Normal / Quality)
         perf.addView(modeRow.view);
         perf.addView(ScreenMode.defaultRow(this).view);   // PEANUTS: Console mode's default for every game

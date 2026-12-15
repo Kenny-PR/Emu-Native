@@ -180,6 +180,12 @@ final class Native {
     static native int pinThreads(boolean separateMain);   // PEANUTS
     /** The placement of pinThreads undone: those threads get every core again (nxlaunch.c) */   // PEANUTS: thread placement undone in top-app (0.1.8)
     static native int unpinThreads();
+    /** Keeps the background compile threads off the phone's fastest cores while the game runs
+     *  (Settings > Background off fast cores, nxlaunch.c); the number placed by this call, -1 when
+     *  the phone reports no clocks or every core is a fastest one */
+    static native int placeBackgroundThreads();
+    /** That placement undone: the background threads get every core again (nxlaunch.c) */
+    static native int unplaceBackgroundThreads();
     /** The frame limit while the game runs (games whose speed follows the measured rate: Prefs.paced); 0 = none */
     static native void fpsLimitSet(int fps);
     /** Full game speed at low frame rates while the game runs (games whose profile has fps_decouple sead: Prefs.paced; hle_fpslock.c nxhost_fps_decouple_set) */

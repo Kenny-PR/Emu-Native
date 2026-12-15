@@ -113,6 +113,10 @@ Not every game shows every row. A row appears only when the game's profile has t
 - In **Settings › Graphics › Performance**, for every game: while the phone is hot, preparing a game's shaders ahead of play rests between compiles (longer when very hot, a shorter rest while charging and warm), so the phone stays cooler. Preparation can take a little longer; playing is never slowed.
 - **Default:** on.
 
+### Background off fast cores
+- In **Settings › Graphics › Performance**, for every game: shader work done in the background while you play stays off the phone's fastest cores, so the game keeps them and the phone can run cooler. Background preparation can take a little longer.
+- **Default:** on.
+
 ### Frame generation for this game
 - **What it does:** turns [frame generation](#frame-generation) on or off for this game only. Its target, multiplier and motion estimation resolution are the ones in Settings, for every game. A `DM_LSFG=0` or `DM_LSFG=1` line in the game's **Extra environment** still wins at its start.
 - **Default:** follows Settings.

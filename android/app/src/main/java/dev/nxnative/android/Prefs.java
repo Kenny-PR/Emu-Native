@@ -261,6 +261,14 @@ final class Prefs {
      *  default; off is the old generate, for comparing. GameActivity writes the env at the start; env.txt wins */
     static boolean fgGhost(Context c) { return of(c).getBoolean("fg_ghost", true); }
     static void fgGhost(Context c, boolean on) { of(c).edit().putBoolean("fg_ghost", on).commit(); }
+    /** Background off fast cores (Settings > Graphics > Performance, global only, EMU NATIVE test): the
+     *  background compile threads (prewarm, optimizer, compute warm-up, asynchronous pipelines, the
+     *  compute lane, shader parts, the pipeline-cache saver) are kept off the phone's fastest cores
+     *  while the game runs, so they do not compete with the game and the replay for the hot cores
+     *  (Native.placeBackgroundThreads, nxlaunch.c; checked every few seconds, as Use fast cores is).
+     *  On by default in this test; off leaves placement to Android, for comparing heat and smoothness */
+    static boolean bgOffPrime(Context c) { return of(c).getBoolean("bg_off_prime", true); }
+    static void bgOffPrime(Context c, boolean on) { of(c).edit().putBoolean("bg_off_prime", on).commit(); }
     static boolean gentlePrewarm(Context c) { return of(c).getBoolean("gentle_prewarm", true); }
     static void gentlePrewarm(Context c, boolean on) { of(c).edit().putBoolean("gentle_prewarm", on).commit(); }
     static void batterySaver(Context c, boolean on) { of(c).edit().putBoolean("battery_saver", on).commit(); }
@@ -753,7 +761,10 @@ final class Prefs {
     static String buildTag(Context ctx) {
         // EMU NATIVE: the label over the game, on Home and in every log is the release name and version
         // ("Emu Native v0.1.0"), never the test branch tag (owner 2026-12-13)
-        if (ctx.getPackageName().endsWith(".emunative")) return "Emu Native v" + BuildConfig.VERSION_NAME;
+        if (ctx.getPackageName().endsWith(".emunative")) {
+            String t = BuildConfig.NX_TEST_LABEL;   // a test branch build names its change (CI passes the branch); a release build has none
+            return "Emu Native v" + BuildConfig.VERSION_NAME + (t.isEmpty() || t.equals("emunative-rebrand") ? "" : " \u00b7 " + t);
+        }
         return Signer.tag(buildTag(), false, signers(ctx));
     }
 

@@ -750,6 +750,72 @@ JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_unpinThreads(JNIEnv *env
     closedir(d);
     return freed;
 }
+// EMU NATIVE test (Settings > Graphics > Performance > Background off fast cores): the background
+// compile threads are kept off the fastest cores (the top cpuinfo_max_freq cluster, the prime cores)
+// while the game runs, so shader work done ahead of play does not compete with the game and the
+// replay for the hot cores. The threads are the nice-10 pipeline threads of vka_pso.c (prewarm,
+// optimizer, compute warm-up, asynchronous pipelines, the compute lane, shader parts) and the
+// pipeline-cache saver. Not placed: vk-psoprep (the preparing step before the game starts, which
+// the player waits for) and vk-upload (a frame waits for its helpers). Checked every few seconds
+// from GameActivity, as pinThreads is, because background threads start through the run and Android
+// may reset a thread to all cores. Returns the number placed by this call, -1 when the phone
+// reports no clocks or every core is a fastest one (nothing to keep them off)
+static int bg_thread_name(const char *name) {
+    static const char *const names[] = {"vk-prewarm", "vk-psopt", "vk-cswarm", "vk-psoasync", "vk-psopre", "vk-cslane", "vk-pcache"};
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++) if (!strcmp(name, names[i])) return 1;
+    return 0;
+}
+JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_placeBackgroundThreads(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    static cpu_set_t slow; static int ready;   // 0 unread, 1 placed set known, -1 nothing to do
+    if (!ready) {
+        int n = (int)sysconf(_SC_NPROCESSORS_CONF); if (n > CPU_SETSIZE) n = CPU_SETSIZE;
+        long top = 0;
+        for (int c = 0; c < n; c++) { long k = cpu_max_khz(c); if (k > top) top = k; }
+        if (!top) { ready = -1; return -1; }   // no cpufreq: leave the scheduler alone
+        CPU_ZERO(&slow);
+        for (int c = 0; c < n; c++) { long k = cpu_max_khz(c); if (k && k < top) CPU_SET(c, &slow); }
+        if (!CPU_COUNT(&slow)) { ready = -1; fprintf(stderr, "[nxlaunch] background threads: every core is a fastest one, nothing to keep them off\n"); return -1; }
+        ready = 1;
+        fprintf(stderr, "[nxlaunch] background threads off the fast cores: shader work on %d core(s) below %ld MHz\n", CPU_COUNT(&slow), top / 1000);
+    }
+    if (ready < 0) return -1;
+    DIR *d = opendir("/proc/self/task"); if (!d) return 0;
+    int placed = 0; struct dirent *e;
+    while ((e = readdir(d))) {
+        int tid = atoi(e->d_name); if (tid <= 0) continue;
+        char path[64], name[32] = ""; snprintf(path, sizeof path, "/proc/self/task/%d/comm", tid);
+        FILE *f = fopen(path, "r"); if (!f) continue;
+        if (!fgets(name, sizeof name, f)) name[0] = 0; fclose(f);
+        name[strcspn(name, "\n")] = 0;
+        if (!bg_thread_name(name)) continue;
+        cpu_set_t cur;
+        if (!sched_getaffinity(tid, sizeof cur, &cur) && CPU_EQUAL(&cur, &slow)) continue;
+        if (!sched_setaffinity(tid, sizeof slow, &slow)) placed++;   // fails while a core is parked: the next call places it
+    }
+    closedir(d);
+    return placed;
+}
+// EMU NATIVE: that placement undone (the switch turned off): the background threads get every core again
+JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_unplaceBackgroundThreads(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    cpu_set_t all; CPU_ZERO(&all);
+    int n = (int)sysconf(_SC_NPROCESSORS_CONF); if (n > CPU_SETSIZE) n = CPU_SETSIZE;
+    for (int c = 0; c < n; c++) CPU_SET(c, &all);
+    DIR *d = opendir("/proc/self/task"); if (!d) return 0;
+    int freed = 0; struct dirent *e;
+    while ((e = readdir(d))) {
+        int tid = atoi(e->d_name); if (tid <= 0) continue;
+        char path[64], name[32] = ""; snprintf(path, sizeof path, "/proc/self/task/%d/comm", tid);
+        FILE *f = fopen(path, "r"); if (!f) continue;
+        if (!fgets(name, sizeof name, f)) name[0] = 0; fclose(f);
+        name[strcspn(name, "\n")] = 0;
+        if (!bg_thread_name(name)) continue;
+        if (!sched_setaffinity(tid, sizeof all, &all)) freed++;
+    }
+    closedir(d);
+    return freed;
+}
 JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_fpsLimitSet(JNIEnv *env, jclass cls, jint fps) { (void)env; (void)cls; if (nxhost_fps_limit_set) nxhost_fps_limit_set(fps); }
 // Full game speed at low frame rates, live from the in-game panel (Native.decoupleSet)
 JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_decoupleSet(JNIEnv *env, jclass cls, jboolean on) { (void)env; (void)cls; if (nxhost_fps_decouple_set) nxhost_fps_decouple_set(on ? 1 : 0); }
