@@ -252,6 +252,14 @@ final class Prefs {
      *  turns frame generation on, without touching the individual switches or the cap the player chose: off again, everything is as it was
      *  (GameActivity settingsEnv). A game with its own dynamic resolution or Resolution presets still skips adaptive resolution, as its switch does */
     static boolean batterySaver(Context c) { return of(c).getBoolean("battery_saver", false); }
+    /** Cold phone mode (Settings > Graphics > Performance, global only, EMU NATIVE test): the phone-first
+     *  default for phones without a cooler. On: every start is capped at 30 with frame generation, the
+     *  thermal cap, adaptive resolution (stepping down early, on the thermal-headroom forecast, before
+     *  severe), frame pacing, EmuFlow ghosting and gentle shader preparation are automatic, whatever
+     *  their own switches say; the switches and the chosen cap are untouched, so off again is exactly
+     *  as before (GameActivity settingsEnv). On by default in this test; off is today, for comparing */
+    static boolean coldPhone(Context c) { return of(c).getBoolean("cold_phone", true); }
+    static void coldPhone(Context c, boolean on) { of(c).edit().putBoolean("cold_phone", on).commit(); }
     /** Gentle shader preparation (DM_PREWARM_THROTTLE, Settings › Graphics › Performance, global only): while the phone is hot, the ahead-of-time
      *  shader threads rest between compiles (longer at critical, a shorter rest while charging and warm), so preparing a game
      *  does not push a hot phone hotter; a pipeline a draw waits for is never rested (vka_pso.c pw_throttle_rest). On by default */
@@ -753,7 +761,10 @@ final class Prefs {
     static String buildTag(Context ctx) {
         // EMU NATIVE: the label over the game, on Home and in every log is the release name and version
         // ("Emu Native v0.1.0"), never the test branch tag (owner 2026-12-13)
-        if (ctx.getPackageName().endsWith(".emunative")) return "Emu Native v" + BuildConfig.VERSION_NAME;
+        if (ctx.getPackageName().endsWith(".emunative")) {
+            String t = BuildConfig.NX_TEST_LABEL;   // a test branch build names its change (CI passes the branch); a release build has none
+            return "Emu Native v" + BuildConfig.VERSION_NAME + (t.isEmpty() || t.equals("emunative-rebrand") ? "" : " \u00b7 " + t);
+        }
         return Signer.tag(buildTag(), false, signers(ctx));
     }
 

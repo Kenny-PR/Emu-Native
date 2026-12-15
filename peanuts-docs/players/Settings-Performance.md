@@ -94,6 +94,10 @@ Not every game shows every row. A row appears only when the game's profile has t
 - With frame generation on, extra frames are shown evenly between the game's own frames, on the screen's own rhythm, so motion stays steady instead of bunching up. Also in **Settings**, for every game; this row is for this game only.
 - **Default:** off.
 
+### Cold phone mode
+- In **Settings › Graphics › Performance**, for every game: made for phones without a cooler. Games start capped at 30 with frame generation on, so they look smooth while drawing half the frames, and adaptive resolution steps down early, on Android's thermal forecast, before the phone gets hot. The thermal cap, frame pacing, EmuFlow ghosting and gentle shader preparation are automatic while it is on. Your own switches and cap stay as they were underneath; turn it off and everything is back, for comparing. A game with its own dynamic resolution or Resolution presets still skips adaptive resolution, and a game-owned start keeps its own timing.
+- **Default:** on.
+
 ### Battery saver
 - In **Settings › Graphics › Performance**, for every game: one switch that turns on the thermal cap and adaptive resolution, caps the game at 30 and turns frame generation on, for longer play. Your own switches and cap stay as they were underneath; turn it off and everything is back. A game with its own dynamic resolution or Resolution presets still skips adaptive resolution.
 - **Default:** off.

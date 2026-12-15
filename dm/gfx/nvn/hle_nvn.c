@@ -2213,7 +2213,8 @@ static double pres_expect_ms(uint64_t n) {   // the interval between presents n 
 __attribute__((weak)) double dm_brightness_now(void) { return -1; }
 __attribute__((weak)) void dm_perf_present(double iv_ms) { (void)iv_ms; }   // Default (unit tests); strong definition in the host's diag.c: always-on performance record perf.txt
 uint64_t dm_nvn_sub_cpu_ns(void) { return atomic_load(&g_cum_sub_cpu_ns); }   // Cumulative CPU nanoseconds of submit (excluding present)
-__attribute__((weak)) int dm_thermal_now(void) { return -1; }   // Default (Mac); overridden by iOS front_ios.m   // default (Mac); the strong definition in the iOS front end front_ios.m overrides it
+__attribute__((weak)) int dm_thermal_now(void) { return -1; }
+__attribute__((weak)) float dm_thermal_headroom(void) { return __builtin_nanf(""); }   // EMU NATIVE: Android's forecast (1.0 = severe soon); strong definition in vka_perf.c   // Default (Mac); overridden by iOS front_ios.m   // default (Mac); the strong definition in the iOS front end front_ios.m overrides it
 __attribute__((weak)) int dm_low_power_now(void) { return 0; }   // Low Power Mode (iOS front_ios.m); off on the Mac
 // Per-frame ring for the long-frame log (GPU time only arrives 8 frames late, so store first and judge later)
 #define LFN 16
@@ -2423,7 +2424,14 @@ static int thermal_hot_state(int adaptive) {
             int th = dm_thermal_now();
             if (th >= 2) { calm_since = 0; if (!capped) { capped = 1; LOG("[nvn] thermal state %d: frame rates above 30 (the frame step, a frame limit) hold 30 fps until the device is fair again for %llu s (DM_THERMAL_CAP=0 turns this off)", th, THERMAL_CALM_NS / 1000000000ull); } }   // PEANUTS: not only the frame step (hle_fpslock.c limit_raw)
             else if (capped) { if (!calm_since) calm_since = now; else if (now - calm_since >= THERMAL_CALM_NS) { capped = 0; LOG("[nvn] thermal state %d for %llu s: back to the frame rate cap", th, THERMAL_CALM_NS / 1000000000ull); } }
-            if (th >= 3) { adapt_calm_since = 0; if (!adapt_hot) { adapt_hot = 1; LOG("[nvn] thermal state %d (critical): adaptive resolution may step down for heat until the device is below critical for %llu s", th, THERMAL_CALM_NS / 1000000000ull); } }
+            // EMU NATIVE cold phone mode (DM_ADAPTIVE_EARLY=1): step down on Android's headroom forecast
+            // (1.0 = severe within the forecast window) instead of waiting for critical, so the phone
+            // sheds GPU work before it is hot; without it the critical-only trigger above stands
+            static int adapt_early = -1;
+            if (adapt_early < 0) { const char *e = getenv("DM_ADAPTIVE_EARLY"); adapt_early = e && *e && strcmp(e, "0") != 0; }
+            float hr = adapt_early ? dm_thermal_headroom() : __builtin_nanf("");
+            int adapt_now = th >= 3 || (adapt_early && hr == hr && hr >= 1.0f);
+            if (adapt_now) { adapt_calm_since = 0; if (!adapt_hot) { adapt_hot = 1; LOG("[nvn] thermal state %d, headroom %.2f: adaptive resolution may step down for heat until the device is calm for %llu s", th, (double)hr, THERMAL_CALM_NS / 1000000000ull); } }
             else if (adapt_hot) { if (!adapt_calm_since) adapt_calm_since = now; else if (now - adapt_calm_since >= THERMAL_CALM_NS) { adapt_hot = 0; LOG("[nvn] thermal state %d for %llu s: adaptive resolution's heat trigger is clear", th, THERMAL_CALM_NS / 1000000000ull); } }
         }
     }

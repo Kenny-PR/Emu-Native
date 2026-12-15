@@ -27,7 +27,7 @@ class BatterySaver(unittest.TestCase):
 
     def test_launch_forces_preset_without_mutating_prefs(self):
         ga = (JAVA / "dev/nxnative/android/GameActivity.java").read_text()
-        self.assertIn("boolean saver = Prefs.batterySaver(this);", ga)
+        self.assertIn("boolean saver = cold || Prefs.batterySaver(this);", ga)   # Cold phone mode is the same preset as the default
         self.assertIn('if (saver || (prof != null && prof.thermalCap) || Prefs.thermalCap(this, id)) env.add("DM_THERMAL_CAP=1");', ga)
         self.assertIn('if ((saver || Prefs.adaptiveRes(this, id)) && !Prefs.drsGame(id)', ga)
         self.assertIn('env.add("DM_FPS_TARGET=30"); env.add("DM_FPS_LIMIT=30"); env.add("DM_LSFG=1");', ga)

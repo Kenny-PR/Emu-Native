@@ -37,7 +37,7 @@ class GentlePrewarm(unittest.TestCase):
         line = [l for l in help_text.splitlines() if '"Gentle shader preparation"' in l][0]
         self.assertNotIn("frame rate", line)
         ga = (JAVA / "dev/nxnative/android/GameActivity.java").read_text()
-        self.assertIn('if (Prefs.gentlePrewarm(this)) env.add("DM_PREWARM_THROTTLE=1");', ga)
+        self.assertIn('if (cold || Prefs.gentlePrewarm(this)) env.add("DM_PREWARM_THROTTLE=1");', ga)
 
     def test_native_rest_only_while_hot(self):
         pso = (REPO / "dm/gfx/vk_android/vka_pso.c").read_text()

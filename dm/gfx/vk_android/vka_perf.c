@@ -189,6 +189,18 @@ static int pace_thermal(float *headroom) {   // the thermal status (-1: not avai
 // before, so every other game runs as it did. Light and moderate are fair, severe serious, critical and above critical. The status is a binder call: read at most once a
 // second (callers ask once a second, and the probe gates on every frame). A Galaxy S24 Ultra at severe (skin 45 C) had its GPU capped at 231 of 1,000 MHz (kgsl
 // max_gpuclk) while Hogwarts Legacy ran uncapped at 24-37 fps (2026-11-24)
+// EMU NATIVE: Android's thermal-headroom forecast 10 s ahead (1.0 = severe), for cold phone mode's
+// early adaptive step-down (hle_nvn.c). The platform rate-limits it to about once a second; the
+// caller samples once a second. NaN when the platform has none
+float dm_thermal_headroom(void) {
+    static _Atomic uint64_t at; static _Atomic float cached;
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); uint64_t t = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec + 1, a = atomic_load_explicit(&at, memory_order_relaxed);
+    if (!a || t - a >= 1000000000ull) {
+        th_status(); float hr = th_mgr && th_hr ? th_hr(th_mgr, 10) : __builtin_nanf("");
+        atomic_store_explicit(&cached, hr, memory_order_relaxed); atomic_store_explicit(&at, t, memory_order_relaxed);
+    }
+    return atomic_load_explicit(&cached, memory_order_relaxed);
+}
 int dm_thermal_now(void) {
     static _Atomic int on = -1, cached = -1; static _Atomic uint64_t at;
     int o = atomic_load_explicit(&on, memory_order_relaxed);
