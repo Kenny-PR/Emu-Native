@@ -68,7 +68,7 @@ public final class SettingsSections {
                     new Group("Picture", r("Graphics mode", "gauge"), r("Console mode", "docked"), r("Resolution", "resolution"), r("Resolution scale", "scale"), r("Upscaler", "upscale"),
                             r("FSR sharpness", "contrast"), r("CRT filter", "crt"), r("Dynamic resolution", "dynamic"),
                             r("Frame rate cap", "gauge"), r("Frame generation", "frame-gen"), r("Overlay", "list")),
-                    new Group("Performance", r("Battery saver", "battery"), r("Thermal cap", "temp"), r("Adaptive resolution", "dynamic"), r("Frame pacing", "clock"),
+                    new Group("Performance", r("Cold phone mode", "temp"), r("Thermal cap", "temp"), r("Adaptive resolution", "dynamic"), r("Frame pacing", "clock"),
                             r("Power budget", "battery"), r("EmuFlow ghosting", "frame-gen"), r("Gentle shader preparation", "temp")),
                     new Group("Speed", r("Use fast cores", "cores"))),
             new Section("controls", "Controls", "controller", DEFAULTS,

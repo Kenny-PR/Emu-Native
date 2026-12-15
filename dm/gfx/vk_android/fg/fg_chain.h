@@ -19,7 +19,7 @@ typedef struct { VkImage img; VkExtent2D ext; VkFormat fmt; const char *name; } 
 fg_chain *fg_chain_new(VkExtent2D ext, VkImage outs[FG_MAX_GENERATIONS], VkImageView out_views[FG_MAX_GENERATIONS]);
 void fg_chain_free(fg_chain *c);   // the GPU must be done with it
 VkImage fg_chain_input(fg_chain *c, uint64_t count);   // the image game frame count is copied into (GENERAL layout)
-void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count);                            // the luma pyramid, motion search and still mask of frame count
+void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count, int quality);   // quality: EmuFlow Quality (full search, stricter still), 0 Cold                            // the luma pyramid, motion search and still mask of frame count
 void fg_chain_generate(fg_chain *c, VkCommandBuffer cb, uint64_t count, size_t ngen, size_t gen);  // generation gen of ngen between frames count - 1 and count, into outs[gen]
 int fg_chain_debug_images(fg_chain *c, fg_dbg_img *out, int max);
 #endif

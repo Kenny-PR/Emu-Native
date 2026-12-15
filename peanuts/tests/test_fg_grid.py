@@ -32,7 +32,7 @@ class FgGrid(unittest.TestCase):
         profile = (JAVA / "dev/nxnative/android/Profile.java").read_text()
         self.assertIn('p.fgGrid = c.length > 57 && c[57].equals("1");', profile)
         ga = (JAVA / "dev/nxnative/android/GameActivity.java").read_text()
-        self.assertIn('if ((prof != null && prof.fgGrid) || Prefs.framePacing(this, id)) env.add("DM_VK_FG_GRID=1");', ga)
+        self.assertIn('if (cold || (prof != null && prof.fgGrid) || Prefs.framePacing(this, id)) env.add("DM_VK_FG_GRID=1");', ga)
 
     def test_settings_switch_default_off_with_per_game_override(self):
         prefs = (JAVA / "dev/nxnative/android/Prefs.java").read_text()

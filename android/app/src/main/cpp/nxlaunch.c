@@ -70,6 +70,8 @@ void peanuts_ovl_block(int slot, void *px, int w, int h, int stride);   // PEANU
 #pragma weak nxhost_framegen_enabled   // PEANUTS: requested state for the running display policy
 #pragma weak nxhost_framegen_engine_set
 #pragma weak nxhost_framegen_engine
+#pragma weak nxhost_framegen_quality_set
+void nxhost_framegen_quality_set(int quality);
 #pragma weak nxhost_picture_place
 #pragma weak nxhost_fps_cap_set
 #pragma weak nxhost_fps_cap_status
@@ -567,6 +569,10 @@ JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_frameGenEngineSet(JNIEnv
 }
 JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_frameGenEngine(JNIEnv *env, jclass cls) {
     (void)env; (void)cls; return nxhost_framegen_engine ? nxhost_framegen_engine() : -1;
+}
+// EmuFlow Quality (nxhost_framegen_quality_set): 1 the full motion search, 0 Cold; the next frame
+JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_frameGenQualitySet(JNIEnv *env, jclass cls, jboolean quality) {
+    (void)env; (void)cls; if (nxhost_framegen_quality_set) nxhost_framegen_quality_set(quality);
 }
 
 // PEANUTS: negative/unavailable Java deadlines fall back to zero; older hosts safely ignore the hint.

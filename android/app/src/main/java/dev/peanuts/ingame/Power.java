@@ -55,19 +55,19 @@ public final class Power {
     private static int goal;        // minutes, 0 none: this session's, so a new start does not hold a time set days ago
     private static long goalFrom;   // when it was set (elapsedRealtime)
     private static int budget;      // deciwatts, 0 off (Power budget, EMU NATIVE): from Settings > Graphics > Performance, a game can have its own
-    private static int saverCeiling;   // Battery saver's 30 while it is on, 0 none: the budget works inside saver's range
+    private static int coldCeiling;   // Cold phone mode's 30 while it is on, 0 none: the budget works inside saver's range
 
     /** InGamePeanuts.attach: the screen made anew keeps the goal; another game in this process starts without one */
     public static void attach(Context c, String tid, Caps cs) { attach(c, tid, cs, 0, 0); }
 
-    /** attach with the Power budget in effect for this game (deciwatts, 0 off) and Battery saver's ceiling (30, 0 none) */
+    /** attach with the Power budget in effect for this game (deciwatts, 0 off) and Cold phone mode's ceiling (30, 0 none) */
     public static void attach(Context c, String tid, Caps cs, int budgetDeci, int ceiling) {
         app = c.getApplicationContext();
         if (!tid.equals(titleId)) goal = 0;
         titleId = tid;
         caps = cs;
         budget = budgetDeci;
-        saverCeiling = ceiling;
+        coldCeiling = ceiling;
         UI.removeCallbacks(TICK);
         if (goal > 0 || budget > 0) UI.postDelayed(TICK, EVERY_MS);
     }
@@ -149,12 +149,12 @@ public final class Power {
     }
 
     /** The caps the loop may use: the profile's range (the widest with no profile picked for a budget), never above the chosen cap,
-     *  Battery saver's 30, or the thermal cap's 30 while hot (thermal wins) */
+     *  Cold phone mode's 30, or the thermal cap's 30 while hot (thermal wins) */
     private static int[] range() {
         int p = profile(app);
         int[] r = PowerPlan.range(caps.live(), p < 0 ? (budget > 0 ? MAX : BALANCED) : p);
         int ceiling = budget > 0 ? (caps.chosen() == 0 ? 60 : caps.chosen()) : 0;
-        if (budget > 0 && saverCeiling > 0) ceiling = ceiling <= 0 ? saverCeiling : Math.min(ceiling, saverCeiling);
+        if (budget > 0 && coldCeiling > 0) ceiling = ceiling <= 0 ? coldCeiling : Math.min(ceiling, coldCeiling);
         if (caps.thermalHeld()) ceiling = ceiling <= 0 ? 30 : Math.min(ceiling, 30);
         return PowerPlan.capRange(r, ceiling);
     }
@@ -174,10 +174,10 @@ public final class Power {
         if (v >= 0) caps.set(v, false);
     }
 
-    /** The cap the budget may reach: the chosen cap, inside Battery saver's 30 when that is on */
+    /** The cap the budget may reach: the chosen cap, inside Cold phone mode's 30 when that is on */
     private static int budgetCeiling() {
         int ceiling = caps.chosen() == 0 ? 60 : caps.chosen();
-        if (saverCeiling > 0) ceiling = Math.min(ceiling, saverCeiling);
+        if (coldCeiling > 0) ceiling = Math.min(ceiling, coldCeiling);
         return ceiling;
     }
 

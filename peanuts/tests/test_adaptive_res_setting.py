@@ -25,7 +25,8 @@ class AdaptiveResSetting(unittest.TestCase):
         # Android critical (3 on dm_thermal_now's scale) steps it down for heat.
         # The thermal cap keeps its serious/severe (2) threshold.
         nvn = (REPO / "dm/gfx/nvn/hle_nvn.c").read_text()
-        self.assertIn("if (th >= 3) { adapt_calm_since = 0;", nvn)
+        # critical-only by default; Cold phone mode's DM_ADAPTIVE_EARLY adds the headroom forecast
+        self.assertIn("int adapt_now = th >= 3 || (adapt_early && hr == hr && hr >= 1.0f);", nvn)
         self.assertIn("if (th >= 2) { calm_since = 0;", nvn)
         self.assertIn("int dm_thermal_hot(void) { int hot = thermal_hot_state(1); return (g_thermal_on & 2) && hot; }", nvn)
 
