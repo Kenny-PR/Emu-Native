@@ -151,7 +151,7 @@ public class DisplayTest {
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
-static _Atomic int g_on=-1,g_mult=2,g_target,g_flow=75,g_own=0;
+static _Atomic int g_on=-1,g_mult=2,g_target,g_flow=75,g_own=0,g_quality=0;
 static int initial;
 static const char *environment(const char *key) {return !strcmp(key,"DM_LSFG") ? initial ? "1" : "0" : NULL;}
 #define getenv environment
@@ -162,6 +162,8 @@ int main(void) {
     assert(nxhost_framegen_enabled()==1); // requested state before renderer initialization
     nxhost_framegen_set(0,2,0,75); assert(nxhost_framegen_enabled()==0);
     nxhost_framegen_set(1,4,120,50); assert(nxhost_framegen_enabled()==1);
+    nxhost_framegen_quality_set(1); assert(atomic_load(&g_quality)==1);
+    nxhost_framegen_quality_set(0); assert(atomic_load(&g_quality)==0);
     return 0;
 }
 '''
