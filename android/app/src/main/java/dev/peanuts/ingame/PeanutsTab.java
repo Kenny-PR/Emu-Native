@@ -45,9 +45,6 @@ public final class PeanutsTab extends LinearLayout {
         void guardListen(Runnable r);
         /** Why the last backup did not finish, null when it did */
         String guardNote();
-        /** EmuFlow Quality MAX (EMU NATIVE): on = half-res flow, exhaustive + refine + median + subpixel, most GPU, least ghosting; off = Cold, the default */
-        default boolean fgQuality() { return false; }
-        default void fgQuality(boolean on) {}
         /** The power budget in effect for this game (deciwatts, 0 off; EMU NATIVE) */
         default int powerBudget() { return 0; }
         /** The panel picked a budget: keep it as this game's own (Settings > Graphics > Performance is the default it follows) */
@@ -72,15 +69,6 @@ public final class PeanutsTab extends LinearLayout {
         String tid = h.titleId();
 
         addView(sessionCard(a));
-
-        // EmuFlow (EMU NATIVE): Cold by default, Quality for less ghosting at more GPU cost; live, kept for next starts
-        addView(head(a, "EmuFlow", null));
-        CheckBox quality = new CheckBox(a);
-        quality.setText("Quality MAX (least ghosting, most GPU)");
-        quality.setChecked(h.fgQuality());
-        addView(quality);
-        addView(note(a, "Off is Cold: the cheap motion search, made for phones without a cooler. On is the maximum motion quality EmuFlow can do: finer motion, exhaustive search, refined and subpixel, so fast motion doubles least and the phone works hardest. Applies at once, with frame generation on; the chain rebuilds, so generation pauses a moment."));
-        quality.setOnCheckedChangeListener((b, on) -> h.fgQuality(on));
 
         // Battery target (#477)
         addView(head(a, "Battery target", null));

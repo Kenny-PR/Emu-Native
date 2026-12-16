@@ -140,9 +140,9 @@ final class Lsfg {
         // runs at its own resolution); the frames per game frame only with a fixed rate (with a target the multiplier
         // follows the target). The target and the frames per game frame apply to both engines since stage 3, when
         // the own engine started generating.
-        LinearLayout opts = new LinearLayout(c), fixed = new LinearLayout(c), lsfgOnly = new LinearLayout(c);
-        opts.setOrientation(LinearLayout.VERTICAL); fixed.setOrientation(LinearLayout.VERTICAL); lsfgOnly.setOrientation(LinearLayout.VERTICAL);
-        Runnable vis = () -> { opts.setVisibility(on(c, titleId) ? View.VISIBLE : View.GONE); fixed.setVisibility(target(c) == 0 ? View.VISIBLE : View.GONE); lsfgOnly.setVisibility(on(c, titleId) && engine(c) == 0 ? View.VISIBLE : View.GONE); };
+        LinearLayout opts = new LinearLayout(c), fixed = new LinearLayout(c), lsfgOnly = new LinearLayout(c), emuflowOnly = new LinearLayout(c);
+        opts.setOrientation(LinearLayout.VERTICAL); fixed.setOrientation(LinearLayout.VERTICAL); lsfgOnly.setOrientation(LinearLayout.VERTICAL); emuflowOnly.setOrientation(LinearLayout.VERTICAL);
+        Runnable vis = () -> { opts.setVisibility(on(c, titleId) ? View.VISIBLE : View.GONE); fixed.setVisibility(target(c) == 0 ? View.VISIBLE : View.GONE); lsfgOnly.setVisibility(on(c, titleId) && engine(c) == 0 ? View.VISIBLE : View.GONE); emuflowOnly.setVisibility(on(c, titleId) && engine(c) == 1 ? View.VISIBLE : View.GONE); };
         CheckBox on = new CheckBox(c);
         on.setText("Frame generation");
         on.setChecked(on(c, titleId));
@@ -155,6 +155,17 @@ final class Lsfg {
         box.addView(st);
         TextView l0 = new TextView(c); l0.setText("Engine"); opts.addView(l0);
         opts.addView(choice(c, ENGINES, engine(c), new String[]{"EmuFlow", "Lossless"}, v -> { prefs(c).edit().putInt("lsfg_engine", v).commit(); vis.run(); apply.run(); }));
+        // EmuFlow Quality MAX (EMU NATIVE test), with the other EmuFlow choices: Cold by default, Quality MAX for the least ghosting at the most GPU cost; live, kept for next starts
+        CheckBox quality = new CheckBox(c);
+        quality.setText("Quality MAX (least ghosting, most GPU)");
+        quality.setChecked(Prefs.fgQuality(c));
+        quality.setOnCheckedChangeListener((b, v) -> { Prefs.fgQuality(c, v); try { Native.frameGenQualitySet(v); } catch (UnsatisfiedLinkError e) {} });
+        emuflowOnly.addView(quality);
+        TextView qualityNote = new TextView(c);
+        qualityNote.setText("Off is Cold: the cheap motion search, made for phones without a cooler. On is the maximum motion quality EmuFlow can do: finer motion, exhaustive search, refined and subpixel, so fast motion doubles least and the phone works hardest. Applies at once; the chain rebuilds, so generation pauses a moment.");
+        qualityNote.setTextSize(12);
+        emuflowOnly.addView(qualityNote);
+        opts.addView(emuflowOnly);
         TextView l2 = new TextView(c); l2.setText("Target frame rate"); opts.addView(l2);
         opts.addView(choice(c, TARGETS, target(c), new String[]{"Fixed", "60", "90", "120"}, v -> { prefs(c).edit().putInt("lsfg_target", v).commit(); vis.run(); apply.run(); }));
         TextView l1 = new TextView(c); l1.setText("Frames per game frame"); fixed.addView(l1);

@@ -54,8 +54,6 @@ final class InGamePeanuts {
             @Override public long guardLast() { return SaveGuard.lastAt(); }
             @Override public void guardListen(Runnable r) { SaveGuard.listen(r); }
             @Override public String guardNote() { return SaveGuard.problem(); }
-            @Override public boolean fgQuality() { return Prefs.fgQuality(a); }
-            @Override public void fgQuality(boolean on) { Prefs.fgQuality(a, on); try { Native.frameGenQualitySet(on); } catch (UnsatisfiedLinkError e) {} }
             @Override public int powerBudget() { return Prefs.powerBudget(a, id); }
             @Override public void powerBudget(int deci) { Prefs.powerBudget(a, id, deci); }   // EMU NATIVE: the panel syncs this game's pref
         });

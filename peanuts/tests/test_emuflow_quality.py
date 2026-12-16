@@ -6,7 +6,8 @@ the chain can do: half-resolution luma (8x8 blocks), exhaustive coarse
 search, full +-2 neighbourhoods, a refine pass with neighbourhood median
 and zero/smoothness penalties, a 3x3 median filter, and subpixel vectors.
 The pyramid size is baked into the chain, so toggling rebuilds it. The
-switch lives in the in-game menu's Emu Native tab, applies live through
+switch lives with the other EmuFlow choices in the Frame generation rows
+(Lsfg.rows: the in-game panel and Settings), applies live through
 Native.frameGenQualitySet, and is kept for the next starts (DM_FG_QUALITY
 at launch; env.txt wins).
 """
@@ -23,12 +24,14 @@ class EmuFlowQuality(unittest.TestCase):
         self.assertIn('static boolean fgQuality(Context c) { return of(c).getBoolean("fg_quality", false); }', prefs)
 
     def test_in_game_switch_live(self):
+        rows = (JAVA / "dev/nxnative/android/Lsfg.java").read_text()
+        self.assertIn('"Quality MAX (least ghosting, most GPU)"', rows)
+        self.assertIn("Prefs.fgQuality(c, v)", rows)
+        self.assertIn("Native.frameGenQualitySet(v)", rows)
+        # With the other EmuFlow choices: only shown for the EmuFlow engine, and gone from the Emu Native tab
+        self.assertIn("emuflowOnly.setVisibility(on(c, titleId) && engine(c) == 1", rows)
         tab = (JAVA / "dev/peanuts/ingame/PeanutsTab.java").read_text()
-        self.assertIn('"Quality MAX (least ghosting, most GPU)"', tab)
-        self.assertIn("quality.setOnCheckedChangeListener((b, on) -> h.fgQuality(on));", tab)
-        host = (JAVA / "dev/nxnative/android/InGamePeanuts.java").read_text()
-        self.assertIn("Native.frameGenQualitySet(on)", host)
-        self.assertIn("Prefs.fgQuality(a, on)", host)
+        self.assertNotIn("Quality MAX", tab)
 
     def test_launch_env_and_native_chain(self):
         ga = (JAVA / "dev/nxnative/android/GameActivity.java").read_text()
