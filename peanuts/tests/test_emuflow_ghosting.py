@@ -26,7 +26,7 @@ class Ghosting(unittest.TestCase):
         self.assertIn("afmf-linux", comp)
         self.assertIn("Lemon FG", comp)
         self.assertIn("smoothstep(0.15, 0.6, disagreement)", comp)
-        self.assertIn("((vec2(p) + 0.5) / 16.0)", comp)  # continuous field
+        self.assertIn("((vec2(p) + 0.5) / float(pc.blockPx))", comp)  # continuous field (16px blocks Cold, 8px Quality MAX)
         self.assertIn("2.0 / 255.0", comp)  # still-pixel HUD keep
         # old behaviour kept behind the switch
         self.assertIn("confidence = 1.0 - smoothstep(pc.sadLo, pc.sadHi", comp)
@@ -35,7 +35,7 @@ class Ghosting(unittest.TestCase):
         chain = (FG / "fg_chain.c").read_text()
         self.assertIn("float t, sad_lo, sad_hi, ghost", chain)
         self.assertIn('getenv("DM_FG_GHOST")', chain)
-        self.assertIn("fg_ghost()}", chain)
+        self.assertIn("fg_ghost(),", chain)
 
     def test_settings_switch_default_on(self):
         prefs = (JAVA / "dev/nxnative/android/Prefs.java").read_text()

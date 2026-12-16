@@ -130,7 +130,7 @@ final class Native {
     /** Frame generation's engine (nxhost_framegen_engine_set): true the own chain, false LSFG. Takes effect on the next frame. */
     static native void frameGenEngineSet(boolean own);
 
-    /** EmuFlow Quality while the game runs (nxhost_framegen_quality_set): true the full motion search (more GPU, less ghosting), false Cold. Next frame. */
+    /** EmuFlow Quality MAX while the game runs (nxhost_framegen_quality_set): true the max motion search (most GPU, least ghosting), false Cold. The chain rebuilds on the next frame. */
     static native void frameGenQualitySet(boolean quality);
 
     /** The engine in use: 1 own, 0 LSFG, -1 when this host has no frame generation. */

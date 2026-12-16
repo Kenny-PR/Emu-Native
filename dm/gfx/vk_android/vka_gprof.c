@@ -253,6 +253,8 @@ void vka_gp_fg_end(VkCommandBuffer cb, int slot) {
 static const char *gp_fg_name(int code, char *b, size_t n) {
     if (code == 50) return "input";
     if (code >= 100 && code < 200) snprintf(b, n, "luma%d", code - 100);
+    else if (code >= 210 && code < 220) snprintf(b, n, "refine%d", code - 210);   // EMU NATIVE: Quality MAX
+    else if (code >= 220 && code < 230) snprintf(b, n, "median%d", code - 220);   // EMU NATIVE: Quality MAX
     else if (code >= 200 && code < 300) snprintf(b, n, "search%d", code - 200);
     else if (code == 300) return "still";
     else if (code == 400) return "copies";

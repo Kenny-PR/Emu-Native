@@ -265,10 +265,10 @@ final class Prefs {
      *  default; off is the old generate, for comparing. GameActivity writes the env at the start; env.txt wins */
     static boolean fgGhost(Context c) { return of(c).getBoolean("fg_ghost", true); }
     static void fgGhost(Context c, boolean on) { of(c).edit().putBoolean("fg_ghost", on).commit(); }
-    /** EmuFlow Quality (in-game menu > Emu Native, global only, EMU NATIVE test): off is Cold, the cheap
-     *  motion search with its predictor early-outs (the phone-first default); on is Quality, the full
-     *  search on every block with a stricter still threshold, so motion is surer and ghosting less, for
-     *  more GPU work (DM_FG_QUALITY, fg_chain.c). The in-game switch applies live (Native.frameGenQualitySet)
+    /** EmuFlow Quality MAX (in-game menu > Emu Native, global only, EMU NATIVE test): off is Cold, the cheap
+     *  quarter-resolution predictor search (the phone-first default); on is Quality MAX, the half-resolution
+     *  exhaustive + refine + median + subpixel search, so ghosting is least for the most GPU work
+     *  (DM_FG_QUALITY, fg_chain.c). The in-game switch applies live (Native.frameGenQualitySet, chain rebuilds)
      *  and is kept for the next starts; GameActivity writes the env at the start, env.txt wins */
     static boolean fgQuality(Context c) { return of(c).getBoolean("fg_quality", false); }
     static void fgQuality(Context c, boolean on) { of(c).edit().putBoolean("fg_quality", on).commit(); }

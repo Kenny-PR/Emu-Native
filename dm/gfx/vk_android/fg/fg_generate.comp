@@ -18,7 +18,8 @@
 // ghosting, on by default; off is the behaviour above for A/B): the motion
 // and still mask are sampled at the pixel's own position, so the field is
 // continuous across blocks instead of constant per 16x16 block and the
-// still edge is smooth instead of a step; the warp is not faded to a plain
+// still edge is smooth instead of a step (16x16 blocks Cold, 8x8 Quality MAX,
+// whose half-resolution pyramid also gives subpixel vectors); the warp is not faded to a plain
 // crossfade where the match is bad (that crossfade is a double image), and
 // where the two warped samples disagree the mix leans on the current
 // frame's own unmoved pixel instead of averaging two positions. The
@@ -43,19 +44,21 @@ layout(push_constant) uniform Push {
     float sadLo;     // mean SAD per texel at or below which the warp is full
     float sadHi;     // mean SAD per texel at or above which the warp is gone (plain crossfade)
     float ghost;     // 1 the ghosting package above, 0 the old behaviour
+    int blockPx;     // frame pixels per motion block: 16 Cold (quarter-res luma), 8 Quality MAX (half-res)
+    float texelPx;   // frame pixels per level-0 luma texel: 4 Cold, 2 Quality MAX
 } pc;
 
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);   // output pixel
     if (p.x >= pc.srcSize.x || p.y >= pc.srcSize.y) return;
-    ivec2 b = clamp(p / 16, ivec2(0), pc.gridSize - 1);   // the motion block (4 luma texels = 16 frame pixels)
+    ivec2 b = clamp(p / pc.blockPx, ivec2(0), pc.gridSize - 1);   // the motion block (4 luma texels)
     vec2 uv = (vec2(p) + 0.5) / vec2(pc.srcSize);
     vec4 c;
     if (pc.ghost > 0.5) {
-        vec2 guv = ((vec2(p) + 0.5) / 16.0) / vec2(pc.gridSize);   // the pixel's own place in the grid: bilinear between block centres
+        vec2 guv = ((vec2(p) + 0.5) / float(pc.blockPx)) / vec2(pc.gridSize);   // the pixel's own place in the grid: bilinear between block centres
         vec4 m = texture(motionTex, guv);
         float still = texture(stillTex, guv).r;   // smooth 0..1 across the still edge
-        vec2 duv = m.rg * 4.0 / vec2(pc.srcSize) * (1.0 - still);
+        vec2 duv = m.rg * pc.texelPx / vec2(pc.srcSize) * (1.0 - still);
         vec4 fromPrev = texture(prevTex, uv + pc.t * duv);
         vec4 fromCur = texture(curTex, uv - (1.0 - pc.t) * duv);
         c = mix(fromPrev, fromCur, pc.t);
@@ -73,7 +76,7 @@ void main() {
         }
     } else {
         vec4 m = texture(motionTex, (vec2(b) + 0.5) / vec2(pc.gridSize));
-        vec2 v = m.rg * 4.0;
+        vec2 v = m.rg * pc.texelPx;
         float confidence = 1.0 - smoothstep(pc.sadLo, pc.sadHi, m.b / 16.0);
         vec2 duv = v / vec2(pc.srcSize) * confidence;
         if (texelFetch(stillTex, b, 0).r > 0.5) {

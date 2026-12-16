@@ -1,0 +1,109 @@
+// The own frame generation's motion refine pass (EmuFlow Quality MAX only):
+// a second search dispatch per level that reads the current pair's own field
+// (ping-ponged, so spatial neighbours exist -- the first search pass cannot
+// read its own output), and re-scores each block against its own vector, the
+// 3x3 neighbourhood median, the cardinal neighbours at distance 1 and 3, the
+// previous pair's vector, and the +-1 3x3 around its own vector. Cost is the
+// block SAD plus a small zero bias (prefer still) and a smoothness penalty
+// (prefer agreeing with the neighbourhood median); the stored SAD stays the
+// winner's exact SAD, so the warp's confidence stays honest. At level 0 the
+// winner is refined to subpixel by fitting a parabola to the +-1 cardinal
+// SADs (clamped to half a texel), so slow pans stop stepping by whole texels.
+// The candidate set and the penalty form follow Lemon FG's refine pass
+// (GPL-3.0-or-later, Lemon Project), adapted to this chain's 4x4 blocks and
+// SAD scale; the subpixel fit is this chain's own. No whole project is
+// imported; these are the small pieces, credited here.
+#version 450
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D curTex;    // current frame's luma at this level
+layout(set = 0, binding = 1) uniform sampler2D prevTex;   // previous frame's luma at this level
+layout(set = 0, binding = 2) uniform sampler2D fieldTex;  // this pair's motion from the search pass, at this level
+layout(set = 0, binding = 3) uniform sampler2D prevMotionTex; // previous pair's motion at this level
+layout(set = 0, binding = 4, rgba16f) uniform writeonly image2D dstImg; // refined motion: (x, y, sad, 1)
+
+layout(push_constant) uniform Push {
+    ivec2 lumaSize;  // luma image size at this level, in texels
+    ivec2 gridSize;  // motion grid size (ceil(lumaSize / 4)), in blocks
+    int level;       // 2 coarsest .. 0 finest (subpixel only at 0)
+    int subpixel;    // 1: parabolic subpixel fit after the winner (level 0)
+    float zeroBias;  // SAD-sum penalty per texel of vector length
+    float smoothBias; // SAD-sum penalty per texel away from the neighbourhood median
+} pc;
+
+const int BLOCK = 4;
+
+ivec2 g_org;
+ivec2 g_best;
+float g_bestSad;
+float g_bestCost;
+vec2 g_median;
+
+float sad(ivec2 v) {
+    float s = 0.0;
+    for (int y = 0; y < BLOCK; y++) for (int x = 0; x < BLOCK; x++) {
+        ivec2 p = clamp(g_org + ivec2(x, y), ivec2(0), pc.lumaSize - 1);
+        ivec2 q = clamp(p + v, ivec2(0), pc.lumaSize - 1);
+        s += abs(texelFetch(curTex, p, 0).r - texelFetch(prevTex, q, 0).r);
+    }
+    return s;
+}
+
+void tryVec(ivec2 v) {
+    float s = sad(v);
+    float cost = s + pc.zeroBias * length(vec2(v)) + pc.smoothBias * distance(vec2(v), g_median);
+    if (cost < g_bestCost) { g_bestCost = cost; g_bestSad = s; g_best = v; }
+}
+
+float median9(float a[9]) {
+    for (int i = 0; i < 9; i++) for (int j = i + 1; j < 9; j++) {
+        if (a[j] < a[i]) { float t = a[i]; a[i] = a[j]; a[j] = t; }
+    }
+    return a[4];
+}
+
+void main() {
+    ivec2 b = ivec2(gl_GlobalInvocationID.xy);   // block index
+    if (b.x >= pc.gridSize.x || b.y >= pc.gridSize.y) return;
+    g_org = b * BLOCK;
+    ivec2 gs = pc.gridSize;
+    // The 3x3 neighbourhood median of the search field (per component)
+    float xs[9]; float ys[9]; int n = 0;
+    for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+        vec2 v = texelFetch(fieldTex, clamp(b + ivec2(dx, dy), ivec2(0), gs - 1), 0).rg;
+        xs[n] = v.x; ys[n] = v.y; n++;
+    }
+    g_median = vec2(median9(xs), median9(ys));
+    g_best = ivec2(0);
+    g_bestSad = sad(g_best);
+    g_bestCost = g_bestSad + pc.smoothBias * distance(vec2(0), g_median);
+    ivec2 own = ivec2(round(texelFetch(fieldTex, b, 0).rg));
+    tryVec(own);
+    tryVec(ivec2(round(g_median)));
+    // Cardinal neighbours at distance 1 and 3 blocks (current pair)
+    tryVec(ivec2(round(texelFetch(fieldTex, clamp(b + ivec2(1, 0), ivec2(0), gs - 1), 0).rg)));
+    tryVec(ivec2(round(texelFetch(fieldTex, clamp(b + ivec2(-1, 0), ivec2(0), gs - 1), 0).rg)));
+    tryVec(ivec2(round(texelFetch(fieldTex, clamp(b + ivec2(0, 1), ivec2(0), gs - 1), 0).rg)));
+    tryVec(ivec2(round(texelFetch(fieldTex, clamp(b + ivec2(0, -1), ivec2(0), gs - 1), 0).rg)));
+    tryVec(ivec2(round(texelFetch(fieldTex, clamp(b + ivec2(3, 0), ivec2(0), gs - 1), 0).rg)));
+    tryVec(ivec2(round(texelFetch(fieldTex, clamp(b + ivec2(-3, 0), ivec2(0), gs - 1), 0).rg)));
+    tryVec(ivec2(round(texelFetch(fieldTex, clamp(b + ivec2(0, 3), ivec2(0), gs - 1), 0).rg)));
+    tryVec(ivec2(round(texelFetch(fieldTex, clamp(b + ivec2(0, -3), ivec2(0), gs - 1), 0).rg)));
+    // The previous pair's vector, and the +-1 3x3 around the block's own vector
+    tryVec(ivec2(round(texelFetch(prevMotionTex, b, 0).rg)));
+    for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+        if (dx != 0 || dy != 0) tryVec(own + ivec2(dx, dy));
+    }
+    vec2 v = vec2(g_best);
+    // Subpixel: a parabola through the winner and its +-1 cardinal SADs,
+    // per axis, clamped to half a texel; a flat or noisy fit stays integer
+    if (pc.subpixel != 0) {
+        float sxm = sad(g_best + ivec2(-1, 0)), sxp = sad(g_best + ivec2(1, 0));
+        float sym = sad(g_best + ivec2(0, -1)), syp = sad(g_best + ivec2(0, 1));
+        float dx = sxm - 2.0 * g_bestSad + sxp;
+        float dy = sym - 2.0 * g_bestSad + syp;
+        if (dx > 1e-5) v.x += clamp(0.5 * (sxm - sxp) / dx, -0.5, 0.5);
+        if (dy > 1e-5) v.y += clamp(0.5 * (sym - syp) / dy, -0.5, 0.5);
+    }
+    imageStore(dstImg, b, vec4(v, g_bestSad, 1.0));
+}

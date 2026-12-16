@@ -1,10 +1,14 @@
-"""EmuFlow Quality switch in the in-game menu (EMU NATIVE test).
+"""EmuFlow Quality MAX switch in the in-game menu (EMU NATIVE test).
 
-Off is Cold, the default: the cheap motion search with predictor early-outs.
-On is Quality: every candidate scored, half the still threshold, more GPU,
-less ghosting. The switch lives in the in-game menu's Emu Native tab, applies
-live through Native.frameGenQualitySet, and is kept for the next starts
-(DM_FG_QUALITY at launch; env.txt wins).
+Off is Cold, the default: quarter-resolution luma, the cheap predictor
+motion search with early-outs. On is Quality MAX, the most motion quality
+the chain can do: half-resolution luma (8x8 blocks), exhaustive coarse
+search, full +-2 neighbourhoods, a refine pass with neighbourhood median
+and zero/smoothness penalties, a 3x3 median filter, and subpixel vectors.
+The pyramid size is baked into the chain, so toggling rebuilds it. The
+switch lives in the in-game menu's Emu Native tab, applies live through
+Native.frameGenQualitySet, and is kept for the next starts (DM_FG_QUALITY
+at launch; env.txt wins).
 """
 import unittest
 from pathlib import Path
@@ -20,7 +24,7 @@ class EmuFlowQuality(unittest.TestCase):
 
     def test_in_game_switch_live(self):
         tab = (JAVA / "dev/peanuts/ingame/PeanutsTab.java").read_text()
-        self.assertIn('"Quality (less ghosting, more GPU)"', tab)
+        self.assertIn('"Quality MAX (least ghosting, most GPU)"', tab)
         self.assertIn("quality.setOnCheckedChangeListener((b, on) -> h.fgQuality(on));", tab)
         host = (JAVA / "dev/nxnative/android/InGamePeanuts.java").read_text()
         self.assertIn("Native.frameGenQualitySet(on)", host)
@@ -33,7 +37,19 @@ class EmuFlowQuality(unittest.TestCase):
         self.assertIn("nxhost_framegen_quality_set", fg)
         self.assertIn('getenv("DM_FG_QUALITY")', fg)
         chain = (REPO / "dm/gfx/vk_android/fg/fg_chain.c").read_text()
-        self.assertIn("quality ? FG_STILL_SAD * 0.5f : FG_STILL_SAD, quality ? 0.0f : 0.01f", chain)
+        # Quality MAX: no early-outs, exhaustive +-6, zero bias; Cold unchanged
+        self.assertIn("quality ? 0.0f : FG_STILL_SAD, quality ? 0.0f : 0.01f,", chain)
+        self.assertIn("quality ? 6 : 0, quality ? 0.016f : 0.0f", chain)
+        # Half-resolution pyramid in Quality, quarter in Cold; generate scale follows
+        self.assertIn("(ext.width + 1) >> 1", chain)
+        self.assertIn("(ext.width + 3) >> 2", chain)
+        self.assertIn("c->quality ? 8 : 16, c->quality ? 2.0f : 4.0f", chain)
+        # Refine + median passes exist and dispatch only in Quality
+        self.assertIn("fg_refine_spv.h", chain)
+        self.assertIn("fg_median_spv.h", chain)
+        # Toggling rebuilds the chain (pyramid size is baked into its images)
+        self.assertIn("F.quality != (atomic_load(&g_quality) > 0)", fg)
+        self.assertIn("fg_chain_new(e, imgs, F.out_view, quality)", fg)
 
 
 if __name__ == "__main__":

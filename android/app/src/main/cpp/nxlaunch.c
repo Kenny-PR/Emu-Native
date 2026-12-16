@@ -570,7 +570,7 @@ JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_frameGenEngineSet(JNIEnv
 JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_frameGenEngine(JNIEnv *env, jclass cls) {
     (void)env; (void)cls; return nxhost_framegen_engine ? nxhost_framegen_engine() : -1;
 }
-// EmuFlow Quality (nxhost_framegen_quality_set): 1 the full motion search, 0 Cold; the next frame
+// EmuFlow Quality MAX (nxhost_framegen_quality_set): 1 the max motion search, 0 Cold; the chain rebuilds
 JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_frameGenQualitySet(JNIEnv *env, jclass cls, jboolean quality) {
     (void)env; (void)cls; if (nxhost_framegen_quality_set) nxhost_framegen_quality_set(quality);
 }

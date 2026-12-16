@@ -109,8 +109,8 @@ Not every game shows every row. A row appears only when the game's profile has t
 - In **Settings › Graphics › Performance**, for every game: how the extra frames EmuFlow draws handle unsure motion. **On** follows the motion smoothly between blocks, keeps still pixels (the HUD) in place, and where the two warped pictures disagree leans on the sharp current picture instead of blending two positions, so silhouettes and fast pans double less. **Off** is the old mix, for comparing.
 - **Default:** on.
 
-### EmuFlow Quality
-- In the **in-game menu › Emu Native**, for every game: **Off** is Cold, the cheap motion search made for phones without a cooler, and the default. **On** is Quality: every motion block is searched in full with a stricter still threshold, so fast motion doubles less (less ghosting) and the GPU works harder. It applies at once while frame generation is on and is kept for the next starts.
+### EmuFlow Quality MAX
+- In the **in-game menu › Emu Native**, for every game: **Off** is Cold, the cheap motion search made for phones without a cooler, and the default. **On** is Quality MAX, the most motion quality EmuFlow can do: the motion is worked out at twice the resolution (8×8 pixel blocks instead of 16×16), the coarsest search is exhaustive, every level is refined against its neighbours and median-filtered, and the finest vectors are subpixel, so fast motion doubles least (least ghosting) and the GPU works hardest. It applies at once while frame generation is on (the chain rebuilds, so generation pauses a moment) and is kept for the next starts.
 - **Default:** off (Cold).
 
 ### Gentle shader preparation

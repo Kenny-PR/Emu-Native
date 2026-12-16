@@ -1,0 +1,36 @@
+// The own frame generation's motion median filter (EmuFlow Quality MAX
+// only): the 3x3 per-component median of the refined field, so an isolated
+// wrong vector (grass, fences, particles) is replaced by its neighbours'
+// agreement instead of warping its block the wrong way. The SAD channel is
+// the centre block's own, kept exact for the warp's confidence. The median
+// pass follows Lemon FG's field median (GPL-3.0-or-later, Lemon Project),
+// adapted to this chain; no whole project is imported.
+#version 450
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D fieldTex;  // refined motion at this level
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D dstImg; // median-filtered motion: (x, y, sad, 1)
+
+layout(push_constant) uniform Push {
+    ivec2 gridSize;  // motion grid size, in blocks
+    ivec2 pad;
+} pc;
+
+float median9(float a[9]) {
+    for (int i = 0; i < 9; i++) for (int j = i + 1; j < 9; j++) {
+        if (a[j] < a[i]) { float t = a[i]; a[i] = a[j]; a[j] = t; }
+    }
+    return a[4];
+}
+
+void main() {
+    ivec2 b = ivec2(gl_GlobalInvocationID.xy);   // block index
+    if (b.x >= pc.gridSize.x || b.y >= pc.gridSize.y) return;
+    float xs[9]; float ys[9]; int n = 0;
+    for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+        vec2 v = texelFetch(fieldTex, clamp(b + ivec2(dx, dy), ivec2(0), pc.gridSize - 1), 0).rg;
+        xs[n] = v.x; ys[n] = v.y; n++;
+    }
+    float sad = texelFetch(fieldTex, b, 0).b;
+    imageStore(dstImg, b, vec4(median9(xs), median9(ys), sad, 1.0));
+}
