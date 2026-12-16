@@ -59,15 +59,16 @@ public final class SettingsSections {
                     new Group("PC", r("Ignore PCs", "link")),
                     new Group("Space", r("Load NSP / XCI directly", "storage"), r("Free up space", "trash"), r("Storage", "storage")),
                     new Group("Play time", r("Played", "clock"))),
-            new Section("console", "Console", "console", "What games find on a console of their own: its keys, its firmware and its clock.",
+            new Section("console", "Console", "console", "What games find on a console of their own: its keys, its firmware, its language and its clock.",
                     new Group("Keys and firmware", r("Keys", "key"), r("Firmware", "firmware")),
+                    new Group("Language", r("Console language", "language")),
                     new Group("Clock", r("Time of day", "clock"))),
             new Section("graphics", "Graphics", "driver", DEFAULTS,
                     new Group("Driver", r("GPU driver", "driver")),
                     new Group("Picture", r("Graphics mode", "gauge"), r("Console mode", "docked"), r("Resolution", "resolution"), r("Resolution scale", "scale"), r("Upscaler", "upscale"),
                             r("FSR sharpness", "contrast"), r("CRT filter", "crt"), r("Dynamic resolution", "dynamic"),
                             r("Frame rate cap", "gauge"), r("Frame generation", "frame-gen"), r("Overlay", "list")),
-                    new Group("Performance", r("Battery saver", "battery"), r("Thermal cap", "temp"), r("Adaptive resolution", "dynamic"), r("Frame pacing", "clock"),
+                    new Group("Performance", r("Cold phone mode", "temp"), r("Thermal cap", "temp"), r("Adaptive resolution", "dynamic"), r("Frame pacing", "clock"),
                             r("Power budget", "battery"), r("EmuFlow ghosting", "frame-gen"), r("Gentle shader preparation", "temp")),
                     new Group("Speed", r("Use fast cores", "cores"))),
             new Section("controls", "Controls", "controller", DEFAULTS,
@@ -99,7 +100,7 @@ public final class SettingsSections {
 
     /** What each section holds, in a few words: a tablet's tile of it (SettingsPage's hub) */
     private static final String[][] SUMMARY = {
-            {"library", "Game, update and DLC folders, builds, space and play time"}, {"console", "Keys, firmware and the clock"},
+            {"library", "Game, update and DLC folders, builds, space and play time"}, {"console", "Keys, firmware, language and the clock"},
             {"graphics", "GPU driver, picture and performance"}, {"controls", "Buttons, touch controls and the controller"},
             {"screens", "A TV, rotation, keeping the screen on"}, {"users", "Users, Miis and amiibo"},
             {"app", "Home view, theme, haptics, motion, sounds, pop-ups, the in-game panel, updates, Smooth Experience and other apps' sound"},

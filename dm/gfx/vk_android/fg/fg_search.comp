@@ -19,6 +19,17 @@
 // the stored SAD is the chosen vector's exact SAD, so the warp's confidence
 // fade stays honest, and all that is given up is a possibly better vector whose
 // match is already near-perfect.
+//
+// EmuFlow Quality MAX (pc.exhaustive > 0, on the half-resolution pyramid):
+// no early-outs at all, the coarsest level searches exhaustively over
+// +-pc.exhaustive texels (a fast pan or a new object whose motion no predictor
+// proposes is still found -- the exhaustive coarse level follows Lemon FG's
+// mode 0, GPL-3.0-or-later, Lemon Project, adapted to this chain), the finer
+// levels search the full +-2 neighbourhood of the coarse centre instead of
+// its four cardinal refinements, and every candidate pays a small zero bias
+// so still areas prefer the zero vector on near-ties. The stored SAD stays
+// the winner's exact SAD; only the choice is biased. A refine pass and a
+// median filter (fg_refine.comp, fg_median.comp) finish the field.
 #version 450
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
@@ -33,14 +44,17 @@ layout(push_constant) uniform Push {
     ivec2 gridSize;  // motion grid size (ceil(lumaSize / 4)), in blocks
     int level;       // 2 coarsest .. 0 finest
     int hasCoarse;   // 0 at the coarsest level, 1 below it
-    float stillSad;  // mean SAD below which a level-0 block is still (the still mask's threshold)
+    float stillSad;  // mean SAD below which a level-0 block is still (the still mask's threshold; 0 disables, Quality MAX)
     float earlySad;  // mean SAD at or below which a predictor match ends the search (0 disables)
+    int exhaustive;  // Quality MAX: exhaustive radius at the coarsest level (0 = Cold, predictors only)
+    float zeroBias;  // Quality MAX: SAD-sum penalty per texel of vector length (0 = Cold)
 } pc;
 
 const int BLOCK = 4;
 
 ivec2 g_best;
 float g_bestSad;
+float g_bestCost;
 
 float sad(ivec2 v, ivec2 org) {
     float s = 0.0;
@@ -54,7 +68,8 @@ float sad(ivec2 v, ivec2 org) {
 
 void tryVec(ivec2 v, ivec2 org) {
     float s = sad(v, org);
-    if (s < g_bestSad) { g_bestSad = s; g_best = v; }
+    float cost = s + pc.zeroBias * length(vec2(v));
+    if (cost < g_bestCost) { g_bestCost = cost; g_bestSad = s; g_best = v; }
 }
 
 void store(ivec2 b) {
@@ -73,33 +88,48 @@ void main() {
     ivec2 org = b * BLOCK;   // block origin in luma texels
     g_best = ivec2(0);
     g_bestSad = sad(g_best, org);
+    g_bestCost = g_bestSad;
     // Still early-out (level 0 only, see the header): store zero motion and
     // skip the remaining candidates
     if (pc.level == 0 && g_bestSad < pc.stillSad * 16.0) {
         store(b);   // g_best is still the zero vector here
         return;
     }
+    // Quality MAX at the coarsest level: exhaustive over +-pc.exhaustive
+    // texels, so large motion no predictor proposes is still found
+    if (pc.exhaustive > 0 && pc.hasCoarse == 0) {
+        for (int dy = -pc.exhaustive; dy <= pc.exhaustive; dy++)
+            for (int dx = -pc.exhaustive; dx <= pc.exhaustive; dx++)
+                if (dx != 0 || dy != 0) tryVec(ivec2(dx, dy), org);
+    }
     // The coarser level's motion, upsampled (one coarser texel is two of this
-    // level's), and its one-texel refinements
+    // level's), and its one-texel refinements (Quality MAX: the full +-2
+    // neighbourhood of the centre)
     if (pc.hasCoarse != 0) {
         ivec2 cb = clamp(b / 2, ivec2(0), textureSize(coarseTex, 0) - 1);
-        ivec2 c = ivec2(texelFetch(coarseTex, cb, 0).rg * 2.0);
+        ivec2 c = ivec2(round(texelFetch(coarseTex, cb, 0).rg * 2.0));
         tryVec(c, org);
         // Predictor early-out: the coarse centre already matches near-perfectly
         if (nearPerfect()) { store(b); return; }
-        tryVec(c + ivec2(1, 0), org);
-        tryVec(c + ivec2(-1, 0), org);
-        tryVec(c + ivec2(0, 1), org);
-        tryVec(c + ivec2(0, -1), org);
+        if (pc.exhaustive > 0) {
+            for (int dy = -2; dy <= 2; dy++)
+                for (int dx = -2; dx <= 2; dx++)
+                    if (dx != 0 || dy != 0) tryVec(c + ivec2(dx, dy), org);
+        } else {
+            tryVec(c + ivec2(1, 0), org);
+            tryVec(c + ivec2(-1, 0), org);
+            tryVec(c + ivec2(0, 1), org);
+            tryVec(c + ivec2(0, -1), org);
+        }
     }
     // The previous pair's motion at this block and its four neighbours
     ivec2 gs = textureSize(prevMotionTex, 0);
-    tryVec(ivec2(texelFetch(prevMotionTex, b, 0).rg), org);
+    tryVec(ivec2(round(texelFetch(prevMotionTex, b, 0).rg)), org);
     // Predictor early-out: the previous pair's centre already matches near-perfectly
     if (nearPerfect()) { store(b); return; }
-    tryVec(ivec2(texelFetch(prevMotionTex, clamp(b + ivec2(1, 0), ivec2(0), gs - 1), 0).rg), org);
-    tryVec(ivec2(texelFetch(prevMotionTex, clamp(b + ivec2(-1, 0), ivec2(0), gs - 1), 0).rg), org);
-    tryVec(ivec2(texelFetch(prevMotionTex, clamp(b + ivec2(0, 1), ivec2(0), gs - 1), 0).rg), org);
-    tryVec(ivec2(texelFetch(prevMotionTex, clamp(b + ivec2(0, -1), ivec2(0), gs - 1), 0).rg), org);
+    tryVec(ivec2(round(texelFetch(prevMotionTex, clamp(b + ivec2(1, 0), ivec2(0), gs - 1), 0).rg)), org);
+    tryVec(ivec2(round(texelFetch(prevMotionTex, clamp(b + ivec2(-1, 0), ivec2(0), gs - 1), 0).rg)), org);
+    tryVec(ivec2(round(texelFetch(prevMotionTex, clamp(b + ivec2(0, 1), ivec2(0), gs - 1), 0).rg)), org);
+    tryVec(ivec2(round(texelFetch(prevMotionTex, clamp(b + ivec2(0, -1), ivec2(0), gs - 1), 0).rg)), org);
     store(b);
 }

@@ -111,14 +111,28 @@ jobs:
       - name: Build the APK
         run: |
           cd android/app
-          ARGS=(-PnxApp=emunative -PnxLabel="Emu Native")
+          ARGS=(-PnxApp=emunative -PnxLabel="Emu Native" -PnxTestLabel="${{ github.ref_name }}")
           [ -n "${{ inputs.games }}" ] && ARGS+=(-PnxGames="${{ inputs.games }}")
           if [ "${{ inputs.engine || 'native' }}" = "native" ]; then ARGS+=(-PnxPackStage="$RUNNER_TEMP/ondevice/stage"); else ARGS+=(-PnxPackEngine=fake); fi
           ./gradlew "${ARGS[@]}" apk --stacktrace
 
+      # EMU NATIVE: a test branch's APK and artifact carry the change's name (emunative-<branch>.apk),
+      # never the generic release name, so a test build cannot be mistaken for the release
+      - name: Name the APK for its branch
+        id: apkname
+        run: |
+          if [ "${{ github.ref_name }}" = "emunative-rebrand" ]; then
+            echo "name=emunative-apk" >> "$GITHUB_OUTPUT"
+            echo "path=android/app/out/nxnative-android-emunative.apk" >> "$GITHUB_OUTPUT"
+          else
+            mv android/app/out/nxnative-android-emunative.apk "android/app/out/emunative-${{ github.ref_name }}.apk"
+            echo "name=emunative-${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+            echo "path=android/app/out/emunative-${{ github.ref_name }}.apk" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
-          name: emunative-apk
-          path: android/app/out/nxnative-android-emunative.apk
+          name: ${{ steps.apkname.outputs.name }}
+          path: ${{ steps.apkname.outputs.path }}
           if-no-files-found: error

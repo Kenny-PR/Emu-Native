@@ -248,10 +248,14 @@ final class Prefs {
     static void framePacing(Context c, boolean on) { of(c).edit().putBoolean("frame_pacing", on).commit(); }
     static boolean framePacing(Context c, String titleId) { return of(c).getBoolean(gameKey("frame_pacing", titleId), framePacing(c)); }
     static void framePacing(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("frame_pacing", titleId), on).commit(); }
-    /** Battery saver (Settings › Graphics › Performance, global only): at a game's start it turns on the thermal cap and adaptive resolution, caps the game at 30 and
-     *  turns frame generation on, without touching the individual switches or the cap the player chose: off again, everything is as it was
-     *  (GameActivity settingsEnv). A game with its own dynamic resolution or Resolution presets still skips adaptive resolution, as its switch does */
-    static boolean batterySaver(Context c) { return of(c).getBoolean("battery_saver", false); }
+    /** Cold phone mode (Settings > Graphics > Performance, global only, EMU NATIVE test): the phone-first
+     *  default for phones without a cooler. On: every start is capped at 30 with frame generation, the
+     *  thermal cap, adaptive resolution (stepping down early, on the thermal-headroom forecast, before
+     *  severe), frame pacing, EmuFlow ghosting and gentle shader preparation are automatic, whatever
+     *  their own switches say; the switches and the chosen cap are untouched, so off again is exactly
+     *  as before (GameActivity settingsEnv). On by default in this test; off is today, for comparing */
+    static boolean coldPhone(Context c) { return of(c).getBoolean("cold_phone", true); }
+    static void coldPhone(Context c, boolean on) { of(c).edit().putBoolean("cold_phone", on).commit(); }
     /** Gentle shader preparation (DM_PREWARM_THROTTLE, Settings › Graphics › Performance, global only): while the phone is hot, the ahead-of-time
      *  shader threads rest between compiles (longer at critical, a shorter rest while charging and warm), so preparing a game
      *  does not push a hot phone hotter; a pipeline a draw waits for is never rested (vka_pso.c pw_throttle_rest). On by default */
@@ -261,17 +265,23 @@ final class Prefs {
      *  default; off is the old generate, for comparing. GameActivity writes the env at the start; env.txt wins */
     static boolean fgGhost(Context c) { return of(c).getBoolean("fg_ghost", true); }
     static void fgGhost(Context c, boolean on) { of(c).edit().putBoolean("fg_ghost", on).commit(); }
+    /** EmuFlow Quality MAX (Frame generation rows, with the other EmuFlow choices, global only, EMU NATIVE test): off is Cold, the cheap
+     *  quarter-resolution predictor search (the phone-first default); on is Quality MAX, the half-resolution
+     *  exhaustive + refine + median + subpixel search, so ghosting is least for the most GPU work
+     *  (DM_FG_QUALITY, fg_chain.c). The in-game switch applies live (Native.frameGenQualitySet, chain rebuilds)
+     *  and is kept for the next starts; GameActivity writes the env at the start, env.txt wins */
+    static boolean fgQuality(Context c) { return of(c).getBoolean("fg_quality", false); }
+    static void fgQuality(Context c, boolean on) { of(c).edit().putBoolean("fg_quality", on).commit(); }
     static boolean gentlePrewarm(Context c) { return of(c).getBoolean("gentle_prewarm", true); }
     static void gentlePrewarm(Context c, boolean on) { of(c).edit().putBoolean("gentle_prewarm", on).commit(); }
-    static void batterySaver(Context c, boolean on) { of(c).edit().putBoolean("battery_saver", on).commit(); }
     /** GPU clock floor (EMU NATIVE, no Settings row: owner 2026-12-13, it would confuse people): always Auto, so the
      *  floor follows what the frame needs (DM_VK_GPU_FLOOR_AUTO=1, steps of 25 %, back to the highest at once when a
-     *  frame nears its period) when the start is capped at 30 or below, Battery saver is on, or a Power budget is set;
+     *  frame nears its period) when the start is capped at 30 or below, Cold phone mode is on, or a Power budget is set;
      *  a 60 fps start keeps the fixed floor, as before. A stored gpu_clock choice from the test builds is ignored.
      *  GameActivity writes the env at the start; an env.txt line comes later and wins */
     static final int GPU_CLOCK_AUTO = 0, GPU_CLOCK_ALWAYS = 1, GPU_CLOCK_FULL = 2;
     static int gpuClockMode(Context c) { return GPU_CLOCK_AUTO; }
-    /** Whether this start gets the following floor: Always auto always; Auto with Battery saver (not a game-owned start,
+    /** Whether this start gets the following floor: Always auto always; Auto with Cold phone mode (not a game-owned start,
      *  which keeps its own timing), a Power budget, or a start cap of 30 or below (fpsMode: Prefs.paceCap as it runs,
      *  0 = 60, -2 = Game owned; cap: Prefs.fpsCap, 0/-1 = no cap of the player's); Full never */
     static boolean gpuClockAutoEngages(int mode, boolean saver, boolean gameOwned, int fpsMode, int cap, int budgetDeci) {
@@ -697,8 +707,17 @@ final class Prefs {
     static boolean keepScreenPreparing(Context c) { return of(c).getBoolean("keep_screen_preparing", true); }
     static void keepScreenPreparing(Context c, boolean on) { of(c).edit().putBoolean("keep_screen_preparing", on).commit(); }
 
-    /** Game language (Game settings): a console language code (GameLanguage.CODES) passed as DM_LANG, null for the phone's language (the default) */
-    static String gameLang(Context c, String titleId) { return of(c).getString(gameKey("lang", titleId), null); }
+    // PEANUTS(upstream-candidate): global console language fallback in Settings > System
+    /** Global console language (Settings › System): a console language code (GameLanguage.CODES), null for the phone's language */
+    static String consoleLang(Context c) { return of(c).getString("lang", null); }
+    static void consoleLang(Context c, String code) { put(c, "lang", code); }
+
+    /** Game language (Game settings): per-game override (GameLanguage.CODES), falling back to global console language */
+    static String ownGameLang(Context c, String titleId) { return of(c).getString(gameKey("lang", titleId), null); }
+    static String gameLang(Context c, String titleId) {
+        String own = ownGameLang(c, titleId);
+        return own != null ? own : consoleLang(c);
+    }
     static void gameLang(Context c, String titleId, String code) { put(c, gameKey("lang", titleId), code); }
 
     static String gameEnv(Context c, String titleId) { return of(c).getString(gameKey("env", titleId), ""); }
@@ -753,7 +772,10 @@ final class Prefs {
     static String buildTag(Context ctx) {
         // EMU NATIVE: the label over the game, on Home and in every log is the release name and version
         // ("Emu Native v0.1.0"), never the test branch tag (owner 2026-12-13)
-        if (ctx.getPackageName().endsWith(".emunative")) return "Emu Native v" + BuildConfig.VERSION_NAME;
+        if (ctx.getPackageName().endsWith(".emunative")) {
+            String t = BuildConfig.NX_TEST_LABEL;   // a test branch build names its change (CI passes the branch); a release build has none
+            return "Emu Native v" + BuildConfig.VERSION_NAME + (t.isEmpty() || t.equals("emunative-rebrand") ? "" : " \u00b7 " + t);
+        }
         return Signer.tag(buildTag(), false, signers(ctx));
     }
 

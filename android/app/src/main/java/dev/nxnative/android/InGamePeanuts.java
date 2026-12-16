@@ -27,7 +27,7 @@ final class InGamePeanuts {
         Session.start(a, id, a.getIntent().getStringExtra("name"), android.os.SystemClock.elapsedRealtime());
         Session.settings(() -> settings(a, id));
         caps = new FpsCaps(a, id);
-        Power.attach(a, id, caps, Prefs.powerBudget(a, id), Prefs.batterySaver(a) ? 30 : 0);   // EMU NATIVE: Power budget (Settings > Graphics > Performance) inside the saver range
+        Power.attach(a, id, caps, Prefs.powerBudget(a, id), Prefs.coldPhone(a) ? 30 : 0);   // EMU NATIVE: Power budget (Settings > Graphics > Performance) inside Cold phone mode's range
         SaveGuard.start(a);
         a.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {   // the game leaves the screen: the report as it is now
             @Override public void onActivityPaused(Activity x) { if (x == a) Session.save(); }
@@ -68,6 +68,7 @@ final class InGamePeanuts {
         int p = Power.profile(a), g = Power.goal();
         if (p >= 0) s.append(s.length() > 0 ? ", " : "").append(Power.NAMES[p]);
         if (g > 0) s.append(s.length() > 0 ? ", " : "").append("play for ").append(dev.peanuts.ui.GameStats.duration(g));
+        if (Prefs.fgQuality(a)) s.append(s.length() > 0 ? ", " : "").append("EmuFlow Quality");
         if (Power.budget() > 0) s.append(s.length() > 0 ? ", " : "").append("power budget ").append(Prefs.powerBudgetLabel(Power.budget()));
         if (ShaderWatch.on(a, id)) s.append(s.length() > 0 ? ", " : "").append("learning shaders");
         if (SaveGuard.on(a, id)) s.append(s.length() > 0 ? ", " : "").append("save guard");

@@ -451,8 +451,8 @@ public final class MainActivity extends Activity {
                 .says("Draws one step smaller while the rate misses its target or the phone is critically hot, then back", "Always draws at the chosen Resolution scale").view);
         perf.addView(new Ui.Setting(this, "🎵", "Frame pacing", null).toggle(this, Prefs.framePacing(this), (b, on) -> Prefs.framePacing(this, on))
                 .says("Generated frames land evenly between the game's own, for steadier motion", "Generated frames present as soon as they are ready").view);
-        perf.addView(new Ui.Setting(this, "🔋", "Battery saver", null).toggle(this, Prefs.batterySaver(this), (b, on) -> Prefs.batterySaver(this, on))
-                .says("Thermal cap, adaptive resolution, 30 fps cap and frame generation together", "Each switch below works on its own").view);
+        perf.addView(new Ui.Setting(this, "❄️", "Cold phone mode", null).toggle(this, Prefs.coldPhone(this), (b, on) -> Prefs.coldPhone(this, on))
+                .says("Games start at 30 fps with frame generation and step down before the phone gets hot", "Games start exactly as your other switches say").view);
         budgetRow = new Ui.Setting(this, "⚡", "Power budget", v -> PowerBudgetSlider.dialog(this, "", Prefs.powerBudget(this), null, true,
                 w -> Prefs.powerBudget(this, w), this::refreshSettings)).chevron(this);
         perf.addView(budgetRow.view);
@@ -498,6 +498,24 @@ public final class MainActivity extends Activity {
         usersRow.view.setOnClickListener(v -> UsersUi.dialog(this, () -> usersRow.value(UsersUi.summary(this))));
         usersRow.value(UsersUi.summary(this));
         sys.addView(usersRow.view);
+        // PEANUTS(upstream-candidate): global console language row in Settings > System
+        Ui.Setting langRow = new Ui.Setting(this, "🌐", "Console language", null).chevron(this);
+        langRow.view.setOnClickListener(v -> {
+            String[] labels = new String[GameLanguage.CODES.length + 1];
+            labels[0] = GameLanguage.label(null, GameSettings.phoneTag());
+            System.arraycopy(GameLanguage.NAMES, 0, labels, 1, GameLanguage.NAMES.length);
+            String cur = Prefs.consoleLang(this);
+            int checked = cur == null ? 0 : 1 + Math.max(0, java.util.Arrays.asList(GameLanguage.CODES).indexOf(cur));
+            new dev.peanuts.ui.Sheet(this).setTitle("Console language")
+                    .setSingleChoiceItems(labels, checked, (x, w) -> {
+                        String picked = w == 0 ? null : GameLanguage.CODES[w - 1];
+                        Prefs.consoleLang(this, picked);
+                        langRow.value(GameLanguage.label(picked, GameSettings.phoneTag()));
+                        x.dismiss();
+                    }).setNegativeButton("Cancel", null).show();
+        });
+        langRow.value(GameLanguage.label(Prefs.consoleLang(this), GameSettings.phoneTag()));
+        sys.addView(langRow.view);
         Ui.Setting advRow = new Ui.Setting(this, "🛠️", "Advanced", null).chevron(this);   // every switch the host offers, by area, with search (AdvancedPage.java)
         advRow.view.setOnClickListener(v -> AdvancedPage.show(this, null, null, () -> advRow.value(AdvancedSettings.count(this, null) == 0 ? "Search every switch; each starts at Auto" : AdvancedSettings.count(this, null) + " set")));
         advRow.value(AdvancedSettings.count(this, null) == 0 ? "Search every switch; each starts at Auto" : AdvancedSettings.count(this, null) + " set");

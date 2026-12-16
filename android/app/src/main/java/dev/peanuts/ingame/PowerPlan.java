@@ -61,7 +61,7 @@ final class PowerPlan {
         return base + (watts - base) * rate(to) / rate(from);
     }
 
-    /** The caps at or under a ceiling (the chosen cap, Battery saver's 30, the thermal cap's 30 while hot; 0 = the game's own rate, counted 60):
+    /** The caps at or under a ceiling (the chosen cap, Cold phone mode's 30, the thermal cap's 30 while hot; 0 = the game's own rate, counted 60):
      *  a power budget only ever steps below what the player chose, never above it */
     static int[] capRange(int[] r, int ceiling) {
         if (ceiling <= 0) return r;

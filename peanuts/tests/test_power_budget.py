@@ -3,7 +3,7 @@
 A watt ceiling for the whole phone (Settings > Graphics > Performance slider, Off or
 3.0-10.0 W, default off, per-game override): the Battery target loop steps
 the cap every 30 s with the budget typed in, inside the chosen cap /
-Battery saver 30 / thermal 30 ceiling, floor 20 fps, pauses while
+Cold phone mode 30 / thermal 30 ceiling, floor 20 fps, pauses while
 charging, and is exclusive with the play-time goal. The in-game panel
 adjusts it live (slider and -/+) and syncs the game's pref; the overlay
 shows it only while holding."""
@@ -42,7 +42,7 @@ class PowerBudget(unittest.TestCase):
         self.assertIn("if (deci > 0) goal = 0;", power)           # budget clears goal
         self.assertIn("Session.charging()) return;", power)       # charging pause, cap holds
         self.assertIn("caps.thermalHeld()) ceiling", power)       # thermal wins
-        self.assertIn("saverCeiling", power)                      # inside Battery saver's range
+        self.assertIn("coldCeiling", power)                      # inside Cold phone mode's range
         self.assertIn("still above budget", power)                # floor honesty
         plan = (JAVA / "dev/peanuts/ingame/PowerPlan.java").read_text()
         self.assertIn("watts > budget * 1.05", plan)              # hysteresis kept
@@ -78,7 +78,7 @@ class PowerBudget(unittest.TestCase):
         self.assertIn("plus.setOnClickListener", tab)
         host = (JAVA / "dev/nxnative/android/InGamePeanuts.java").read_text()
         self.assertIn("Prefs.powerBudget(a, id, deci)", host)
-        self.assertIn("Prefs.powerBudget(a, id), Prefs.batterySaver(a) ? 30 : 0", host)
+        self.assertIn("Prefs.powerBudget(a, id), Prefs.coldPhone(a) ? 30 : 0", host)
 
     def test_overlay_only_while_holding(self):
         self.assertIn("Power.holding()", (JAVA / "dev/nxnative/android/Overlay.java").read_text())

@@ -26,6 +26,7 @@
 
 static _Atomic int g_on = -1, g_mult = 2, g_target, g_flow = 75, g_state;   // g_state: 0 off, 1 generating, 2 on and not generating, -1 unavailable
 static _Atomic int g_own = 0;   // DM_FG_OWN=1: the own chain (fg/) instead of LSFG
+static _Atomic int g_quality = 0;   // EMU NATIVE: DM_FG_QUALITY=1, EmuFlow Quality MAX (half-res flow, exhaustive + refine + median + subpixel); 0 Cold, the default
 static char g_reason[256] = "off";
 static pthread_mutex_t g_rmu = PTHREAD_MUTEX_INITIALIZER;
 static void reason(const char *fmt, const char *a) { pthread_mutex_lock(&g_rmu); snprintf(g_reason, sizeof g_reason, fmt, a); pthread_mutex_unlock(&g_rmu); }
@@ -38,6 +39,7 @@ static void settings_init(void) {
     if ((e = getenv("DM_LSFG_TARGET"))) atomic_store(&g_target, atoi(e));
     if ((e = getenv("DM_LSFG_FLOW"))) atomic_store(&g_flow, atoi(e));
     if ((e = getenv("DM_FG_OWN"))) atomic_store(&g_own, atoi(e) ? 1 : 0);   // the own chain instead of LSFG
+    if ((e = getenv("DM_FG_QUALITY"))) atomic_store(&g_quality, atoi(e) ? 1 : 0);   // EMU NATIVE: EmuFlow Quality at the start (the in-game switch changes it live)
     e = getenv("DM_LSFG");
     atomic_compare_exchange_strong(&g_on, &exp, e && atoi(e) ? 1 : 0);
 }
@@ -62,6 +64,16 @@ void nxhost_framegen_engine_set(int own) {
 
 int nxhost_framegen_engine(void) { settings_init(); return atomic_load(&g_own); }
 
+// EMU NATIVE: EmuFlow Quality MAX, the in-game menu's switch. The Quality
+// chain's luma pyramid is half resolution (Cold's is quarter), so the size is
+// baked into the chain's images: vka_fg_frame reads g_quality every frame and
+// rebuilds the own chain on the next frame when it changes (one hitch in the
+// menu, generation warms up again); LSFG ignores it
+void nxhost_framegen_quality_set(int quality) {
+    atomic_store(&g_quality, quality ? 1 : 0);
+    VLOG("frame generation: EmuFlow %s", quality ? "Quality MAX (half-res flow, exhaustive + refine + median + subpixel)" : "Cold");
+}
+
 int nxhost_framegen_status(char *buf, int n) {
     settings_init();
     int st = atomic_load(&g_state);
@@ -82,9 +94,9 @@ enum { NFG = 3 };
 static struct {
     int state;                         // 0 not tried, 1 ready (modules loaded), -1 unavailable
     lsfg_modules mods;
-    lsfg_chain *chain; fg_chain *own; VkExtent2D ext; int flow;
+    lsfg_chain *chain; fg_chain *own; VkExtent2D ext; int flow; int quality;   // EMU NATIVE: the own chain's Quality MAX state, for the rebuild check
     vka_img *out[LSFG_MAX_GENERATIONS]; VkImageView out_view[LSFG_MAX_GENERATIONS];
-    VkCommandPool pool; struct { VkCommandBuffer cb; VkFence fence; vka_img *held; } fr[NFG]; unsigned fi;
+    VkCommandPool pool; struct { VkCommandBuffer cb; VkFence fence; vka_img *held; int submitted; } fr[NFG]; unsigned fi;
     lsfg_pacer pacer; uint64_t count; uint32_t warm_streak; size_t prev_ng;   // PEANUTS(upstream-candidate): prev_ng
     uint32_t idle_streak; int shared_idle;   // EMU NATIVE: consecutive ng=0 frames, and the own chain's shared passes are being skipped (below)
     double out_period, longer_since;   // the output period the window's frame rate is set for, and since when a longer one is wanted
@@ -143,7 +155,7 @@ static void teardown(void) {
         F.out[i] = NULL;
     }
     lsfg_pacer_reset(&F.pacer); F.count = 0; F.warm_streak = 0; F.prev_ng = 0; F.out_period = 0; F.longer_since = 0;   // PEANUTS(upstream-candidate)
-    F.idle_streak = 0; F.shared_idle = 0;   // EMU NATIVE
+    F.idle_streak = 0; F.shared_idle = 0; F.quality = 0;   // EMU NATIVE
     for (int i = 0; i < NFG; i++) vka_gp_fg_collect(i);   // EMU NATIVE: the queue is idle above, so a pending profile can be read
 }
 
@@ -199,10 +211,11 @@ static int rebuild_now(VkExtent2D e, int flow) {
         VkImage imgs[LSFG_MAX_GENERATIONS];
         for (int i = 0; i < LSFG_MAX_GENERATIONS; i++) { if (!(F.out[i] = out_new(e, i, &F.out_view[i]))) { teardown(); return 0; } imgs[i] = F.out[i]->img; }
         uint64_t t0 = now_ns();
-        F.own = fg_chain_new(e, imgs, F.out_view);
+        int quality = atomic_load(&g_quality) > 0;   // EMU NATIVE: Quality MAX chain or Cold chain
+        F.own = fg_chain_new(e, imgs, F.out_view, quality);
         if (!F.own) { teardown(); return 0; }
-        F.ext = e; F.flow = flow;
-        VLOG("frame generation: own chain for %ux%u made in %.1f ms", e.width, e.height, (now_ns() - t0) / 1e6);
+        F.ext = e; F.flow = flow; F.quality = quality;
+        VLOG("frame generation: own chain for %ux%u (%s) made in %.1f ms", e.width, e.height, quality ? "Quality MAX" : "Cold", (now_ns() - t0) / 1e6);
         return 1;
     }
     VkImage imgs[LSFG_MAX_GENERATIONS];
@@ -285,6 +298,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
                  double acq_s, double game_wait_s, vka_img **gen, double *hold, double *out_period) {   // PEANUTS(upstream-candidate)
     settings_init();
     *hold = 0; *out_period = 0;
+    if (vka_hung()) return 0;
     int on = atomic_load(&g_on) > 0, mult = atomic_load(&g_mult), target = atomic_load(&g_target), flow = atomic_load(&g_flow);
     if (!on) {
         if (F.chain || F.own) { teardown(); VLOG("frame generation off"); }
@@ -328,7 +342,8 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     if (wv) { static int told; if (!told++) VLOG("frame generation: window texture serial %llu (NVN format %#x, VkFormat %d) shares an image of VkFormat %d (owner serial %llu): copied in its own format",
                                                 (unsigned long long)serial, format, wv, im->f.vk, (unsigned long long)im->serial); }
     VkExtent2D e = {(uint32_t)cw, (uint32_t)ch};
-    if ((!own && !F.chain) || (own && !F.own) || F.ext.width != e.width || F.ext.height != e.height || F.flow != flow) {
+    if ((!own && !F.chain) || (own && !F.own) || F.ext.width != e.width || F.ext.height != e.height || F.flow != flow
+        || (own && F.own && F.quality != (atomic_load(&g_quality) > 0))) {   // EMU NATIVE: Quality MAX toggled, the pyramid size changes
         if (!rebuild(e, flow)) { vka_tex_drop(im); unavailable("%s", "the frame generation chain could not be made (see the [RED] lines)"); vka_fps_fg(-1, 1); return 0; }
     }
     F.pacer.decoupled = &nxhost_fps_decoupled && nxhost_fps_decoupled();   // the game's speed follows its measured rate (hle_fpslock.c sead_rate), not only held by the limiter
@@ -378,8 +393,16 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         VkFenceCreateInfo fi = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, .flags = VK_FENCE_CREATE_SIGNALED_BIT};
         vk.vkAllocateCommandBuffers(V.dev, &ai, &F.fr[k].cb); vk.vkCreateFence(V.dev, &fi, NULL, &F.fr[k].fence);
     }
-    vk.vkWaitForFences(V.dev, 1, &F.fr[k].fence, VK_TRUE, UINT64_MAX);
-    vka_gp_fg_collect((int)k);   // EMU NATIVE: this slot's profiled frame is done (DM_VK_GPUPROF, vka_gprof.c)
+    if (F.fr[k].submitted) {
+        VkResult wait = vk.vkWaitForFences(V.dev, 1, &F.fr[k].fence, VK_TRUE, UINT64_MAX);
+        if (wait != VK_SUCCESS) {
+            if (wait == VK_ERROR_DEVICE_LOST) vka_device_lost("vkWaitForFences on a frame generation submission");
+            // The old input can still be in use. Skip the new one and leave the fence and command buffer for a later wait.
+            vka_tex_drop(im); F.count = count; F.warm_streak = 0; F.pacer.issued = 0; F.prev_ng = 0;
+            return 0;
+        }
+        vka_gp_fg_collect((int)k);   // EMU NATIVE: this slot's profiled frame is done (DM_VK_GPUPROF, vka_gprof.c)
+    }
     if (F.fr[k].held) { vka_tex_drop(F.fr[k].held); F.fr[k].held = NULL; }
     vk.vkResetFences(V.dev, 1, &F.fr[k].fence);
     VkCommandBuffer cb = F.fr[k].cb; vk.vkResetCommandBuffer(cb, 0);
@@ -396,7 +419,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         vk.vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
     }
     if (vka_gp_fg_active) vka_gp_fg_mark(cb, 50);   // EMU NATIVE: the input copy done
-    if (own) { if (run_shared) fg_chain_shared(F.own, cb, count); }   // EMU NATIVE: the luma pyramid, motion search and still mask, skipped while idle (above)
+    if (own) { if (run_shared) fg_chain_shared(F.own, cb, count, atomic_load(&g_quality)); }   // EMU NATIVE: the luma pyramid, motion search and still mask, skipped while idle (above)
     else if (warm) lsfg_chain_shared(F.chain, cb, count);
     if (own) for (size_t g = 0; g < ng; g++) fg_chain_generate(F.own, cb, count, ng, g);
     else for (size_t g = 0; g < ng; g++) lsfg_chain_generate(F.chain, cb, count, ng, g);
@@ -408,8 +431,15 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, .pNext = &ti, .waitSemaphoreCount = fence ? 1 : 0, .pWaitSemaphores = &V.tl, .pWaitDstStageMask = &st,
                        .commandBufferCount = 1, .pCommandBuffers = &cb};
     pthread_mutex_lock(&V.qmu); VkResult r = vk.vkQueueSubmit(V.q, 1, &si, F.fr[k].fence); pthread_mutex_unlock(&V.qmu);
+    F.fr[k].submitted = r == VK_SUCCESS;   // teardown can release the held image without changing the fence
     F.fr[k].held = im;   // the window texture stays alive until this submission is done
-    if (r) { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 8) VRED("frame generation submission %d", r); ng = 0; }
+    if (r == VK_ERROR_DEVICE_LOST) { vka_device_lost("a frame generation submission"); return 0; }
+    if (r) {
+        static _Atomic int n; if (atomic_fetch_add(&n, 1) < 8) VRED("frame generation submission %d", r);
+        // No work will signal the reset fence or fill this input. Leave the slot idle and retry the same input index on the next game frame.
+        vka_tex_drop(im); F.fr[k].held = NULL;
+        F.count = count; F.warm_streak = 0; F.pacer.issued = 0; ng = 0;
+    }
     { static int last, left; int d = VKA_ENV("DM_LSFG_DUMP", 0);   // (see fg_dump)
       if (d != last) { last = d; left = d > 0 ? d : 0; }
       if (left > 0 && (ng || own)) { left--; fg_dump(k, count, ng); } }
