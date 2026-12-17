@@ -9,7 +9,7 @@ name: emunative-apk
 
 on:
   push:
-    branches: [emunative-rebrand]
+    branches: [emunative-rebrand, guest-vulkan-ux-test]
   workflow_dispatch:
     inputs:
       games:
