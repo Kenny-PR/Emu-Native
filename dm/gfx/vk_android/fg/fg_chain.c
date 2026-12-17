@@ -44,7 +44,7 @@ typedef struct { VkDescriptorSetLayout dsl; VkPipelineLayout pl; VkPipeline pipe
 
 struct fg_chain {
     int bad;
-    int quality;   // 1 EmuFlow Quality MAX (half-resolution pyramid + refine/median), 0 Cold (quarter), 2 smart savings autoflow low (eighth)
+    int quality;   // EmuFlow Quality MAX chain (half-resolution pyramid + refine/median), 0 Cold
     VkDescriptorPool pool; VkCommandPool cpool;
     VkSampler samp;
     fpass luma_pass;
@@ -191,7 +191,7 @@ fg_chain *fg_chain_new(VkExtent2D ext, VkImage outs[FG_MAX_GENERATIONS], VkImage
     fg_chain *c = calloc(1, sizeof *c);
     if (!c) return NULL;
     c->ext = ext;
-    c->quality = quality == 1 ? 1 : quality == 2 ? 2 : 0;
+    c->quality = quality ? 1 : 0;
     for (int g = 0; g < FG_MAX_GENERATIONS; g++) { c->gen_outs[g] = outs[g]; c->gen_out_views[g] = out_views[g]; }
 
     // Descriptor pool and sampler: one sampler per luma set, four per search
@@ -208,9 +208,8 @@ fg_chain *fg_chain_new(VkExtent2D ext, VkImage outs[FG_MAX_GENERATIONS], VkImage
         // Cold: quarter-resolution level 0 (16x16 blocks). Quality MAX: half
         // resolution (8x8 blocks, 2px vector steps), the flow resolution the
         // measured Quality tiers use (afmf-linux quality, FSR optical flow)
-        VkExtent2D e = c->quality == 1 ? (VkExtent2D){(ext.width + 1) >> 1, (ext.height + 1) >> 1}
-                       : c->quality == 2 ? (VkExtent2D){(ext.width + 7) >> 3, (ext.height + 7) >> 3}
-                                         : (VkExtent2D){(ext.width + 3) >> 2, (ext.height + 3) >> 2};
+        VkExtent2D e = c->quality ? (VkExtent2D){(ext.width + 1) >> 1, (ext.height + 1) >> 1}
+                                   : (VkExtent2D){(ext.width + 3) >> 2, (ext.height + 3) >> 2};
         for (int l = 0; l < FG_LEVELS; l++) {
             c->luma[s][l] = img_new(c, e, FG_LUMA_FORMAT);
             e = halve(e);
@@ -223,7 +222,7 @@ fg_chain *fg_chain_new(VkExtent2D ext, VkImage outs[FG_MAX_GENERATIONS], VkImage
     if (!c->bad) for (int l = 0; l < FG_LEVELS; l++) {
         c->motion[l] = img_new(c, grid(c->luma[0][l]->ext), FG_MOTION_FORMAT);
         c->motion_prev[l] = img_new(c, grid(c->luma[0][l]->ext), FG_MOTION_FORMAT);
-        if (c->quality == 1) c->motion_alt[l] = img_new(c, grid(c->luma[0][l]->ext), FG_MOTION_FORMAT);
+        if (c->quality) c->motion_alt[l] = img_new(c, grid(c->luma[0][l]->ext), FG_MOTION_FORMAT);
     }
     if (!c->bad) c->still = img_new(c, grid(c->luma[0][0]->ext), FG_STILL_FORMAT);
 
@@ -265,7 +264,7 @@ fg_chain *fg_chain_new(VkExtent2D ext, VkImage outs[FG_MAX_GENERATIONS], VkImage
     // Quality MAX refine and median passes: refine reads this pair's search
     // field (motion) and writes motion_alt; median reads motion_alt back into
     // motion, so the finer level's search and the warp see the finished field
-    if (c->quality == 1) {
+    if (c->quality) {
         pass_new(c, &c->refine_pass, vka_fg_refine_comp, sizeof vka_fg_refine_comp, 5, sizeof(fpush_refine), "refine");
         for (int s = 0; s < FG_SLOTS && !c->bad; s++) {
             for (int l = 0; l < FG_LEVELS; l++) {
@@ -327,7 +326,7 @@ fg_chain *fg_chain_new(VkExtent2D ext, VkImage outs[FG_MAX_GENERATIONS], VkImage
     }
     if (c->bad) { fg_chain_free(c); return NULL; }
     VLOG("fg: own chain %ux%u (%s): luma %ux%u, %ux%u, %ux%u; motion grids %ux%u, %ux%u, %ux%u; still %ux%u", ext.width, ext.height,
-         c->quality == 1 ? "Quality MAX half-res" : c->quality == 2 ? "autoflow low eighth-res" : "Cold quarter-res",
+         c->quality ? "Quality MAX half-res" : "Cold quarter-res",
          c->luma[0][0]->ext.width, c->luma[0][0]->ext.height, c->luma[0][1]->ext.width, c->luma[0][1]->ext.height,
          c->luma[0][2]->ext.width, c->luma[0][2]->ext.height,
          c->motion[0]->ext.width, c->motion[0]->ext.height, c->motion[1]->ext.width, c->motion[1]->ext.height,
@@ -375,8 +374,8 @@ int fg_chain_debug_images(fg_chain *c, fg_dbg_img *out, int max) {
 // motion search coarse to fine and the still mask. The first frame compares
 // against the other slot's luma, which nothing has written yet; its motion and
 // mask are meaningless for one frame and nothing is generated from them
-void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count, int quality, int still_only) {   // EMU NATIVE: quality 1 = Quality MAX, 0 = Cold, 2 = autoflow low; still_only = luma level 0 + still mask only (smart savings still pause)
-    quality = c->quality == 1;   // the chain's own state wins: a toggle landing mid-frame rebuilds next frame, never dispatches refine on a Cold chain
+void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count, int quality, int still_only) {   // EMU NATIVE: quality = EmuFlow Quality MAX, 0 = Cold; still_only = luma level 0 + still mask only (smart savings still pause)
+    quality = c->quality;   // the chain's own state wins: a toggle landing mid-frame rebuilds next frame, never dispatches refine on a Cold chain
     unsigned slot = (unsigned)(count % FG_SLOTS);
     barrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT,
             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
@@ -384,7 +383,7 @@ void fg_chain_shared(fg_chain *c, VkCommandBuffer cb, uint64_t count, int qualit
         fimg *src = l == 0 ? c->frames[slot] : c->luma[slot][l - 1];
         fimg *dst = c->luma[slot][l];
         if (l) cbar(cb);
-        fpush pc = {(int32_t)src->ext.width, (int32_t)src->ext.height, (int32_t)dst->ext.width, (int32_t)dst->ext.height, l == 0 ? (c->quality == 1 ? 2 : c->quality == 2 ? 3 : 0) : 1};
+        fpush pc = {(int32_t)src->ext.width, (int32_t)src->ext.height, (int32_t)dst->ext.width, (int32_t)dst->ext.height, l == 0 ? (c->quality ? 2 : 0) : 1};
         vk.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->luma_pass.pipe);
         vk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->luma_pass.pl, 0, 1, &c->luma_sets[l][slot], 0, NULL);
         vk.vkCmdPushConstants(cb, c->luma_pass.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
@@ -478,7 +477,7 @@ void fg_chain_generate(fg_chain *c, VkCommandBuffer cb, uint64_t count, size_t n
     fpush_generate pc = {(int32_t)c->ext.width, (int32_t)c->ext.height,
                          (int32_t)c->motion[0]->ext.width, (int32_t)c->motion[0]->ext.height,
                          (float)(gen + 1) / (float)(ngen + 1), 0.03f, 0.10f, fg_ghost(),
-                         c->quality == 1 ? 8 : c->quality == 2 ? 32 : 16, c->quality == 1 ? 2.0f : c->quality == 2 ? 8.0f : 4.0f};
+                         c->quality ? 8 : 16, c->quality ? 2.0f : 4.0f};
     vk.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->gen_pass.pipe);
     vk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, c->gen_pass.pl, 0, 1, &c->gen_sets[slot][gen], 0, NULL);
     vk.vkCmdPushConstants(cb, c->gen_pass.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);

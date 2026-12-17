@@ -1,11 +1,11 @@
 """EmuFlow smart savings switch in the in-game menu (EMU NATIVE test).
 
-Still pause, movie pause and autoflow, adapted from Banana Native's LSFG
-controls via 3decker-NX to EmuFlow: still is read from EmuFlow's own still
-mask (delayed readback, no stall), movie from the host's dm_movie_playing
-signal, and autoflow drops EmuFlow one flow tier (Quality MAX half -> Cold
-quarter -> eighth) under sustained GPU busy and restores it after a long
-calm. On by default in this test; off is the A/B. The decision math is pure
+Still pause and movie pause, adapted from Banana Native's LSFG controls via
+3decker-NX to EmuFlow: still is read from EmuFlow's own still mask (delayed
+readback, no stall), movie from the host's dm_movie_playing signal. Autoflow
+was removed 2026-12-17 (tier drops at 35% GPU busy cost smoothness in normal
+gameplay); the player's Quality MAX / Cold tier is never touched. On by
+default in this test; off is the A/B. The decision math is pure
 (fg_smart.h) and is compiled and checked here without a GPU.
 """
 import subprocess
@@ -39,21 +39,6 @@ int main(void) {
     for (int i = 0; i < 30; i++) assert(!fg_smart_still(&s, 0.98));
     for (int i = 0; i < 30; i++) { assert(!fg_smart_still(&s, 1.0)); assert(!fg_smart_still(&s, 0.98)); }
     assert(!s.still_paused);
-    // Autoflow: busy must hold 2 s to drop, calm must hold 10 s to restore,
-    // and a brief spike or dip changes nothing (no chain-rebuild flapping)
-    assert(!fg_smart_autoflow(&s, 0.50, 100.0));
-    assert(!fg_smart_autoflow(&s, 0.50, 101.0));
-    assert(!fg_smart_autoflow(&s, 0.10, 101.5));   // spike over: timer resets
-    assert(!fg_smart_autoflow(&s, 0.50, 102.0));
-    assert(fg_smart_autoflow(&s, 0.50, 104.0) && s.flow_low);
-    assert(!fg_smart_autoflow(&s, 0.10, 105.0));
-    assert(!fg_smart_autoflow(&s, 0.30, 114.0));   // not calm enough: resets
-    assert(!fg_smart_autoflow(&s, 0.10, 115.0));
-    assert(fg_smart_autoflow(&s, 0.10, 125.0) && !s.flow_low);
-    assert(!fg_smart_autoflow(&s, -1.0, 200.0));   // no measurement: no change
-    // Tiers: MAX half -> Cold quarter -> eighth, and back
-    assert(fg_smart_tier(1, 0) == 1 && fg_smart_tier(1, 1) == 0);
-    assert(fg_smart_tier(0, 0) == 0 && fg_smart_tier(0, 1) == 2);
     puts("fg_smart ok");
     return 0;
 }
@@ -78,7 +63,7 @@ class EmuFlowSmart(unittest.TestCase):
 
     def test_in_game_switch_live(self):
         rows = (JAVA / "dev/nxnative/android/Lsfg.java").read_text()
-        self.assertIn('"Smart savings (still, movie, auto flow)"', rows)
+        self.assertIn('"Smart savings (still, movie)"', rows)
         self.assertIn("Prefs.fgSmart(c, v)", rows)
         self.assertIn("Native.frameGenSmartSet(v)", rows)
 
@@ -88,19 +73,18 @@ class EmuFlowSmart(unittest.TestCase):
         fg = (REPO / "dm/gfx/vk_android/vka_framegen.c").read_text()
         self.assertIn("nxhost_framegen_smart_set", fg)
         self.assertIn('getenv("DM_FG_SMART")', fg)
-        # Still from the delayed mask readback, movie from the host signal,
-        # autoflow from total GPU busy; every pause logs for the session log
+        # Still from the delayed mask readback, movie from the host signal;
+        # every pause logs for the session log. No autoflow: smart savings
+        # must never drop the player's flow tier
         self.assertIn("smart_rb_read", fg)
         self.assertIn("dm_movie_playing()", fg)
-        self.assertIn("smart_gpu_frac", fg)
         self.assertIn("smart savings still", fg)
         self.assertIn("smart savings movie", fg)
-        self.assertIn("smart savings autoflow", fg)
         self.assertIn("still diagnostic: max", fg)
+        self.assertNotIn("fg_smart_autoflow", fg)
+        self.assertNotIn("flow_low", fg)
         chain = (REPO / "dm/gfx/vk_android/fg/fg_chain.c").read_text()
-        # The eighth tier: eighth-resolution pyramid, 32px blocks, 8px steps
-        self.assertIn("(ext.width + 7) >> 3", chain)
-        self.assertIn("c->quality == 2 ? 32 : 16", chain)
+        self.assertNotIn("(ext.width + 7) >> 3", chain)   # no eighth tier
         # Still-only shared: luma level 0 + still mask, no search
         self.assertIn("still_only ? 1 : FG_LEVELS", chain)
         self.assertIn("!still_only && l >= 0", chain)

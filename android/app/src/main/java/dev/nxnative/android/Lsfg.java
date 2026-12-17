@@ -167,12 +167,12 @@ final class Lsfg {
         emuflowOnly.addView(qualityNote);
         // EmuFlow smart savings (EMU NATIVE test), with the other EmuFlow choices: on by default in this test, off is the A/B; live, kept for next starts
         CheckBox smart = new CheckBox(c);
-        smart.setText("Smart savings (still, movie, auto flow)");
+        smart.setText("Smart savings (still, movie)");
         smart.setChecked(Prefs.fgSmart(c));
         smart.setOnCheckedChangeListener((b, v) -> { Prefs.fgSmart(c, v); try { Native.frameGenSmartSet(v); } catch (UnsatisfiedLinkError e) {} });
         emuflowOnly.addView(smart);
         TextView smartNote = new TextView(c);
-        smartNote.setText("Saves GPU and heat when generating buys nothing: a still picture pauses generation and the motion search, a playing movie pauses generation, and when the GPU stays busy EmuFlow drops one flow tier (Quality MAX to Cold, Cold to a coarser flow) until a long calm restores it. Applies at once.");
+        smartNote.setText("Saves GPU and heat when generating buys nothing: a still picture pauses generation and the motion search, a playing movie pauses generation. Your Quality MAX / Cold choice is never changed. Applies at once.");
         smartNote.setTextSize(12);
         emuflowOnly.addView(smartNote);
         opts.addView(emuflowOnly);

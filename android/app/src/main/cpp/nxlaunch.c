@@ -576,7 +576,7 @@ JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_frameGenEngine(JNIEnv *e
 JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_frameGenQualitySet(JNIEnv *env, jclass cls, jboolean quality) {
     (void)env; (void)cls; if (nxhost_framegen_quality_set) nxhost_framegen_quality_set(quality);
 }
-// EmuFlow smart savings (nxhost_framegen_smart_set): still/movie pause and autoflow, live on the next frame
+// EmuFlow smart savings (nxhost_framegen_smart_set): still/movie pause, live on the next frame
 JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_frameGenSmartSet(JNIEnv *env, jclass cls, jboolean smart) {
     (void)env; (void)cls; if (nxhost_framegen_smart_set) nxhost_framegen_smart_set(smart);
 }

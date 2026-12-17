@@ -18,9 +18,8 @@ typedef struct { VkImage img; VkExtent2D ext; VkFormat fmt; const char *name; } 
 // The chain for frames of extent ext (RGBA8 UNORM inputs); outs[g] are the images generation g writes (storage, RGBA8).
 // quality: 1 EmuFlow Quality MAX (half-resolution luma pyramid, exhaustive coarse search, refine + median +
 // penalties + subpixel: the most motion quality this chain can do, GPU cost be damned), 0 Cold (quarter-resolution
-// pyramid, predictor search with early-outs, the cheap phone-first chain), 2 smart savings autoflow low
-// (eighth-resolution pyramid, Cold's search: the tier autoflow drops to while the GPU is busy). The pyramid
-// size is baked into the chain's images, so toggling Quality rebuilds the chain (vka_framegen.c), one hitch
+// pyramid, predictor search with early-outs, the cheap phone-first chain). The pyramid size is baked into
+// the chain's images, so toggling Quality rebuilds the chain (vka_framegen.c), one hitch in the in-game menu
 fg_chain *fg_chain_new(VkExtent2D ext, VkImage outs[FG_MAX_GENERATIONS], VkImageView out_views[FG_MAX_GENERATIONS], int quality);
 void fg_chain_free(fg_chain *c);   // the GPU must be done with it
 VkImage fg_chain_input(fg_chain *c, uint64_t count);   // the image game frame count is copied into (GENERAL layout)
