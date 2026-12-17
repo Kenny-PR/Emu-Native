@@ -126,7 +126,7 @@ public final class ThemeParts {
             EnumMap<Part, Boolean> cap = new EnumMap<>(Part.class);
             boolean see = material != Material.SOLID;
             m.put(Part.CARD, material);
-            m.put(Part.TOPBAR, material);
+            m.put(Part.TOPBAR, Material.SOLID);   // EMU NATIVE: the strip under the status bar blends into the ground, never a glass slab with a rim (Kenjiro, 2026-12-17: the bar on top looked weird)
             m.put(Part.INNER, see ? Material.FROST : Material.SOLID);
             m.put(Part.TILE, see ? Material.FROST : Material.SOLID);
             m.put(Part.BUTTON, see ? Material.FROST : Material.SOLID);
@@ -225,11 +225,16 @@ public final class ThemeParts {
         return new RippleDrawable(ColorStateList.valueOf(l.press), shape, mask);
     }
 
-    /** A plain colour on a view as a part (the page's top strip): as built, setBackgroundColor; else the part's surface over the whole view */
+    /** A plain colour on a view as a part (the page's top strip): as built, setBackgroundColor; else the part's surface over the whole view.
+     *  EMU NATIVE: the top strip fades into the ground below it instead of ending in a hard line under the clock, in every look */
     public static void paint(android.view.View v, Part p, int color) {
         Context c = v.getContext();
         Look l = look(c);
-        if (l.built || l.of(p) == Material.SOLID) v.setBackgroundColor(color);
+        if (p == Part.TOPBAR) {
+            GradientDrawable fade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] {color, color, color & 0x00FFFFFF});
+            v.setBackground(fade);   // solid over the clock, gone by its lower edge: no line where the strip ends
+        } else if (l.built || l.of(p) == Material.SOLID) v.setBackgroundColor(color);
         else v.setBackground(made(c, l, p, color, 0, 0, 0));
     }
 
