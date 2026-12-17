@@ -9,7 +9,7 @@ name: emunative-apk
 
 on:
   push:
-    branches: [emunative-rebrand]
+    branches: [emunative-rebrand, emuflow-smart-savings-test]   # EMU NATIVE test branch only: build on push (revert before any merge)
   workflow_dispatch:
     inputs:
       games:
