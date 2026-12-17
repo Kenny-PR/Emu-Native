@@ -7,6 +7,7 @@ import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PathMeasure;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -137,6 +138,67 @@ final class CoverMarks {
         Paint p = new Paint();
         p.setColorFilter(new ColorMatrixColorFilter(m));
         tile.setLayerType(View.LAYER_TYPE_HARDWARE, p);
+    }
+
+    /** A building cover's art: mostly grey at the start, its colour coming back as the percent grows (SwitchU batch test) */
+    static void buildingTint(View tile, int percent) {
+        float t = Math.max(0, Math.min(100, percent)) / 100f;
+        ColorMatrix m = new ColorMatrix();
+        m.setSaturation(0.12f + 0.88f * t);
+        ColorMatrix dark = new ColorMatrix();
+        float v = 0.72f + 0.28f * t;
+        dark.setScale(v, v, v, 1f);
+        m.postConcat(dark);
+        Paint p = new Paint();
+        p.setColorFilter(new ColorMatrixColorFilter(m));
+        tile.setLayerType(View.LAYER_TYPE_HARDWARE, p);
+    }
+
+    /**
+     * The build's progress on the cover's own edge (SwitchU batch test): a banana line that walks the rounded
+     * border as the percent grows, over a faint track, so the cover itself says how far the build is.
+     */
+    static final class ProgressRing extends View {
+        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path full = new Path(), part = new Path();
+        private final RectF r = new RectF();
+        private final float radius, inset;
+        private int percent;
+
+        ProgressRing(Context c, int percent, float radiusPx) {
+            super(c);
+            radius = radiusPx;
+            inset = PUi.dp(c, 2.5f);
+            track.setStyle(Paint.Style.STROKE);
+            track.setStrokeWidth(PUi.dp(c, 3));
+            track.setColor((PUi.col(c, R.color.bn_banana) & 0x00FFFFFF) | 0x40000000);
+            line.setStyle(Paint.Style.STROKE);
+            line.setStrokeWidth(PUi.dp(c, 3));
+            line.setStrokeCap(Paint.Cap.ROUND);
+            line.setColor(PUi.col(c, R.color.bn_banana));
+            this.percent = Math.max(0, Math.min(100, percent));
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        void percent(int p) {
+            p = Math.max(0, Math.min(100, p));
+            if (p == percent) return;
+            percent = p;
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            r.set(inset, inset, w - inset, h - inset);
+            full.reset();
+            full.addRoundRect(r, Math.max(0, radius - inset), Math.max(0, radius - inset), Path.Direction.CW);
+            c.drawPath(full, track);
+            if (percent <= 0) return;
+            PathMeasure m = new PathMeasure(full, false);
+            part.reset();
+            if (m.getSegment(0, m.getLength() * percent / 100f, part, true)) c.drawPath(part, line);
+        }
     }
 
     // ---- The building pill ----

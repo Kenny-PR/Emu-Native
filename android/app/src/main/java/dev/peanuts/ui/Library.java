@@ -196,6 +196,8 @@ public final class Library {
     private ProgressBar buildBar;
     // the building game's cover parts (null when they do not show: the Building filter shows the card instead)
     private CoverMarks.BuildPill coverPill;   // the running build's pill: its percent is written in place
+    private CoverMarks.ProgressRing coverRing;   // SwitchU batch test: the running build's progress on its cover's edge
+    private View coverTile;                   // SwitchU batch test: that cover's art, its colour coming back with the percent
     private View coverMark;                   // the building cover's mark, whatever it is (it shakes when the build stops)
     private TextView coverWords;              // Compact's words for it
     private TextView factsBuild;              // the large cover's line for it (Row, Carousel)
@@ -247,7 +249,7 @@ public final class Library {
             if (b == null || b.id != id) return;
             boolean stepChanged = !step.equals(b.step);
             b.step = step; b.percent = percent; b.detail = detail == null ? "" : detail;
-            if (stepChanged || (buildStatus == null && coverPill == null && coverWords == null && factsBuild == null) || box == null) render(); else updateBuildCard(b, false);
+            if (stepChanged || (buildStatus == null && coverPill == null && coverRing == null && coverWords == null && factsBuild == null) || box == null) render(); else updateBuildCard(b, false);
         }
         @Override public void done(boolean ok, String message, String code) {
             Build b = build;
@@ -264,6 +266,8 @@ public final class Library {
                     // Ready games waits until that was seen
                     if (coverWords != null) { coverWords.setText("Ready"); coverWords.setTextColor(PUi.col(a, R.color.bn_leaf)); }
                     if (factsBuild != null) { factsBuild.setText("Ready"); factsBuild.setTextColor(PUi.col(a, R.color.bn_leaf)); }
+                    if (coverRing != null) coverRing.percent(100);
+                    if (coverTile != null) CoverMarks.buildingTint(coverTile, 100);
                     if (pill != null) { pill.percent(100); pill.finish(() -> Motion.pop(tile)); } else Motion.pop(tile);
                     UI.postDelayed(() -> { if (build == b) build = null; if (current == Library.this) scan(); }, 400);
                 } else {
@@ -1389,7 +1393,7 @@ public final class Library {
             Motion.clear();
             if (lazy != null) { lazy.stop(); lazy = null; }
             tiles.clear(); keyed.clear(); coverOf.clear(); gridPos.clear(); showNow = Collections.emptyList(); shown = null; lastCells = 0; hadNote = false;
-            paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; firstCover = null;
+            paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; coverRing = null; coverTile = null; firstCover = null;
             stageBox(false);   // and what Home floats over its page: the name bar, the letter rail, the header's and the dock's buttons
             HomeDock.nameBar(frame(), null, null, null);
             LetterRail.show(frame(), null, 0, 0, null);
@@ -1471,7 +1475,7 @@ public final class Library {
         lostKey = null; restoreKey = null;   // the removal above is not a focus lost to restore at the next rebuild
         buildStatus = null; buildBody = null; buildPct = null; buildBar = null; buildGoOn = null; coverPill = null; coverMark = null; coverWords = null; factsBuild = null;
         firstCover = null;
-        shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null;
+        shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; coverRing = null; coverTile = null;
         stageBox(false);   // shelf() takes the window's height for Row and Carousel again
         HomeDock.nameBar(frame(), null, null, null);
         if (ondeviceCard != null && ondeviceCard.getParent() instanceof ViewGroup) ((ViewGroup) ondeviceCard.getParent()).removeView(ondeviceCard);
@@ -2325,6 +2329,12 @@ public final class Library {
             View m = mark(k, CoverMarks.size(coverDp));
             if (m != null) cover.addView(m);
         }
+        if (k.ownBuild && !k.stopped) {   // SwitchU batch test: progress on the cover's edge, colour returning as it builds
+            CoverMarks.buildingTint(tile, Math.max(0, b.percent));
+            coverTile = tile;
+            coverRing = new CoverMarks.ProgressRing(a, Math.max(0, b.percent), PUi.dp(a, 16));
+            cover.addView(coverRing, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, coverDp)));
+        }
         k.fresh = isNew(r);
         if (k.fresh && marks) cover.addView(CoverMarks.newPill(a, CoverMarks.size(coverDp), k.letter));
         if (crackFor == k && crackMark != null) {   // its build ended in front of the player: the peanut cracks open on the cover, then the check pops in
@@ -2408,6 +2418,11 @@ public final class Library {
             if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_Y) {
                 Haptics.play(x, Haptics.Word.HEAVY);
                 k.second().run();
+                return true;
+            }
+            if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_X) {   // SwitchU batch test: X is Details
+                Haptics.play(x, Haptics.Word.CLICK);
+                k.hold.run();
                 return true;
             }
             return shoulders.onKey(x, code, ev);
@@ -2699,6 +2714,11 @@ public final class Library {
                 ks.get(sh.chosen()).second().run();
                 return true;
             }
+            if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_X) {   // SwitchU batch test: X is Details
+                Haptics.play(v, Haptics.Word.CLICK);
+                ks.get(sh.chosen()).hold.run();
+                return true;
+            }
             return shoulders.onKey(v, code, ev);
         });
         facts = new LinearLayout(a);
@@ -2796,6 +2816,11 @@ public final class Library {
             if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_Y) {
                 Haptics.play(v, Haptics.Word.HEAVY);
                 ks.get(sh.chosen()).second().run();
+                return true;
+            }
+            if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_X) {   // SwitchU batch test: X is Details
+                Haptics.play(v, Haptics.Word.CLICK);
+                ks.get(sh.chosen()).hold.run();
                 return true;
             }
             return shoulders.onKey(v, code, ev);
@@ -2912,7 +2937,8 @@ public final class Library {
         if (heroScrim != null && heroScrim.getParent() instanceof ViewGroup) ((ViewGroup) heroScrim.getParent()).removeView(heroScrim);
         if (heroPills != null && heroPills.getParent() instanceof ViewGroup) ((ViewGroup) heroPills.getParent()).removeView(heroPills);
         heroScrim = null; heroPills = null;
-        GradientDrawable scrim = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x00000000, 0x00000000, 0xB3000000});
+        GradientDrawable scrim = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x2E14082E, 0x00000000, 0x4014082E, 0xCC0D0520});   // SwitchU batch test: a violet veil, top and bottom, so the art melts into Home and the pills read
+        scrim.setColors(new int[] {0x2E14082E, 0x00000000, 0x4014082E, 0xCC0D0520}, new float[] {0f, 0.38f, 0.78f, 1f});
         View s = new View(a);
         s.setBackground(scrim);
         s.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -3115,8 +3141,10 @@ public final class Library {
     }
 
     /** The key bar: a key's glyph and its word, the way a console's footer names them; a finger can tap it too */
-    private void keyHint(String key, String word, Runnable r, boolean heavy) {
-        if (keyBar == null || word == null || r == null) return;
+    private void keyHint(String key, String word, Runnable r, boolean heavy) { keyHintInto(keyBar, key, word, r, heavy); }
+
+    private void keyHintInto(LinearLayout bar, String key, String word, Runnable r, boolean heavy) {
+        if (bar == null || word == null || r == null) return;
         LinearLayout h = PUi.row(a);
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(PUi.dp(a, 10), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
@@ -3131,7 +3159,7 @@ public final class Library {
         h.setOnClickListener(v -> { Haptics.play(v, heavy ? Haptics.Word.HEAVY : Haptics.Word.CLICK); r.run(); });
         h.setFocusable(false);   // the strip has the controller: these are its keys
         h.setContentDescription(word);
-        keyBar.addView(h, PUi.wrap());
+        bar.addView(h, PUi.wrap());
     }
 
     /** The strip's covers show to the window's edges: its parents up to the page's scroll view do not cut them at the gutter */
@@ -3156,10 +3184,11 @@ public final class Library {
         facts.setGravity(along);
         String p = k.primaryLabel(), q = k.secondLabel();
         Runnable primary = k.tap, second = k.secondAction();
-        if (keyBar != null) {   // the console's footer: what A and Y do for this game
+        if (keyBar != null) {   // the console's footer: what A, X and Y do for this game (SwitchU batch test: X is Details, Y only when it differs)
             keyBar.removeAllViews();
             keyHint("A", p, primary, k.plays);
-            keyHint("Y", q, second, false);
+            keyHint("X", "Details", k.hold, false);
+            if (q != null && !"Game page".equals(q)) keyHint("Y", q, second, false);
         }
         TextView n = PUi.text(a, k.name, upright ? 24 : dual ? 18 : 21, R.color.bn_text, 800);
         n.setMaxLines(upright ? 2 : 1);   // a wide screen's stage keeps its height whatever the name
@@ -3232,6 +3261,19 @@ public final class Library {
                 ((Button) qb).setMinHeight(PUi.dp(a, 56));
                 facts.addView(PUi.pair(a, pb, qb), blp);
             } else facts.addView(pb != null ? pb : qb, blp);
+            if (Pads.connected(a)) {   // SwitchU batch test: a controller on a phone upright gets the console hints too, a glass row under the buttons; touch alone never sees it
+                LinearLayout hints = PUi.row(a);
+                hints.setGravity(Gravity.CENTER_VERTICAL | Gravity.CENTER_HORIZONTAL);
+                hints.setBackground(PUi.glass(a, 999));
+                hints.setPadding(PUi.dp(a, 6), PUi.dp(a, 2), PUi.dp(a, 6), PUi.dp(a, 2));
+                keyHintInto(hints, "A", p, primary, k.plays);
+                keyHintInto(hints, "X", "Details", k.hold, false);
+                if (q != null && !"Game page".equals(q)) keyHintInto(hints, "Y", q, second, false);
+                LinearLayout.LayoutParams hlp = PUi.wrap();
+                hlp.gravity = Gravity.CENTER_HORIZONTAL;
+                hlp.topMargin = PUi.dp(a, 10);
+                facts.addView(hints, hlp);
+            }
             return;
         }
         // a wide screen on its own without a controller: Play and Game page as buttons, under the large cover in Row (its facts stand beside it), on the
@@ -3799,6 +3841,8 @@ public final class Library {
     /** The build's state into the card and the cover that show it; fresh: the views were just built (a bar shows its value as it is, later values animate their fill) */
     private void updateBuildCard(Build b, boolean fresh) {
         if (coverPill != null && !b.failed) coverPill.percent(b.percent);   // the building cover's pill, Compact's words and the large cover's line (the Building filter not chosen)
+        if (coverRing != null && !b.failed) coverRing.percent(b.percent);   // SwitchU batch test: the edge ring and the art's colour follow in place
+        if (coverTile != null && !b.failed) CoverMarks.buildingTint(coverTile, b.percent);
         for (TextView w : new TextView[] {coverWords, factsBuild}) {
             if (w == null) continue;
             w.setText(b.failed ? "Build stopped" : PUi.joined("Building", b.percent + " %"));
