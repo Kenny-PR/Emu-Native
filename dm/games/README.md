@@ -489,7 +489,7 @@ One row per profile; the notes are each profile's `README.md`.
   |---|---|---|
   | `res_preset` | a `res_preset` id of the profile | Resolution |
   | `driver` | `system`, or a `VkDriverId` (18 Turnip, 8 Qualcomm's): an installed driver the readiness check has seen report it (the main screen's pick first), the system driver when it reports it; none: the row is left out | GPU driver |
-  | `upscaler` | `nearest`, `bilinear`, `fsr1`, `native`, `sgsr1`; with `dlss_standin`: `gsr2`, `fsr1`, `bilinear`, `fsr3` | Upscaler |
+  | `upscaler` | `nearest`, `bilinear`, `fsr1`, `native`, `sgsr1`, `emuscale`; with `dlss_standin`: `gsr2`, `fsr1`, `bilinear`, `fsr3` | Upscaler |
   | `hold60` | `on`, `off` (a game with Hold 60 fps) | Hold 60 fps |
   | `fps_cap` | `own`, `60`, `30`, `20`, `15`; a game with a frame limit (`fps_decouple`, `fps_limit`): `own`, `60`, `45`, `40`, `30`, `20` and opted-in `90`/`120` (only compatible rates) | Frame rate cap |
   | `drs` | `off`, `80` … `30` (a game with `drs_ctl`) | Dynamic resolution |

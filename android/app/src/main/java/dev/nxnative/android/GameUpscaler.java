@@ -13,7 +13,7 @@ import java.util.List;
 
 /**
  * The Upscaler: what runs in place of a game's own neural upscaler, and how the window is scaled to the screen (Nintendo's NDSR, emulated and slow on phones: DM_VK_NDSR, DM_VK_NDSR_SHARP in dm/gfx/vk_android/vka_draw.c), per game:
- * a nearest-neighbour or bilinear stretch, FSR 1 (the default, with RCAS at AMD's default sharpness), Qualcomm's Snapdragon Game Super Resolution 1 (one pass, its own sharpening), or the game's network itself ("Native"). Set in Game settings and live in the in-game panel, sent to the
+ * a nearest-neighbour or bilinear stretch, FSR 1 (with RCAS at AMD's default sharpness), Qualcomm's Snapdragon Game Super Resolution 1 (the default, one pass, its own sharpening), the game's network itself ("Native"), or EmuScale (EMU NATIVE, phase 1 test: this fork's own present upscaler, one fused fast-bicubic pass with halo-clamped sharpening at the sharpness stops; a game's internal network still runs SGSR 1, the fallback). Set in Game settings and live in the in-game panel, sent to the
  * running game as lines of its live control file (DM_CTL) as the in-game panel's other live settings do. For a game whose DLSS runs on the host's GSR2 stand-in (Prefs.dlssGame),
  * the Upscaler row offers the stand-in's modes instead (dlss_mode: DM_VK_DLSS), with its Motion clarity and Temporal sharpness sliders (DlssTune, StepSlider; DM_VK_GSR2_CLARITY,
  * DM_VK_DLSS_SHARP); the stored ndsr_choice2 then drives the present's scaling alone, without DM_VK_NDSR (DlssTune's rule)
@@ -21,12 +21,16 @@ import java.util.List;
 final class GameUpscaler {
     private GameUpscaler() {}
 
-    /** The choices in the order shown, and each one's DM_VK_NDSR value (3 nearest-neighbour blit, 1 bilinear blit, 2 FSR 1, 0 the game's network, 4 Qualcomm's SGSR 1).
+    /** The choices in the order shown, and each one's DM_VK_NDSR value (3 nearest-neighbour blit, 1 bilinear blit, 2 FSR 1, 0 the game's network, 4 Qualcomm's SGSR 1;
+     *  EmuScale, appended last, is a present upscaler in phase 1, so a game's internal network still runs 4, SGSR 1, its fallback).
      *  New choices go at the end: the stored choice is an index into this list */
-    static final String[] MODES = {"Nearest neighbor (fastest, blocky)", "Bilinear (fastest, softest)", "FSR 1 (sharp, fast; too bright on Qualcomm's driver in some games)", "Native (sharpest, slowest)", "SGSR 1 (sharp, fast, one pass)"};
-    static final int[] NDSR = {3, 1, 2, 0, 4};
+    static final String[] MODES = {"Nearest neighbor (fastest, blocky)", "Bilinear (fastest, softest)", "FSR 1 (sharp, fast; too bright on Qualcomm's driver in some games)", "Native (sharpest, slowest)", "SGSR 1 (sharp, fast, one pass)", "EmuScale (test, sharp, fast, one pass)"};
+    static final int[] NDSR = {3, 1, 2, 0, 4, 4};
     static final int MODE_DEFAULT = 4;   // SGSR 1 (FSR 1 is too bright on Qualcomm's driver in Ocarina of Time: open, peanuts-docs/reference/shaders.md)
-    static final int MODE_FSR = 2;
+    static final int MODE_FSR = 2, MODE_SGSR = 4, MODE_EMUSCALE = 5;
+    /** Whether the sharpness stops apply to a choice: FSR 1's RCAS, and EmuScale's halo-clamped sharpening (the same stops) */
+    static boolean showsSharp(int m) { return m == MODE_FSR || m == MODE_EMUSCALE; }
+    static String sharpTitle(int m) { return m == MODE_EMUSCALE ? "Sharpness" : "FSR sharpness"; }
     /** RCAS sharpness in stops (0 the strongest, each stop halves it); below 0: no RCAS */
     static final float[] SHARPS = {-1f, 1f, 0.5f, 0.25f, 0f};
     static final String[] SHARP_NAMES = {"Off", "Softer", "Soft", "Default", "Max"};
@@ -87,13 +91,16 @@ final class GameUpscaler {
      * The host's switches for a run (env.txt lines come after these and win). One choice for every scaling step: the game's internal upscaler (DM_VK_NDSR) and the
      * present's scaling of the window to the screen (only when the window is smaller): FSR 1 there too with the same sharpness (DM_VK_FSR; its RCAS pass also places and turns
      * the picture, so "Off" is RCAS at strength 0: no sharpening), nearest neighbor as nearest filtering (DM_VK_PRESENT_NEAREST), SGSR 1 as SGSR 1 (PEANUTS: DM_VK_PRESENT_SGSR, its own
-     * sharpening: the sharpness rows do not apply), bilinear otherwise (Native has no counterpart there)
+     * sharpening: the sharpness rows do not apply), EmuScale as EmuScale (EMU NATIVE: DM_VK_PRESENT_EMUSCALE, sharpening at the same stops, sent as DM_VK_FSR_SHARP; where its
+     * pipeline cannot be made the present falls back to SGSR 1), bilinear otherwise (Native has no counterpart there). Every present switch is sent every time, so a live
+     * change away from a choice turns its step off
      */
     static List<String> lines(Context c, String titleId) {
         int m = mode(c, titleId); float s = sharp(c, titleId);
         if (Prefs.dlssGame(titleId)) return DlssTune.lines(dlssMode(c, titleId), clarity(c, titleId), dlssSharp(c, titleId), m, s);   // the stand-in's row; the stored choice: the present alone
         return java.util.Arrays.asList("DM_VK_NDSR=" + NDSR[m], "DM_VK_NDSR_SHARP=" + s, "DM_VK_FSR=" + (m == MODE_FSR ? 1 : 0), "DM_VK_FSR_SHARP=" + s,
-                                       "DM_VK_PRESENT_NEAREST=" + (NDSR[m] == 3 ? 1 : 0), "DM_VK_PRESENT_SGSR=" + (NDSR[m] == 4 ? 1 : 0));   // PEANUTS: SGSR 1 at the present too
+                                       "DM_VK_PRESENT_NEAREST=" + (m == 0 ? 1 : 0), "DM_VK_PRESENT_SGSR=" + (m == MODE_SGSR ? 1 : 0),   // PEANUTS: SGSR 1 at the present too
+                                       "DM_VK_PRESENT_EMUSCALE=" + (m == MODE_EMUSCALE ? 1 : 0));   // EMU NATIVE: EmuScale at the present (phase 1)
     }
     static void env(Context c, String titleId, List<String> env) { env.addAll(lines(c, titleId)); }
 
@@ -117,7 +124,7 @@ final class GameUpscaler {
         return st != 0 || Prefs.of(c).getBoolean(k, false);
     }
 
-    /** The in-game panel's rows: the upscaler, and FSR's sharpness while FSR 1 is the choice; each applied at once (the same per-game choice as Game settings › Upscaler). A game on the DLSS stand-in gets dlssRows instead */
+    /** The in-game panel's rows: the upscaler, and the sharpness while FSR 1 or EmuScale is the choice; each applied at once (the same per-game choice as Game settings › Upscaler). A game on the DLSS stand-in gets dlssRows instead */
     static void rows(Context c, String titleId, LinearLayout box) {
         if (Prefs.dlssGame(titleId)) { dlssRows(c, titleId, box); return; }
         TextView head = new TextView(c);
@@ -127,13 +134,13 @@ final class GameUpscaler {
         RadioGroup g = new RadioGroup(c);
         for (int i = 0; i < MODES.length; i++) { RadioButton b = new RadioButton(c); b.setText(MODES[i]); b.setId(3100 + i); g.addView(b); if (i == mode(c, titleId)) b.setChecked(true); }
         box.addView(g);
-        TextView l = new TextView(c); l.setText("FSR sharpness"); box.addView(l);
+        TextView l = new TextView(c); l.setText(sharpTitle(mode(c, titleId))); box.addView(l);
         RadioGroup s = new RadioGroup(c);
         s.setOrientation(LinearLayout.HORIZONTAL);
         for (int i = 0; i < SHARPS.length; i++) { RadioButton b = new RadioButton(c); b.setText(SHARP_NAMES[i]); b.setId(3200 + i); s.addView(b); if (SHARPS[i] == sharp(c, titleId)) b.setChecked(true); }
         s.setOnCheckedChangeListener((gr, id) -> sharp(c, titleId, SHARPS[id - 3200]));
         box.addView(s);
-        Runnable shown = () -> { int v = mode(c, titleId) == MODE_FSR ? android.view.View.VISIBLE : android.view.View.GONE; l.setVisibility(v); s.setVisibility(v); };
+        Runnable shown = () -> { int m = mode(c, titleId), v = showsSharp(m) ? android.view.View.VISIBLE : android.view.View.GONE; l.setText(sharpTitle(m)); l.setVisibility(v); s.setVisibility(v); };
         shown.run();
         g.setOnCheckedChangeListener((gr, id) -> { mode(c, titleId, id - 3100); shown.run(); });
     }

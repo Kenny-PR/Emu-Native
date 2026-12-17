@@ -16,6 +16,7 @@
 #include "vka_present_fsr.h"
 #include "vka_present_crt.h"   // PEANUTS: the CRT look
 #include "vka_present_sgsr.h"  // PEANUTS: SGSR 1 as the present's scaling step
+#include "vka_present_emuscale.h"  // EMU NATIVE: EmuScale, this fork's own present upscaler (phase 1 test)
 #if __has_include("game_profile.h")
 #include "game_profile.h"
 #endif
@@ -271,7 +272,9 @@ static void rot_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, 
 static struct { int state; VkFormat fmt; VkPipeline easu, rcas, easu_sc; VkPipelineLayout lay; VkDescriptorSetLayout dsl; VkDescriptorPool pool; VkDescriptorSet set[NFRAME][2]; VkSampler samp;
                 VkImage mid[NFRAME]; VkDeviceMemory mem[NFRAME]; VkImageView view[NFRAME]; uint32_t mw[NFRAME], mh[NFRAME]; } g_fsr;
 static int g_sgsr_failed;   // PEANUTS: SGSR 1's pipeline could not be made (sgsr_ready): DM_VK_PRESENT_SGSR then falls back to FSR 1, the upscale the SGSR 1 choice had before
-static int fsr_wanted(void) { return VKA_ENV("DM_VK_FSR", 0) != 0 || (g_sgsr_failed && VKA_ENV("DM_VK_PRESENT_SGSR", 0) != 0); }   // PEANUTS: the fallback
+static int g_emuscale_failed;   // EMU NATIVE: EmuScale's pipeline could not be made (emuscale_ready): DM_VK_PRESENT_EMUSCALE then falls back to SGSR 1, and to FSR 1 if that fails too
+static int emuscale_wanted(void) { return VKA_ENV("DM_VK_PRESENT_EMUSCALE", 0) != 0; }   // EMU NATIVE: live, the launcher's Upscaler "EmuScale"
+static int fsr_wanted(void) { return VKA_ENV("DM_VK_FSR", 0) != 0 || (g_sgsr_failed && (VKA_ENV("DM_VK_PRESENT_SGSR", 0) != 0 || emuscale_wanted())); }   // PEANUTS: the fallback (EMU NATIVE: EmuScale's too)
 static VkPipeline fsr_pipe_lay(const uint32_t *frag, size_t fsize, VkFormat fmt, VkPipelineLayout lay, const char *what);
 #define fsr_pipe(frag, fsize, fmt) fsr_pipe_lay(frag, fsize, fmt, g_fsr.lay, "FSR")
 // A covering-triangle pipeline (fsr.vert) with one fragment shader that writes its target as it is, for the layout lay (the FSR passes, the CRT look). PEANUTS: lay and what
@@ -585,6 +588,65 @@ static int sgsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, 
     float f[14] = {(float)dw, (float)dh, uv[0], uv[1], uv[2], uv[3], 1.0f / tw, 1.0f / th, tw, th, 0, 0, 0, 0};
     memcpy(&pc[6], f, sizeof f);
     onepass_draw(cb, idx, g_sgp.pipe, g_sgp.lay, g_sgp.set[k], pc, sizeof pc, &v);
+    return 1;
+}
+// ---------- EmuScale: the picture scaled up into the letterbox with this fork's own spatial upscaler (vka_present_emuscale.h, emuscale/emuscale_present.frag) ---------- EMU NATIVE
+// DM_VK_PRESENT_EMUSCALE=1 (live; the launcher's Upscaler "EmuScale", phase 1 test) replaces the blit, the rotated copy, SGSR 1 or FSR when the picture is scaled
+// up: one fused fragment pass, no intermediate image. The shader is a fast bicubic (the cubic B-spline kernel collapsed into four hardware bilinear taps) plus
+// halo-clamped luma sharpening extrapolated toward a fifth, centre bilinear sample, all mediump (fp16 on Adreno); the sharpening amount comes from the existing
+// sharpness stops (DM_VK_FSR_SHARP, live: Off below 0 is the pure bicubic, each stop down from 0 strengthens it, 1.85 at Max). Below the CRT look, above SGSR 1,
+// which is also its fallback: where this pipeline cannot be made, or the texture cannot be sampled, SGSR 1 scales the picture instead (then FSR 1, as for SGSR 1)
+static struct { int state; VkFormat fmt; VkPipeline pipe; VkPipelineLayout lay; VkDescriptorSetLayout dsl; VkDescriptorPool pool; VkDescriptorSet set[NFRAME]; VkSampler samp; } g_emusc;
+// The layout, sets and sampler once, the pipeline per swapchain format: 1 = ready. A failure is logged once and leaves SGSR 1 (the fallback)
+static int emuscale_ready(VkFormat fmt) {
+    if (g_emusc.state > 0 && g_emusc.fmt == fmt) return 1;
+    if (g_emusc.state < 0) return 0;
+    if (!g_emusc.state) {
+        if (!rk_load()) { g_emusc.state = -1; g_emuscale_failed = 1; return 0; }
+        VkDescriptorSetLayoutBinding b = {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL};
+        VkDescriptorSetLayoutCreateInfo dl = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = 1, .pBindings = &b};
+        VkPushConstantRange pc = {VK_SHADER_STAGE_FRAGMENT_BIT, 0, 20 * sizeof(uint32_t)};   // emuscale_present.frag's P: m, t, size, uv, ViewportInfo, emu
+        VkDescriptorPoolSize ps = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, NFRAME};
+        VkDescriptorPoolCreateInfo pi = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = NFRAME, .poolSizeCount = 1, .pPoolSizes = &ps};
+        VkSamplerCreateInfo si = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, .magFilter = VK_FILTER_LINEAR, .minFilter = VK_FILTER_LINEAR, .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                  .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, .maxLod = 0.25f};
+        VkResult r = vk.vkCreateDescriptorSetLayout(V.dev, &dl, NULL, &g_emusc.dsl);
+        VkPipelineLayoutCreateInfo li = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &g_emusc.dsl, .pushConstantRangeCount = 1, .pPushConstantRanges = &pc};
+        if (!r) r = rk.vkCreatePipelineLayout(V.dev, &li, NULL, &g_emusc.lay);
+        if (!r) r = vk.vkCreateDescriptorPool(V.dev, &pi, NULL, &g_emusc.pool);
+        VkDescriptorSetLayout dsls[NFRAME]; for (int i = 0; i < NFRAME; i++) dsls[i] = g_emusc.dsl;
+        VkDescriptorSetAllocateInfo ai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, .descriptorPool = g_emusc.pool, .descriptorSetCount = NFRAME, .pSetLayouts = dsls};
+        if (!r) r = vk.vkAllocateDescriptorSets(V.dev, &ai, g_emusc.set);
+        if (!r) r = vk.vkCreateSampler(V.dev, &si, NULL, &g_emusc.samp);
+        if (r) { VRED("EmuScale: descriptor set, layout or sampler: %d; SGSR 1 instead", r); g_emusc.state = -1; g_emuscale_failed = 1; return 0; }
+    }
+    if (g_emusc.pipe) { vka_queue_idle(); rk.vkDestroyPipeline(V.dev, g_emusc.pipe, NULL); g_emusc.pipe = VK_NULL_HANDLE; }   // a new swapchain format: no pass in flight
+    if (!(g_emusc.pipe = fsr_pipe_lay(vka_emuscale_present_frag, sizeof vka_emuscale_present_frag, fmt, g_emusc.lay, "EmuScale"))) { g_emusc.state = -1; g_emuscale_failed = 1; VRED("EmuScale: no pipeline: SGSR 1 instead"); return 0; }
+    g_emusc.state = 1; g_emusc.fmt = fmt;
+    VLOG("EmuScale upscale on (own, phase 1 test: fast bicubic + halo-clamped sharpening, one pass; sharpness %.2f stops)", VKA_ENVF("DM_VK_FSR_SHARP", 0.25));
+    return 1;
+}
+// The texture's crop [cx, cx + cw) x [cy, cy + ch) scaled with EmuScale into [dx, dx + dw) x [dy, dy + dh) of swapchain image idx (turned by g_pre as crt_copy), the
+// rest black. 0 = nothing recorded (the texture has no view to sample): the caller falls back to SGSR 1
+static int emuscale_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, int cx, int cy, int cw, int ch, int dx, int dy, int dw, int dh) {
+    static const VkComponentMapping swz_rb = {.r = VK_COMPONENT_SWIZZLE_B, .g = VK_COMPONENT_SWIZZLE_G, .b = VK_COMPONENT_SWIZZLE_R, .a = VK_COMPONENT_SWIZZLE_A};
+    VkImageView src = vka_view(im, g_pfmt ? g_pfmt : raw_unorm_twin(im->f.vk), VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1, vka_swap_rb() ? &swz_rb : NULL);
+    if (!src) { VRED_ONCE("EmuScale: window texture serial %llu (format %#x) has no view to sample: SGSR 1 instead", (unsigned long long)im->serial, im->d.format); return 0; }
+    vka_barrier(cb);   // the replay's writes to the window texture (earlier submissions, in submission order)
+    VkDescriptorImageInfo ii = {g_emusc.samp, src, VK_IMAGE_LAYOUT_GENERAL};
+    VkWriteDescriptorSet w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = g_emusc.set[k], .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii};
+    vk.vkUpdateDescriptorSets(V.dev, 1, &w, 0, NULL);
+    int m[6]; VkViewport v; letterbox_turn(dx, dy, dw, dh, &v, m);
+    float tw = (float)im->w, th = (float)im->h, uv[4] = {cx / tw, cy / th, cw / tw, ch / th};
+    if (vka_present_origin_ll()) { uv[1] = (cy + ch) / th; uv[3] = -uv[3]; }   // lower-left origin: the window texture is stored bottom-up (PEANUTS: vka_present_origin_ll)
+    float stops = (float)VKA_ENVF("DM_VK_FSR_SHARP", 0.25);   // the existing sharpness stops, live: below 0 Off (the pure bicubic)
+    float sharp = stops < 0 ? 0.0f : 1.85f * exp2f(-stops);   // Softer 0.93, Soft 1.31, Default 1.56, Max 1.85 (emuscale_present.frag)
+    if (sharp > 2.2f) sharp = 2.2f;
+    uint32_t pc[20];
+    memcpy(&pc[0], m, sizeof m);
+    float f[14] = {(float)dw, (float)dh, uv[0], uv[1], uv[2], uv[3], 1.0f / tw, 1.0f / th, tw, th, sharp, 0, 0, 0};
+    memcpy(&pc[6], f, sizeof f);
+    onepass_draw(cb, idx, g_emusc.pipe, g_emusc.lay, g_emusc.set[k], pc, sizeof pc, &v);
     return 1;
 }
 // PEANUTS end
@@ -1051,13 +1113,21 @@ static int present_one(const pq_item *it) {
               && (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) && g_sview[idx];
     if (crt_mode() && im && !crt) { static int told; if (!told++) VLOG("CRT wanted but not used: usage %#x, linear filter %d, attachment view %d", (unsigned)im->usage,
                                                                         (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0, g_sview[idx] != VK_NULL_HANDLE); }
-    // PEANUTS begin: SGSR 1 for a picture scaled up (sgsr_copy), on the same conditions as FSR; a texture it cannot sample keeps the present's own path
-    int sgsr = !crt && sgsr_wanted() && im && im->inited && im->aspect == VK_IMAGE_ASPECT_COLOR_BIT && im->f.kind == 0 && im->samples == 1 && (im->usage & VK_IMAGE_USAGE_SAMPLED_BIT)
+    // PEANUTS begin: SGSR 1 for a picture scaled up (sgsr_copy), on the same conditions as FSR; a texture it cannot sample keeps the present's own path.
+    // EMU NATIVE: EmuScale (emuscale_copy) on the same conditions again, above SGSR 1, which stays eligible under it as its fallback (the chain below tries
+    // EmuScale first and only reaches SGSR 1 when EmuScale drew nothing: no pipeline, or no view to sample)
+    int emu = !crt && emuscale_wanted() && im && im->inited && im->aspect == VK_IMAGE_ASPECT_COLOR_BIT && im->f.kind == 0 && im->samples == 1 && (im->usage & VK_IMAGE_USAGE_SAMPLED_BIT)
+              && (dw > cw || dh > ch) && (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) && g_sview[idx];
+    if (!crt && emuscale_wanted() && im && !emu && (dw > cw || dh > ch) && !g_emuscale_failed) { static int told; if (!told++) VLOG("EmuScale wanted but not used: picture %dx%d -> %dx%d, usage %#x, linear filter %d, attachment view %d", cw, ch, dw, dh,
+                                                                                (unsigned)im->usage, (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0, g_sview[idx] != VK_NULL_HANDLE); }
+    int sgsr = !crt && (sgsr_wanted() || emuscale_wanted()) && im && im->inited && im->aspect == VK_IMAGE_ASPECT_COLOR_BIT && im->f.kind == 0 && im->samples == 1 && (im->usage & VK_IMAGE_USAGE_SAMPLED_BIT)
                && (dw > cw || dh > ch) && (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) && g_sview[idx];
     if (!crt && sgsr_wanted() && im && !sgsr && (dw > cw || dh > ch) && !g_sgsr_failed) { static int told; if (!told++) VLOG("SGSR 1 wanted but not used: picture %dx%d -> %dx%d, usage %#x, linear filter %d, attachment view %d", cw, ch, dw, dh,
                                                                                 (unsigned)im->usage, (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0, g_sview[idx] != VK_NULL_HANDLE); }
     vka_gp_present_begin(cb, (int)k, it->src != NULL);   // EMU NATIVE: DM_VK_GPUPROF, the scale/blit step (vka_gprof.c)
     if (crt && crt_ready(g_swap_fmt) && crt_copy(cb, k, idx, im, cx, cy, cw, ch, dx, dy, dw, dh)) {
+        blit = -1;
+    } else if (emu && emuscale_ready(g_swap_fmt) && emuscale_copy(cb, k, idx, im, cx, cy, cw, ch, dx, dy, dw, dh)) {   // EMU NATIVE: EmuScale; nothing drawn falls through to SGSR 1, its fallback
         blit = -1;
     } else if (sgsr && sgsr_ready(g_swap_fmt) && sgsr_copy(cb, k, idx, im, cx, cy, cw, ch, dx, dy, dw, dh)) {   // PEANUTS end
         blit = -1;

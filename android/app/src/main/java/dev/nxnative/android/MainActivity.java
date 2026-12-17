@@ -470,7 +470,7 @@ public final class MainActivity extends Activity {
         // PEANUTS: the Xbox button label swap row is removed (owner 2026-11-26; Prefs.dropXboxSwap)
         upsRow = new Ui.Setting(this, "🔍", "Upscaler", v -> pick("Upscaler", GameUpscaler.MODES, GameUpscaler.mode(this), w -> GameUpscaler.modeDefault(this, w))).chevron(this);
         perf.addView(upsRow.view);
-        sharpRow = new Ui.Setting(this, "✨", "FSR sharpness", v -> pick("FSR sharpness", GameUpscaler.SHARP_NAMES, GameUpscaler.sharpIndex(GameUpscaler.sharp(this)),
+        sharpRow = new Ui.Setting(this, "✨", "FSR sharpness", v -> pick(GameUpscaler.sharpTitle(GameUpscaler.mode(this)), GameUpscaler.SHARP_NAMES, GameUpscaler.sharpIndex(GameUpscaler.sharp(this)),
                 w -> GameUpscaler.sharpDefault(this, GameUpscaler.SHARPS[w]))).chevron(this);
         perf.addView(sharpRow.view);
         Ui.Setting crt = new Ui.Setting(this, "📼", "CRT filter", null).chevron(this);   // PEANUTS: the default for every game (CrtFilter)
@@ -587,8 +587,9 @@ public final class MainActivity extends Activity {
         capRow.value(capLabel(Prefs.fpsCap(this)));
         modeRow.value(GfxMode.name(GfxMode.inferGlobal(this)));
         upsRow.value(GameUpscaler.MODES[GameUpscaler.mode(this)]);
+        sharpRow.title.setText(GameUpscaler.sharpTitle(GameUpscaler.mode(this)));   // "Sharpness" under EmuScale, "FSR sharpness" under FSR 1
         sharpRow.value(GameUpscaler.sharpName(GameUpscaler.sharp(this)));
-        sharpRow.view.setVisibility(GameUpscaler.mode(this) == GameUpscaler.MODE_FSR ? View.VISIBLE : View.GONE);
+        sharpRow.view.setVisibility(GameUpscaler.showsSharp(GameUpscaler.mode(this)) ? View.VISIBLE : View.GONE);   // FSR 1, and EmuScale at the same stops
         drsRow.value(Prefs.DRS_NAMES[Prefs.drs(this)]);
         budgetRow.value(Prefs.powerBudgetLabel(Prefs.powerBudget(this)));
         lsfgRow.value(!BuildConfig.NX_LSFG ? "Not in this build" : Lsfg.on(this) ? "On · " + Lsfg.multiplier(this) + "x" + (!Lsfg.own(this) && Lsfg.find(this) == null ? " · Lossless.dll missing" : "") : "Off");
