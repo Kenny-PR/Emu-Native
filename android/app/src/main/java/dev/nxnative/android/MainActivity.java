@@ -374,7 +374,7 @@ public final class MainActivity extends Activity {
         overlayRow = null;
         // PEANUTS begin: one bar at the top right (dev.peanuts.ui.HomeBar): the library's Find, Sort, View and Build all and the app's update
         // (dev.peanuts.ui.Library.headerTools; on a phone held upright the library's are the dock's), then FAQ and Settings. Screens off is on the Builds page, where builds are
-        LinearLayout trailing = dev.peanuts.ui.Library.headerTools(this);
+        LinearLayout trailing = dev.peanuts.ui.Library.headerTools(this, this::addGame);   // EMU NATIVE: Add game in the bar / dock, not floating
         headerButtons(trailing);
         // PEANUTS end
         content.addView(dev.peanuts.ui.Library.homeHeader(Ui.header(this, Ui.badge(this, 44), "Emu Native", "v" + BuildConfig.VERSION_NAME, trailing)));   // the version under the title (v + VERSION_NAME), so a screenshot of Home names its version; Settings › About has the full build tag   // PEANUTS: rebrand; homeHeader: the build line is no focus stop

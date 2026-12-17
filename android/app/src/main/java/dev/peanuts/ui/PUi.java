@@ -58,24 +58,25 @@ public final class PUi {
         return g;
     }
 
-    /** Frosted glass: white at 12 % with a white 28 % hairline, for the premium header buttons, the dock, the cards and the pills (dark themes; on a light ground it reads as a soft sheen) */
+    /** Frosted glass: the brand violet at 18 % with a white 40 % hairline, for the premium header buttons, the dock, the cards and the pills (EMU NATIVE
+     *  UI polish: more glass, and the violet in it, so the dock reads as Emu Native's glass on any ground; a plain shape, nothing behind it is read) */
     public static GradientDrawable glass(Context c, float radiusDp) {
-        return round(0x1FFFFFFF, dp(c, radiusDp), 0x47FFFFFF, dp(c, 1));
+        return round(0x2E8B7CFF, dp(c, radiusDp), 0x66FFFFFF, dp(c, 1));
     }
 
-    /** The same glass with the brand violet in it, for the section icons' tiles */
+    /** The same glass with more of the brand violet in it, for the section icons' tiles */
     public static GradientDrawable glassTint(Context c, float radiusDp) {
-        return round(0x338B7CFF, dp(c, radiusDp), 0x47FFFFFF, dp(c, 1));
+        return round(0x458B7CFF, dp(c, radiusDp), 0x66FFFFFF, dp(c, 1));
     }
 
     /** The same glass with the danger colour in it, for the Stop the game pill */
     public static GradientDrawable glassDanger(Context c, float radiusDp) {
-        return round((col(c, R.color.bn_danger) & 0x00FFFFFF) | 0x33000000, dp(c, radiusDp), 0x47FFFFFF, dp(c, 1));
+        return round((col(c, R.color.bn_danger) & 0x00FFFFFF) | 0x33000000, dp(c, radiusDp), 0x66FFFFFF, dp(c, 1));
     }
 
     /** A sheet over the live game: the sheet's own dark fill at 90 % with the glass hairline, so the game and its touch controls do not show through (a plain drawable cannot blur what is behind it, so the strong fill is the frost; Home and Settings keep the light glass, they sit over the dark gradient, not the game) */
     public static GradientDrawable glassSheet(Context c, float radiusDp) {
-        return round(0xE6202124, dp(c, radiusDp), 0x47FFFFFF, dp(c, 1));
+        return round(0xE6202124, dp(c, radiusDp), 0x59FFFFFF, dp(c, 1));
     }
 
     /** A touch ripple in peel brown over a shape (the shape is its mask) */

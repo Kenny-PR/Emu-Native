@@ -25,7 +25,7 @@ import java.util.function.Consumer;
 
 /**
  * What floats over Home's page, in its frame (MainActivity's page: the bananas, the scrolling column, the status bar's scrim): on a phone held upright the
- * dock at the bottom with Find, Sort, View and Build all, under the thumb; it slides away while the page scrolls down and comes back when it scrolls up (a
+ * dock at the bottom with Find, Sort, View, Build all and Add, under the thumb; it slides away while the page scrolls down and comes back when it scrolls up (a
  * fade under reduced motion). Find turns it into a search field just above the keyboard that filters as one types; the x empties it, Back or Done closes
  * it. Beside it: the view's name for a moment after the View button (under the button, or above the dock), and the slim bar that names the chosen game in
  * Covers on one screen with a controller (the covers carry no names there). And the tabs pinned under the status bar once the page's own went up.
@@ -67,7 +67,7 @@ final class HomeDock extends FrameLayout {
         bar = new LinearLayout(c);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER);
-        bar.setPadding(PUi.dp(c, 18), PUi.dp(c, 8), PUi.dp(c, 18), PUi.dp(c, 6));
+        bar.setPadding(PUi.dp(c, 12), PUi.dp(c, 8), PUi.dp(c, 12), PUi.dp(c, 6));   // EMU NATIVE: five buttons now (Add in the dock): a slimmer capsule
         bar.setBackground(PUi.glass(c, 26));   // frosted glass, as the header's buttons
         bar.setElevation(PUi.dp(c, 8));
         addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
@@ -137,7 +137,7 @@ final class HomeDock extends FrameLayout {
         for (View t : tools) {
             if (t == null) continue;
             if (t.getParent() instanceof ViewGroup) ((ViewGroup) t.getParent()).removeView(t);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(PUi.dp(getContext(), 64), ViewGroup.LayoutParams.WRAP_CONTENT);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(PUi.dp(getContext(), 60), ViewGroup.LayoutParams.WRAP_CONTENT);   // EMU NATIVE: five cells fit a narrow phone
             bar.addView(t, lp);
         }
     }

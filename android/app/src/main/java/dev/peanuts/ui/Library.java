@@ -367,7 +367,7 @@ public final class Library {
     /** One set of the library's buttons: the header bar's (HomeBar, icons) or the dock's (each an icon above its caption) */
     private static final class Tools {
         final boolean dock;
-        final View find, sort, view, buildAll;
+        final View find, sort, view, buildAll, add;
         final TextView findCaption;
         final ImageView viewIcon;
 
@@ -377,12 +377,15 @@ public final class Library {
             sort = tool(a, dock, R.drawable.ic_sort, "Sort", "Sort", Haptics.on(Haptics.Word.CLICK, v -> act(a, Library::sortDialog)));
             view = tool(a, dock, R.drawable.ic_sort, "View", "View", Haptics.on(Haptics.Word.CLICK, v -> act(a, l -> l.nextView(dock ? (View) v.getParent() : v))));   // the name shows under the button
             buildAll = tool(a, dock, R.drawable.ic_build, "Build all", "Build all that need it", v -> act(a, Library::buildAllAsk));
+            // EMU NATIVE (UI polish test): Add game lives in the dock / bar, discreet and glass, never floating over the covers;
+            // it runs MainActivity's own add/import flow (headerTools hands it over), and the empty state keeps its big button
+            add = tool(a, dock, R.drawable.ic_add, "Add", "Add game", Haptics.on(Haptics.Word.CLICK, v -> { Runnable r = addGameAction; if (r != null) r.run(); }));
             findCaption = (TextView) ((ViewGroup) find).getChildAt(1);
             findCaption.setMaxWidth(PUi.dp(a, 88));
             findCaption.setEllipsize(TextUtils.TruncateAt.END);
             viewIcon = (ImageView) ((ViewGroup) view).getChildAt(0);
             press(view).setOnLongClickListener(v -> { chooseView(a, () -> act(a, Library::glide)); return true; });   // all five at once
-            for (View t : new View[] {find, sort, view, buildAll}) press(t).setOnKeyListener(keys(a));
+            for (View t : new View[] {find, sort, view, buildAll, add}) press(t).setOnKeyListener(keys(a));
         }
 
         /** The library's keys on a button: the D-pad's tick and edge, L and R for the tabs, ZL and ZR (shoulders) */
@@ -393,6 +396,7 @@ public final class Library {
         private static View tool(Activity a, boolean dock, int icon, String label, String description, View.OnClickListener l) {
             if (!dock) return HomeBar.item(a, icon, label, description, null, l);
             View t = headerAction(a, icon, label, description, null, l);   // the dock keeps its captions; its capsule is the buttons' surface, as the bar's
+            t.setMinimumWidth(0);   // EMU NATIVE: five dock buttons (Add joined) share a narrow phone: the dock's cell says the width
             ((ViewGroup) t).getChildAt(0).setBackground(ThemeParts.pressable(a, ThemeParts.Part.BUTTON, Color.TRANSPARENT, PUi.dp(a, 14), 0, 0));
             return t;
         }
@@ -402,7 +406,7 @@ public final class Library {
 
         /** What the buttons say now: Find its words, View the view's icon; on: which show (HomeViews.tools) */
         void show(Activity a, String findText, int homeView, boolean[] on) {
-            View[] all = {find, sort, view, buildAll};
+            View[] all = {find, sort, view, buildAll, add};
             for (int i = 0; i < all.length; i++) all[i].setVisibility(on[i] ? View.VISIBLE : View.GONE);
             findCaption.setText(findText.isEmpty() ? "Find" : findText);
             if (!dock) findCaption.setVisibility(findText.isEmpty() ? View.GONE : View.VISIBLE);   // the bar: Find's words beside its icon while it filters
@@ -415,6 +419,9 @@ public final class Library {
 
     private static Tools headerTools;
 
+    /** EMU NATIVE: MainActivity's Add game flow, handed over in headerTools; the dock's and the bar's Add run it */
+    private static Runnable addGameAction;
+
     /** Runs on the library of this activity, when it has one */
     private static void act(Activity a, Consumer<Library> what) {
         Library l = current;
@@ -422,15 +429,17 @@ public final class Library {
     }
 
     /**
-     * MainActivity.buildHome (PEANUTS hook): Home's bar (HomeBar) with Find, Sort, View, Build all and the app's update; MainActivity adds FAQ, Settings and
-     * the user playing now. render() says which of the library's show; on a phone held upright, or with no game in the library, they are hidden (the dock
-     * has them, or there is nothing to find)
+     * MainActivity.buildHome (PEANUTS hook): Home's bar (HomeBar) with Find, Sort, View, Build all, Add game and the app's update; MainActivity adds FAQ,
+     * Settings and the user playing now, and hands over its Add game flow (addGame: the dock's Add runs it too). render() says which of the library's show;
+     * on a phone held upright, or with no game in the library, they are hidden (the dock has them, or there is nothing to find: the empty state's big
+     * Add game button is the way in then)
      */
-    public static LinearLayout headerTools(Activity a) {
+    public static LinearLayout headerTools(Activity a, Runnable addGame) {
+        addGameAction = addGame;
         headerTools = new Tools(a, false);
         HomeBar bar = new HomeBar(a);
         bar.keys = Tools.keys(a);   // FAQ, Settings and the user playing now, which MainActivity adds, too
-        for (View t : new View[] {headerTools.find, headerTools.sort, headerTools.view, headerTools.buildAll}) {
+        for (View t : new View[] {headerTools.find, headerTools.sort, headerTools.view, headerTools.buildAll, headerTools.add}) {
             t.setVisibility(View.GONE);
             bar.addView(t);
         }
@@ -3330,7 +3339,7 @@ public final class Library {
         if (d != dockOwner) {   // a new page, a new dock: its own buttons
             dockOwner = d;
             dockTools = new Tools(a, true);
-            d.buttons(dockTools.find, dockTools.sort, dockTools.view, dockTools.buildAll);
+            d.buttons(dockTools.find, dockTools.sort, dockTools.view, dockTools.buildAll, dockTools.add);
         }
         d.shown(docked && any);
         if (docked && any) { dockTools.show(a, find, view, HomeViews.tools(true, several, !find.isEmpty(), canBuildAll)); d.follow(page()); }

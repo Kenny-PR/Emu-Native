@@ -96,11 +96,14 @@ public final class GameAreasJvmTest {
         eq("As in Settings", GameAreas.shortValue("As in Settings: Custom (4 buttons moved)"));
         eq("Catalog not loaded", GameAreas.shortValue("Catalog not loaded. Check the connection."));
         eq("Never drops to 30", GameAreas.shortValue("Never drops to 30; less even under 60"));
-        eq("Phone's language", GameAreas.shortValue("Phone's language · English (US)"));   // upstream's own separator is cut, not shown on a tile
+        eq("Phone's language · English", GameAreas.shortValue("Phone's language · English (US)"));   // both halves of the middle dot stay while they fit
+        eq("Cold · 30 fps", GameAreas.shortValue("Cold · 30 fps"));
         eq(null, GameAreas.shortValue("  "));
         eq(null, GameAreas.shortValue(null));
         yes(GameAreas.shortValue("A value that is far too long to fit on a tile at all").length() <= 28, "a long value is cut");
-        eq("Recommended, SGSR 1, 30 fps", GameAreas.line("Recommended", null, "SGSR 1", "", "30 fps"));
+        yes(!GameAreas.shortValue("A value that is far too long to fit on a tile at all").contains("…"), "cut at a word, no ellipsis");
+        eq("Recommended · SGSR 1 · 30 fps", GameAreas.line("Recommended", null, "SGSR 1", "", "30 fps"));
+        eq("Cold · 30 fps", GameAreas.line("Cold", null, "30 fps"));
         eq("German", GameAreas.line("German", "German"));
         eq("", GameAreas.line());
 

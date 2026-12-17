@@ -66,7 +66,7 @@ public final class Glass {
     /** The rim: a hairline, bright where the light comes from (above, a little from the left), faint round the far side */
     private static LinearGradient rim(RectF r, boolean light) {
         return new LinearGradient(r.left, r.top, r.left + r.width() * 0.35f, r.bottom,
-                new int[] {light ? 0xF2FFFFFF : 0xB3FFFFFF, light ? 0x80FFFFFF : 0x33FFFFFF, light ? 0x4DFFFFFF : 0x14FFFFFF},
+                new int[] {light ? 0xF2FFFFFF : 0xCCFFFFFF, light ? 0x80FFFFFF : 0x4DFFFFFF, light ? 0x4DFFFFFF : 0x1FFFFFFF},   // EMU NATIVE: a brighter lit rim on dark grounds
                 new float[] {0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
     }
 
@@ -134,9 +134,9 @@ public final class Glass {
         /** exact: the fill as given, its alpha too (a window's own background, Toasts), not laid see-through here */
         Frost(Context c, int fill, float radius, int outline, int outlinePx, boolean exact) {
             super(c, radius);
-            int base = exact ? fill : Color.alpha(fill) == 0 ? (light ? 0x59FFFFFF : 0x14FFFFFF) : alpha(fill, (Color.alpha(fill) / 255f) * (light ? 0.62f : 0.55f));
+            int base = exact ? fill : Color.alpha(fill) == 0 ? (light ? 0x59FFFFFF : 0x1AFFFFFF) : alpha(fill, (Color.alpha(fill) / 255f) * (light ? 0.62f : 0.48f));   // EMU NATIVE: more see-through on dark, the backdrop shows through the cards
             color(base);
-            topAlpha = light ? 0x40 : 0x1A;
+            topAlpha = light ? 0x40 : 0x2B;   // EMU NATIVE: a stronger light along the top
             edgeColor = outlinePx >= 2f * dp(c) && Color.alpha(outline) != 0 ? outline : 0;
             if (edgeColor != 0) edge.setStrokeWidth(outlinePx);
         }
@@ -169,7 +169,7 @@ public final class Glass {
             color(fill);
         }
 
-        @Override void shaped(Rect b) { top.setShader(sheen(r, 0x47)); }
+        @Override void shaped(Rect b) { top.setShader(sheen(r, 0x55)); }   // EMU NATIVE: a stronger gloss
 
         @Override public void draw(Canvas c) {
             if (getBounds().isEmpty()) return;
@@ -186,7 +186,7 @@ public final class Glass {
         Rim(Context c, float radius) { super(c, radius); }
 
         @Override void shaped(Rect b) {
-            top.setShader(new LinearGradient(r.left, r.top, r.left + r.width() * 0.5f, r.top + r.height() * 0.5f, 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+            top.setShader(new LinearGradient(r.left, r.top, r.left + r.width() * 0.5f, r.top + r.height() * 0.5f, 0x3DFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));   // EMU NATIVE: the cover's rim catches more light
         }
 
         @Override public void draw(Canvas c) {

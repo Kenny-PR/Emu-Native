@@ -21,8 +21,8 @@ import android.widget.TextView;
 import dev.nxnative.android.R;
 
 /**
- * A cover's state as a mark (Home's covers in every view, Round 5 of the Home design): one round mark top right, 24 dp on a cover of 150 dp, smaller on a
- * smaller one. The check for Ready, an arrow for an update found, the tool for Build needed, the folder for a file that is gone, the layers for a version
+ * A cover's state as a mark (Home's covers in every view, Round 5 of the Home design): one round mark top right, the same size in every view (EMU
+ * NATIVE UI polish: 22 to 24 dp, one margin, one radius, one shadow, so New and the state read the same in Grid, Covers, Row, Carousel and Spotlight). The check for Ready, an arrow for an update found, the tool for Build needed, the folder for a file that is gone, the layers for a version
  * this app does not build, a square for a build that stopped, an hourglass and its place ("#2", on a pale banana) for a game that waits in the build queue. A build that runs grows
  * the mark to the left into a yellow pill (BuildPill): the heavy hammer at its left, the percent at its right, filling from the left. A game without a
  * profile gets the NO SUPPORT tape (Tape) across its greyed cover instead of a mark. The words stay where there is room (the bottom screen's card,
@@ -31,13 +31,16 @@ import dev.nxnative.android.R;
 final class CoverMarks {
     private CoverMarks() {}
 
-    /** A mark's diameter for a cover of this size, in dp: 24 at 150 dp and more, never under 18 */
-    static int size(float coverDp) { return Math.round(Math.max(18f, Math.min(24f, coverDp * 0.16f))); }
+    /** A mark's diameter for a cover of this size, in dp: 24 at 150 dp and more, never under 22, so every Home view's badges match */
+    static int size(float coverDp) { return Math.round(Math.max(22f, Math.min(24f, coverDp * 0.16f))); }
 
-    /** The layout of a mark, top right of the cover, a third of its size in from the corner (a cover frame's padding comes on top) */
+    /** Every badge's distance from its corner, in dp: New top left and the state top right sit on the same line in every view */
+    private static final int INSET = 8;
+
+    /** The layout of a mark, top right of the cover, INSET in from the corner (a cover frame's padding comes on top) */
     static FrameLayout.LayoutParams place(Context c, int markDp) {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, PUi.dp(c, markDp), Gravity.TOP | Gravity.END);
-        int m = PUi.dp(c, Math.max(6, Math.round(markDp / 3f)));
+        int m = PUi.dp(c, INSET);
         lp.setMargins(m, m, m, m);
         return lp;
     }
@@ -52,16 +55,16 @@ final class CoverMarks {
         t.setAllCaps(false);
         t.setTextColor(PUi.col(c, R.color.bn_on_banana));
         t.setTypeface(PUi.face(800));
-        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, Math.max(10f, markDp * 0.5f));
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f);   // one badge text size in every view
         t.setGravity(Gravity.CENTER);
         t.setIncludeFontPadding(false);
         int h = PUi.dp(c, markDp);
-        t.setPadding(PUi.dp(c, markDp * 0.4f), 0, PUi.dp(c, markDp * 0.4f), 0);
+        t.setPadding(PUi.dp(c, 8), 0, PUi.dp(c, 8), 0);
         t.setBackground(PUi.round(PUi.col(c, R.color.bn_banana), h / 2f, edged ? PUi.col(c, R.color.bn_on_banana) : 0, edged ? PUi.dp(c, 1.5f) : 0));
         t.setElevation(PUi.dp(c, 2));
         t.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the cover's description says it
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, h, Gravity.TOP | Gravity.START);
-        int m = PUi.dp(c, Math.max(6, Math.round(markDp / 3f)));
+        int m = PUi.dp(c, INSET);   // the state's own inset, on the other side
         lp.setMargins(m, m, m, m);
         t.setLayoutParams(lp);
         return t;
@@ -88,7 +91,7 @@ final class CoverMarks {
         v.setScaleType(ImageView.ScaleType.FIT_CENTER);
         int pad = Math.round(PUi.dp(c, markDp) * 0.2f);
         v.setPadding(pad, pad, pad, pad);
-        v.setElevation(PUi.dp(c, 1.5f));
+        v.setElevation(PUi.dp(c, 2));   // every badge's shadow, New's too
         v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         v.setLayoutParams(new FrameLayout.LayoutParams(PUi.dp(c, markDp), PUi.dp(c, markDp)));
         return v;
@@ -104,17 +107,17 @@ final class CoverMarks {
         v.setGravity(Gravity.CENTER_VERTICAL);
         int h = PUi.dp(c, markDp);
         int pale = BuildPill.blend(PUi.col(c, R.color.bn_banana), 0xFFFFFFFF, 0.7f);
-        v.setBackground(PUi.round(pale, h / 2f, PUi.col(c, R.color.bn_banana_deep), Math.max(1, PUi.dp(c, 1))));
+        v.setBackground(PUi.round(pale, h / 2f, PUi.col(c, R.color.bn_banana_deep), Math.max(1, PUi.dp(c, 1.5f))));   // the round marks' edge width
         v.setPadding(Math.round(h * 0.22f), 0, Math.round(h * (place > 0 ? 0.34f : 0.22f)), 0);
         v.setMinimumWidth(h);
-        v.setElevation(PUi.dp(c, 1.5f));
+        v.setElevation(PUi.dp(c, 2));
         v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         ImageView glass = new ImageView(c);
         glass.setImageDrawable(icon(c, "hourglass", PUi.col(c, R.color.bn_on_banana)));
         int g = Math.round(h * 0.62f);
         v.addView(glass, new LinearLayout.LayoutParams(g, g));
         if (place > 0) {
-            TextView t = PUi.text(c, "#" + place, markDp * 0.5f, R.color.bn_on_banana, 800);
+            TextView t = PUi.text(c, "#" + place, 11, R.color.bn_on_banana, 800);   // New's text size
             t.setIncludeFontPadding(false);
             LinearLayout.LayoutParams lp = PUi.wrap();
             lp.leftMargin = Math.round(h * 0.08f);
@@ -172,7 +175,7 @@ final class CoverMarks {
             text.setTypeface(Typeface.create(Typeface.SANS_SERIF, 800, false));
             text.setTextSize(h * 0.46f);
             this.percent = percent;
-            setElevation(PUi.dp(c, 1.5f));
+            setElevation(PUi.dp(c, 2));
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             setLayoutParams(new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, h));
         }
