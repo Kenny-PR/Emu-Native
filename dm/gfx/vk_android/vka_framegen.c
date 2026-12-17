@@ -113,7 +113,7 @@ static struct {
     uint32_t idle_streak; int shared_idle;   // EMU NATIVE: consecutive ng=0 frames, and the own chain's shared passes are being skipped (below)
     fg_smart smart; int movie_paused; int smart_resume;   // EMU NATIVE smart savings: still/autoflow state (fg_smart.h), the movie pause, and one full-shared resume frame after a pause
     struct { VkBuffer buf; VkDeviceMemory mem; uint8_t *map; size_t size; int pending; } still_rb[NFG];   // the still mask's delayed readback, one host buffer per submission slot
-    uint64_t smart_still_frames, smart_movie_frames; int smart_tier_changes; double smart_log_at;   // counters for the periodic smart savings log line
+    uint64_t smart_still_frames, smart_movie_frames; int smart_tier_changes, smart_still_pauses; double smart_log_at, smart_still_max, smart_still_last; uint64_t smart_still_readbacks;   // counters + still diagnostic for the periodic smart savings log line
     double out_period, longer_since;   // the output period the window's frame rate is set for, and since when a longer one is wanted
 } F;
 
@@ -358,7 +358,10 @@ static void smart_rb_read(unsigned k) {
     if (!n) return;
     size_t still = 0;
     for (size_t i = 0; i < n; i++) still += F.still_rb[k].map[i] > 127;
-    if (fg_smart_still(&F.smart, (double)still / (double)n)) {
+    double frac = (double)still / (double)n;
+    F.smart_still_last = frac; if (frac > F.smart_still_max) F.smart_still_max = frac; F.smart_still_readbacks++;
+    if (fg_smart_still(&F.smart, frac)) {
+        if (F.smart.still_paused) F.smart_still_pauses++;
         if (!F.smart.still_paused) F.smart_resume = 1;   // motion_prev is stale from the pause: refresh it before generating
         VLOG("frame generation: smart savings still %s (%.1f%% of blocks still, %llu frames paused so far)",
              F.smart.still_paused ? "pause: picture still, generation and motion search off" : "resume: picture moving again",
@@ -498,11 +501,13 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         if (F.movie_paused) { ng = 0; F.pacer.issued = 0; run_shared = 0; F.smart_movie_frames++; }
         else if (F.smart.still_paused) { ng = 0; F.pacer.issued = 0; run_shared = 1; still_only = 1; F.smart_still_frames++; }
         else if (F.smart_resume) { ng = 0; F.pacer.issued = 0; run_shared = 1; F.smart_resume = 0; }
-        if ((F.smart_still_frames || F.smart_movie_frames || F.smart_tier_changes) && tnow - F.smart_log_at >= 30.0) {
+        if (tnow - F.smart_log_at >= 30.0) {
             F.smart_log_at = tnow;
-            VLOG("frame generation: smart savings so far: %llu still-paused frames, %llu movie-paused frames, %d autoflow tier changes (flow %s)",
-                 (unsigned long long)F.smart_still_frames, (unsigned long long)F.smart_movie_frames, F.smart_tier_changes,
-                 F.smart.flow_low ? "low" : "player's tier");
+            VLOG("frame generation: smart savings so far: %llu still-paused frames in %d pauses, %llu movie-paused frames, %d autoflow tier changes (flow %s); still diagnostic: max %.1f%% still, last %.1f%%, %llu readbacks in the last 30 s, still %s",
+                 (unsigned long long)F.smart_still_frames, F.smart_still_pauses, (unsigned long long)F.smart_movie_frames, F.smart_tier_changes,
+                 F.smart.flow_low ? "low" : "player's tier", 100.0 * F.smart_still_max, 100.0 * F.smart_still_last,
+                 (unsigned long long)F.smart_still_readbacks, F.smart.still_paused ? "paused" : "not paused");
+            F.smart_still_max = 0; F.smart_still_readbacks = 0;
         }
     }
 

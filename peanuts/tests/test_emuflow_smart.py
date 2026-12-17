@@ -22,14 +22,23 @@ C_CHECK = r"""
 #include "fg_smart.h"
 int main(void) {
     fg_smart s = {0};
-    // Still: two still readbacks are not enough, the third pauses; one
-    // moving readback resumes; a blinking cursor (99.5% still) still pauses
-    assert(!fg_smart_still(&s, 1.0) && !fg_smart_still(&s, 0.995));
+    // Still entry waits: 11 still readbacks are not enough, the 12th pauses
+    // (about 0.4 s at 30 fps; the 2026-12-17 BOTW log flapped 73 times with
+    // a 3-readback entry and an instant resume)
+    for (int i = 0; i < 11; i++) assert(!fg_smart_still(&s, 1.0));
     assert(fg_smart_still(&s, 1.0) && s.still_paused);
-    assert(!fg_smart_still(&s, 1.0) && s.still_paused);
+    // Hysteresis: small menu motion at 98.8% / 98.5% still never resumes
+    for (int i = 0; i < 30; i++) assert(!fg_smart_still(&s, i % 2 ? 0.988 : 0.985) && s.still_paused);
+    // Clear movement must hold 3 readbacks to resume; a dip resets
+    assert(!fg_smart_still(&s, 0.90) && s.still_paused);
+    assert(!fg_smart_still(&s, 0.99) && s.still_paused);
+    assert(!fg_smart_still(&s, 0.90) && !fg_smart_still(&s, 0.97) && s.still_paused);
     assert(fg_smart_still(&s, 0.90) && !s.still_paused);
-    // A menu with an animated background never pauses
-    for (int i = 0; i < 10; i++) assert(!fg_smart_still(&s, 0.98));
+    // A menu with an animated background never pauses, and brief still
+    // crossings between moving readbacks never build the entry streak
+    for (int i = 0; i < 30; i++) assert(!fg_smart_still(&s, 0.98));
+    for (int i = 0; i < 30; i++) { assert(!fg_smart_still(&s, 1.0)); assert(!fg_smart_still(&s, 0.98)); }
+    assert(!s.still_paused);
     // Autoflow: busy must hold 2 s to drop, calm must hold 10 s to restore,
     // and a brief spike or dip changes nothing (no chain-rebuild flapping)
     assert(!fg_smart_autoflow(&s, 0.50, 100.0));
@@ -87,6 +96,7 @@ class EmuFlowSmart(unittest.TestCase):
         self.assertIn("smart savings still", fg)
         self.assertIn("smart savings movie", fg)
         self.assertIn("smart savings autoflow", fg)
+        self.assertIn("still diagnostic: max", fg)
         chain = (REPO / "dm/gfx/vk_android/fg/fg_chain.c").read_text()
         # The eighth tier: eighth-resolution pyramid, 32px blocks, 8px steps
         self.assertIn("(ext.width + 7) >> 3", chain)
