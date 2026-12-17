@@ -133,6 +133,9 @@ final class Native {
     /** EmuFlow Quality MAX while the game runs (nxhost_framegen_quality_set): true the max motion search (most GPU, least ghosting), false Cold. The chain rebuilds on the next frame. */
     static native void frameGenQualitySet(boolean quality);
 
+    /** EmuFlow smart savings while the game runs (nxhost_framegen_smart_set): still pause, movie pause and autoflow tier drop. Applies on the next frame. */
+    static native void frameGenSmartSet(boolean smart);
+
     /** The engine in use: 1 own, 0 LSFG, -1 when this host has no frame generation. */
     static native int frameGenEngine();
 

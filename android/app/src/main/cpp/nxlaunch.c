@@ -72,6 +72,8 @@ void peanuts_ovl_block(int slot, void *px, int w, int h, int stride);   // PEANU
 #pragma weak nxhost_framegen_engine
 #pragma weak nxhost_framegen_quality_set
 void nxhost_framegen_quality_set(int quality);
+#pragma weak nxhost_framegen_smart_set
+void nxhost_framegen_smart_set(int smart);
 #pragma weak nxhost_picture_place
 #pragma weak nxhost_fps_cap_set
 #pragma weak nxhost_fps_cap_status
@@ -573,6 +575,10 @@ JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_frameGenEngine(JNIEnv *e
 // EmuFlow Quality MAX (nxhost_framegen_quality_set): 1 the max motion search, 0 Cold; the chain rebuilds
 JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_frameGenQualitySet(JNIEnv *env, jclass cls, jboolean quality) {
     (void)env; (void)cls; if (nxhost_framegen_quality_set) nxhost_framegen_quality_set(quality);
+}
+// EmuFlow smart savings (nxhost_framegen_smart_set): still/movie pause and autoflow, live on the next frame
+JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_frameGenSmartSet(JNIEnv *env, jclass cls, jboolean smart) {
+    (void)env; (void)cls; if (nxhost_framegen_smart_set) nxhost_framegen_smart_set(smart);
 }
 
 // PEANUTS: negative/unavailable Java deadlines fall back to zero; older hosts safely ignore the hint.

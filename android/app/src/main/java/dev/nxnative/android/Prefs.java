@@ -272,6 +272,14 @@ final class Prefs {
      *  and is kept for the next starts; GameActivity writes the env at the start, env.txt wins */
     static boolean fgQuality(Context c) { return of(c).getBoolean("fg_quality", false); }
     static void fgQuality(Context c, boolean on) { of(c).edit().putBoolean("fg_quality", on).commit(); }
+    /** EmuFlow smart savings (Frame generation rows, global only, EMU NATIVE test): still pause (a still
+     *  picture stops generation and the motion search), movie pause (a playing movie stops generation) and
+     *  autoflow (sustained GPU busy drops EmuFlow one flow tier, a long calm restores it), adapted from Banana
+     *  Native's LSFG controls via 3decker-NX (DM_FG_SMART, fg_smart.h). On by default in this test so the
+     *  savings are what gets measured; off is the A/B. The in-game switch applies live
+     *  (Native.frameGenSmartSet) and is kept for the next starts; GameActivity writes the env, env.txt wins */
+    static boolean fgSmart(Context c) { return of(c).getBoolean("fg_smart", true); }
+    static void fgSmart(Context c, boolean on) { of(c).edit().putBoolean("fg_smart", on).commit(); }
     static boolean gentlePrewarm(Context c) { return of(c).getBoolean("gentle_prewarm", true); }
     static void gentlePrewarm(Context c, boolean on) { of(c).edit().putBoolean("gentle_prewarm", on).commit(); }
     /** GPU clock floor (EMU NATIVE, no Settings row: owner 2026-12-13, it would confuse people): always Auto, so the

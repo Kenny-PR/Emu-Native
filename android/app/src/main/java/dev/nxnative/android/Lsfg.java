@@ -165,6 +165,16 @@ final class Lsfg {
         qualityNote.setText("Off is Cold: the cheap motion search, made for phones without a cooler. On is the maximum motion quality EmuFlow can do: finer motion, exhaustive search, refined and subpixel, so fast motion doubles least and the phone works hardest. Applies at once; the chain rebuilds, so generation pauses a moment.");
         qualityNote.setTextSize(12);
         emuflowOnly.addView(qualityNote);
+        // EmuFlow smart savings (EMU NATIVE test), with the other EmuFlow choices: on by default in this test, off is the A/B; live, kept for next starts
+        CheckBox smart = new CheckBox(c);
+        smart.setText("Smart savings (still, movie, auto flow)");
+        smart.setChecked(Prefs.fgSmart(c));
+        smart.setOnCheckedChangeListener((b, v) -> { Prefs.fgSmart(c, v); try { Native.frameGenSmartSet(v); } catch (UnsatisfiedLinkError e) {} });
+        emuflowOnly.addView(smart);
+        TextView smartNote = new TextView(c);
+        smartNote.setText("Saves GPU and heat when generating buys nothing: a still picture pauses generation and the motion search, a playing movie pauses generation, and when the GPU stays busy EmuFlow drops one flow tier (Quality MAX to Cold, Cold to a coarser flow) until a long calm restores it. Applies at once.");
+        smartNote.setTextSize(12);
+        emuflowOnly.addView(smartNote);
         opts.addView(emuflowOnly);
         TextView l2 = new TextView(c); l2.setText("Target frame rate"); opts.addView(l2);
         opts.addView(choice(c, TARGETS, target(c), new String[]{"Fixed", "60", "90", "120"}, v -> { prefs(c).edit().putInt("lsfg_target", v).commit(); vis.run(); apply.run(); }));

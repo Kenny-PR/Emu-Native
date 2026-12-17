@@ -279,7 +279,7 @@ public class DisplayTest {
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
-static _Atomic int g_on=-1,g_mult=2,g_target,g_flow=75,g_own=0,g_quality=0;
+static _Atomic int g_on=-1,g_mult=2,g_target,g_flow=75,g_own=0,g_quality=0,g_smart=1;   // EMU NATIVE: g_smart, smart savings
 static int initial;
 static const char *environment(const char *key) {return !strcmp(key,"DM_LSFG") ? initial ? "1" : "0" : NULL;}
 #define getenv environment
@@ -292,6 +292,8 @@ int main(void) {
     nxhost_framegen_set(1,4,120,50); assert(nxhost_framegen_enabled()==1);
     nxhost_framegen_quality_set(1); assert(atomic_load(&g_quality)==1);
     nxhost_framegen_quality_set(0); assert(atomic_load(&g_quality)==0);
+    nxhost_framegen_smart_set(0); assert(atomic_load(&g_smart)==0);   // EMU NATIVE smart savings
+    nxhost_framegen_smart_set(1); assert(atomic_load(&g_smart)==1);
     return 0;
 }
 '''
@@ -315,6 +317,7 @@ static struct { VkResult (*vkWaitForFences)(VkDevice, ...); } vk = {wait_fence};
 #define VRED(...) ((void)0)
 #define vka_device_lost(what) (lost++)
 static void vka_gp_fg_collect(int k) { (void)k; }   // EMU NATIVE: DM_VK_GPUPROF hook in the reused slot
+static int smart; static void smart_rb_read(int k) { (void)k; }   // EMU NATIVE smart savings hook in the reused slot
 static void vka_tex_drop(void *im) { assert(im == (wait_result ? &next : &image)); drops++; }
 static int frame(void *im, VkResult r) {
     int k = 0, count = F.count, ng = 1;

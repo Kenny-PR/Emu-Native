@@ -21,12 +21,14 @@
 #ifdef NX_LSFG
 #include "lsfg/lsfg.h"
 #include "fg/fg_chain.h"
+#include "fg/fg_smart.h"   // EMU NATIVE: smart savings decision math (still/movie/autoflow)
 #include "vka_fg_pace.h"   // PEANUTS(upstream-candidate): closed-loop pacing math
 #endif
 
 static _Atomic int g_on = -1, g_mult = 2, g_target, g_flow = 75, g_state;   // g_state: 0 off, 1 generating, 2 on and not generating, -1 unavailable
 static _Atomic int g_own = 0;   // DM_FG_OWN=1: the own chain (fg/) instead of LSFG
 static _Atomic int g_quality = 0;   // EMU NATIVE: DM_FG_QUALITY=1, EmuFlow Quality MAX (half-res flow, exhaustive + refine + median + subpixel); 0 Cold, the default
+static _Atomic int g_smart = 1;   // EMU NATIVE: DM_FG_SMART=1, smart savings (still pause, movie pause, autoflow tier drop); on by default in this test, the in-game switch turns it off for the A/B
 static char g_reason[256] = "off";
 static pthread_mutex_t g_rmu = PTHREAD_MUTEX_INITIALIZER;
 static void reason(const char *fmt, const char *a) { pthread_mutex_lock(&g_rmu); snprintf(g_reason, sizeof g_reason, fmt, a); pthread_mutex_unlock(&g_rmu); }
@@ -40,6 +42,7 @@ static void settings_init(void) {
     if ((e = getenv("DM_LSFG_FLOW"))) atomic_store(&g_flow, atoi(e));
     if ((e = getenv("DM_FG_OWN"))) atomic_store(&g_own, atoi(e) ? 1 : 0);   // the own chain instead of LSFG
     if ((e = getenv("DM_FG_QUALITY"))) atomic_store(&g_quality, atoi(e) ? 1 : 0);   // EMU NATIVE: EmuFlow Quality at the start (the in-game switch changes it live)
+    if ((e = getenv("DM_FG_SMART"))) atomic_store(&g_smart, atoi(e) ? 1 : 0);   // EMU NATIVE: smart savings at the start (the in-game switch changes it live)
     e = getenv("DM_LSFG");
     atomic_compare_exchange_strong(&g_on, &exp, e && atoi(e) ? 1 : 0);
 }
@@ -74,6 +77,15 @@ void nxhost_framegen_quality_set(int quality) {
     VLOG("frame generation: EmuFlow %s", quality ? "Quality MAX (half-res flow, exhaustive + refine + median + subpixel)" : "Cold");
 }
 
+// EMU NATIVE: smart savings, the in-game menu's switch. Live: vka_fg_frame
+// reads g_smart every frame; turning it off leaves any pause and restores the
+// player's flow tier on the next frame (one chain rebuild if autoflow had
+// dropped it). LSFG ignores it, like Quality MAX
+void nxhost_framegen_smart_set(int smart) {
+    atomic_store(&g_smart, smart ? 1 : 0);
+    VLOG("frame generation: EmuFlow smart savings %s (still pause, movie pause, autoflow)", smart ? "on" : "off");
+}
+
 int nxhost_framegen_status(char *buf, int n) {
     settings_init();
     int st = atomic_load(&g_state);
@@ -99,6 +111,9 @@ static struct {
     VkCommandPool pool; struct { VkCommandBuffer cb; VkFence fence; vka_img *held; int submitted; } fr[NFG]; unsigned fi;
     lsfg_pacer pacer; uint64_t count; uint32_t warm_streak; size_t prev_ng;   // PEANUTS(upstream-candidate): prev_ng
     uint32_t idle_streak; int shared_idle;   // EMU NATIVE: consecutive ng=0 frames, and the own chain's shared passes are being skipped (below)
+    fg_smart smart; int movie_paused; int smart_resume;   // EMU NATIVE smart savings: still/autoflow state (fg_smart.h), the movie pause, and one full-shared resume frame after a pause
+    struct { VkBuffer buf; VkDeviceMemory mem; uint8_t *map; size_t size; int pending; } still_rb[NFG];   // the still mask's delayed readback, one host buffer per submission slot
+    uint64_t smart_still_frames, smart_movie_frames; int smart_tier_changes; double smart_log_at;   // counters for the periodic smart savings log line
     double out_period, longer_since;   // the output period the window's frame rate is set for, and since when a longer one is wanted
 } F;
 
@@ -155,7 +170,12 @@ static void teardown(void) {
         F.out[i] = NULL;
     }
     lsfg_pacer_reset(&F.pacer); F.count = 0; F.warm_streak = 0; F.prev_ng = 0; F.out_period = 0; F.longer_since = 0;   // PEANUTS(upstream-candidate)
-    F.idle_streak = 0; F.shared_idle = 0; F.quality = 0;   // EMU NATIVE
+    F.idle_streak = 0; F.shared_idle = 0; F.quality = 0;   // EMU NATIVE (smart state survives a rebuild: autoflow's tier is why it rebuilt)
+    for (int i = 0; i < NFG; i++) {   // EMU NATIVE: the still readback buffers are sized to the old chain's mask
+        if (F.still_rb[i].buf) vk.vkDestroyBuffer(V.dev, F.still_rb[i].buf, NULL);
+        if (F.still_rb[i].mem) vk.vkFreeMemory(V.dev, F.still_rb[i].mem, NULL);
+        F.still_rb[i] = (typeof(F.still_rb[i])){0};
+    }
     for (int i = 0; i < NFG; i++) vka_gp_fg_collect(i);   // EMU NATIVE: the queue is idle above, so a pending profile can be read
 }
 
@@ -211,11 +231,11 @@ static int rebuild_now(VkExtent2D e, int flow) {
         VkImage imgs[LSFG_MAX_GENERATIONS];
         for (int i = 0; i < LSFG_MAX_GENERATIONS; i++) { if (!(F.out[i] = out_new(e, i, &F.out_view[i]))) { teardown(); return 0; } imgs[i] = F.out[i]->img; }
         uint64_t t0 = now_ns();
-        int quality = atomic_load(&g_quality) > 0;   // EMU NATIVE: Quality MAX chain or Cold chain
+        int quality = fg_smart_tier(atomic_load(&g_quality) > 0, atomic_load(&g_smart) > 0 && F.smart.flow_low);   // EMU NATIVE: the player's tier, dropped one by autoflow while the GPU is busy
         F.own = fg_chain_new(e, imgs, F.out_view, quality);
         if (!F.own) { teardown(); return 0; }
         F.ext = e; F.flow = flow; F.quality = quality;
-        VLOG("frame generation: own chain for %ux%u (%s) made in %.1f ms", e.width, e.height, quality ? "Quality MAX" : "Cold", (now_ns() - t0) / 1e6);
+        VLOG("frame generation: own chain for %ux%u (%s) made in %.1f ms", e.width, e.height, quality == 1 ? "Quality MAX" : quality == 2 ? "autoflow low" : "Cold", (now_ns() - t0) / 1e6);
         return 1;
     }
     VkImage imgs[LSFG_MAX_GENERATIONS];
@@ -294,6 +314,58 @@ static void fg_dump(unsigned k, uint64_t count, size_t ng) {
     if (mem) vk.vkFreeMemory(V.dev, mem, NULL);
 }
 
+// EMU NATIVE smart savings helpers. The movie signal is the host's own
+// (hle_movie.c: a decoder handed out a picture in the last half second);
+// weak, so a build without the movie library never pauses
+__attribute__((weak)) int dm_movie_playing(void) { return 0; }
+uint64_t vka_frame(void); double mtl_gpu_ms(uint64_t f);   // vka_exec.c: the frame counter and a frame's GPU busy ms (in ~8 frames late)
+// Total GPU busy as a fraction of the game frame period, averaged over the
+// recent frames whose times are in (as vka_fps.c gpu_ms); -1 = no measure yet
+static double smart_gpu_frac(double period) {
+    if (period <= 0) return -1;
+    uint64_t f = vka_frame(); double sum = 0; int n = 0;
+    for (uint64_t i = f > 41 ? f - 41 : 0; i + 9 <= f; i++) { double g = mtl_gpu_ms(i); if (g >= 0) { sum += g; n++; } }
+    return n >= 5 ? (sum / n) / (period * 1e3) : -1;
+}
+// The still mask's host readback buffer for submission slot k, sized to the
+// chain's mask; made once per chain (teardown frees them). 0 = unavailable,
+// smart savings then simply never still-pauses
+static int smart_rb_ensure(unsigned k, size_t size) {
+    if (F.still_rb[k].map && F.still_rb[k].size >= size) return 1;
+    VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = size, .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+    VkResult r = vk.vkCreateBuffer(V.dev, &bi, NULL, &F.still_rb[k].buf);
+    VkMemoryRequirements mr = {0}; if (!r) vk.vkGetBufferMemoryRequirements(V.dev, F.still_rb[k].buf, &mr);
+    uint32_t t = vka_mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, 0);
+    VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = mr.size, .memoryTypeIndex = t};
+    if (!r && t == UINT32_MAX) r = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+    if (!r) r = vk.vkAllocateMemory(V.dev, &ai, NULL, &F.still_rb[k].mem);
+    if (!r) r = vk.vkBindBufferMemory(V.dev, F.still_rb[k].buf, F.still_rb[k].mem, 0);
+    void *map = NULL;
+    if (!r) r = vk.vkMapMemory(V.dev, F.still_rb[k].mem, 0, VK_WHOLE_SIZE, 0, &map);
+    if (r) { VRED_ONCE("frame generation: smart savings still readback buffer: %d (still pause off)", r); return 0; }
+    F.still_rb[k].map = map; F.still_rb[k].size = size;
+    return 1;
+}
+// Read slot k's finished still readback (its fence was just waited): the
+// still fraction of that frame, fed to the still-pause decision. The copy
+// was recorded after that frame's shared passes, so this lags two frames
+// and never stalls the present
+static void smart_rb_read(unsigned k) {
+    if (!F.still_rb[k].pending || !F.still_rb[k].map) return;
+    F.still_rb[k].pending = 0;
+    VkExtent2D e; fg_chain_still(F.own, &e);
+    size_t n = (size_t)e.width * e.height; if (n > F.still_rb[k].size) n = F.still_rb[k].size;
+    if (!n) return;
+    size_t still = 0;
+    for (size_t i = 0; i < n; i++) still += F.still_rb[k].map[i] > 127;
+    if (fg_smart_still(&F.smart, (double)still / (double)n)) {
+        if (!F.smart.still_paused) F.smart_resume = 1;   // motion_prev is stale from the pause: refresh it before generating
+        VLOG("frame generation: smart savings still %s (%.1f%% of blocks still, %llu frames paused so far)",
+             F.smart.still_paused ? "pause: picture still, generation and motion search off" : "resume: picture moving again",
+             100.0 * (double)still / (double)n, (unsigned long long)F.smart_still_frames);
+    }
+}
+
 int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence, int format,
                  double acq_s, double game_wait_s, vka_img **gen, double *hold, double *out_period) {   // PEANUTS(upstream-candidate)
     settings_init();
@@ -302,6 +374,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     int on = atomic_load(&g_on) > 0, mult = atomic_load(&g_mult), target = atomic_load(&g_target), flow = atomic_load(&g_flow);
     if (!on) {
         if (F.chain || F.own) { teardown(); VLOG("frame generation off"); }
+        F.smart = (fg_smart){0}; F.movie_paused = 0; F.smart_resume = 0;   // EMU NATIVE smart savings starts fresh next time
         if (F.state >= 0) { atomic_store(&g_state, 0); reason("%s", "off"); }
         vka_fps_fg(F.state < 0 ? -1 : 0, 1);
         return 0;
@@ -343,7 +416,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
                                                 (unsigned long long)serial, format, wv, im->f.vk, (unsigned long long)im->serial); }
     VkExtent2D e = {(uint32_t)cw, (uint32_t)ch};
     if ((!own && !F.chain) || (own && !F.own) || F.ext.width != e.width || F.ext.height != e.height || F.flow != flow
-        || (own && F.own && F.quality != (atomic_load(&g_quality) > 0))) {   // EMU NATIVE: Quality MAX toggled, the pyramid size changes
+        || (own && F.own && F.quality != fg_smart_tier(atomic_load(&g_quality) > 0, atomic_load(&g_smart) > 0 && F.smart.flow_low))) {   // EMU NATIVE: Quality MAX or autoflow tier changed, the pyramid size changes
         if (!rebuild(e, flow)) { vka_tex_drop(im); unavailable("%s", "the frame generation chain could not be made (see the [RED] lines)"); vka_fps_fg(-1, 1); return 0; }
     }
     F.pacer.decoupled = &nxhost_fps_decoupled && nxhost_fps_decoupled();   // the game's speed follows its measured rate (hle_fpslock.c sead_rate), not only held by the limiter
@@ -386,6 +459,53 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     }
     // EMU NATIVE end
 
+    // EMU NATIVE smart savings (test): still pause, movie pause and autoflow,
+    // adapted from Banana Native's LSFG controls (via 3decker-NX) to EmuFlow.
+    // Still: the delayed still-mask readback (smart_rb_read) pauses generation
+    // and the motion search on a still picture, keeping only luma level 0 +
+    // the still mask running so motion resumes the frame it returns. Movie:
+    // the host's dm_movie_playing signal pauses generation and all shared
+    // passes while a decoder hands out pictures. Autoflow: sustained GPU busy
+    // drops EmuFlow one flow tier (MAX half -> Cold quarter -> eighth) and a
+    // long calm climbs back; a tier change rebuilds the chain, so this frame
+    // only refreshes the shared passes. Every pause ends with one resume
+    // frame (full shared, nothing generated), so no generated frame ever
+    // reads motion from before the pause
+    int smart = own && atomic_load(&g_smart) > 0, still_only = 0;
+    if (own && !smart && (F.smart.still_paused || F.movie_paused || F.smart.flow_low)) {
+        F.smart = (fg_smart){0}; F.movie_paused = 0; F.smart_resume = 1;   // switched off mid-pause: leave it (the tier rebuild already happened above)
+        VLOG("frame generation: smart savings off, pauses left and flow tier restored");
+    }
+    if (smart) {
+        double tnow = mono_s();
+        if (ng > 0 || F.smart.flow_low) {
+            double frac = smart_gpu_frac(period);
+            if (fg_smart_autoflow(&F.smart, frac, tnow)) {
+                F.smart_tier_changes++;
+                VLOG("frame generation: smart savings autoflow %s (GPU busy %.0f%% of the %.1f ms frame period, tier change %d)",
+                     F.smart.flow_low ? "drops EmuFlow one flow tier" : "restores the player's flow tier", frac * 100.0, period * 1e3, F.smart_tier_changes);
+                if (!rebuild(e, flow)) { vka_tex_drop(im); unavailable("%s", "the frame generation chain could not be made (see the [RED] lines)"); vka_fps_fg(-1, 1); return 0; }
+                count = F.count; ng = 0; F.pacer.issued = 0; run_shared = 1; F.smart_resume = 0;
+            }
+        }
+        int movie = dm_movie_playing();
+        if (movie != F.movie_paused) {
+            VLOG("frame generation: smart savings movie %s (%llu frames paused so far)",
+                 movie ? "pause: a movie is playing, generation off" : "resume: movie over", (unsigned long long)F.smart_movie_frames);
+            if (!movie) F.smart_resume = 1;
+            F.movie_paused = movie;
+        }
+        if (F.movie_paused) { ng = 0; F.pacer.issued = 0; run_shared = 0; F.smart_movie_frames++; }
+        else if (F.smart.still_paused) { ng = 0; F.pacer.issued = 0; run_shared = 1; still_only = 1; F.smart_still_frames++; }
+        else if (F.smart_resume) { ng = 0; F.pacer.issued = 0; run_shared = 1; F.smart_resume = 0; }
+        if ((F.smart_still_frames || F.smart_movie_frames || F.smart_tier_changes) && tnow - F.smart_log_at >= 30.0) {
+            F.smart_log_at = tnow;
+            VLOG("frame generation: smart savings so far: %llu still-paused frames, %llu movie-paused frames, %d autoflow tier changes (flow %s)",
+                 (unsigned long long)F.smart_still_frames, (unsigned long long)F.smart_movie_frames, F.smart_tier_changes,
+                 F.smart.flow_low ? "low" : "player's tier");
+        }
+    }
+
     unsigned k = F.fi++ % NFG;
     if (!F.fr[k].cb) {
         if (!F.pool) { VkCommandPoolCreateInfo pi = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, .queueFamilyIndex = V.qf}; vk.vkCreateCommandPool(V.dev, &pi, NULL, &F.pool); }
@@ -402,6 +522,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
             return 0;
         }
         vka_gp_fg_collect((int)k);   // EMU NATIVE: this slot's profiled frame is done (DM_VK_GPUPROF, vka_gprof.c)
+        if (smart) smart_rb_read(k);   // EMU NATIVE smart savings: this slot's still readback is done, feed the still pause
     }
     if (F.fr[k].held) { vka_tex_drop(F.fr[k].held); F.fr[k].held = NULL; }
     vk.vkResetFences(V.dev, 1, &F.fr[k].fence);
@@ -419,8 +540,20 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         vk.vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
     }
     if (vka_gp_fg_active) vka_gp_fg_mark(cb, 50);   // EMU NATIVE: the input copy done
-    if (own) { if (run_shared) fg_chain_shared(F.own, cb, count, atomic_load(&g_quality)); }   // EMU NATIVE: the luma pyramid, motion search and still mask, skipped while idle (above)
-    else if (warm) lsfg_chain_shared(F.chain, cb, count);
+    if (own) { if (run_shared) fg_chain_shared(F.own, cb, count, atomic_load(&g_quality), still_only); }   // EMU NATIVE: the luma pyramid, motion search and still mask, skipped while idle (above); still_only while still-paused (smart savings)
+    if (smart && run_shared) {   // EMU NATIVE smart savings: copy the still mask to this slot's host buffer, read back when its fence is waited (no stall)
+        VkExtent2D se; VkImage simg = fg_chain_still(F.own, &se);
+        if (smart_rb_ensure(k, (size_t)se.width * se.height)) {
+            VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT, .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT};
+            vk.vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+            VkBufferImageCopy c = {0, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {se.width, se.height, 1}};
+            vk.vkCmdCopyImageToBuffer(cb, simg, VK_IMAGE_LAYOUT_GENERAL, F.still_rb[k].buf, 1, &c);
+            VkMemoryBarrier hb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT, .dstAccessMask = VK_ACCESS_HOST_READ_BIT};
+            vk.vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &hb, 0, NULL, 0, NULL);
+            F.still_rb[k].pending = 1;
+        }
+    }
+    if (!own && warm) lsfg_chain_shared(F.chain, cb, count);
     if (own) for (size_t g = 0; g < ng; g++) fg_chain_generate(F.own, cb, count, ng, g);
     else for (size_t g = 0; g < ng; g++) lsfg_chain_generate(F.chain, cb, count, ng, g);
     vka_barrier(cb);   // the outputs for the presents after this

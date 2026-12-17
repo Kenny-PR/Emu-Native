@@ -6,7 +6,9 @@
 // EmuFlow Quality MAX runs the pyramid one step finer (1/2, 1/4, 1/8): level 0
 // averages each 2x2 block of the input (mode 2, one bilinear tap at the centre),
 // so a motion block covers 8x8 frame pixels instead of 16x16 and vector steps
-// quantize to 2 frame pixels instead of 4. Same idea as Lemon FG's luma
+// quantize to 2 frame pixels instead of 4. Smart savings' autoflow low tier
+// runs it one step coarser (1/8, 1/16, 1/32): level 0 averages each 8x8 block
+// (mode 3, sixteen taps), a 32x32 motion block. Same idea as Lemon FG's luma
 // pyramid, written from scratch.
 #version 450
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
@@ -17,7 +19,7 @@ layout(set = 0, binding = 1, r8) uniform writeonly image2D dstImg;
 layout(push_constant) uniform Push {
     ivec2 srcSize;   // source image size, in texels
     ivec2 dstSize;   // destination size, in texels
-    int mode;        // 0: RGBA8 4x4 box -> R8; 1: R8 2x2 box -> R8; 2: RGBA8 2x2 box -> R8 (Quality MAX level 0)
+    int mode;        // 0: RGBA8 4x4 box -> R8; 1: R8 2x2 box -> R8; 2: RGBA8 2x2 box -> R8 (Quality MAX level 0); 3: RGBA8 8x8 box -> R8 (autoflow low level 0)
 } pc;
 
 float lumaRGB(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -38,6 +40,13 @@ void main() {
         s += lumaRGB(texture(srcTex, (b + vec2(1.0, 3.0)) / ts).rgb);
         s += lumaRGB(texture(srcTex, (b + vec2(3.0, 3.0)) / ts).rgb);
         luma = s * 0.25;
+    } else if (pc.mode == 3) {
+        // Sixteen taps at the centres of the 2x2 quadrants of the 8x8 block.
+        vec2 b = vec2(8 * d);
+        float s = 0.0;
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++)
+            s += lumaRGB(texture(srcTex, (b + vec2(2 * x + 1, 2 * y + 1)) / ts).rgb);
+        luma = s * 0.0625;
     } else if (pc.mode == 2) {
         // One tap at the centre of the 2x2 block averages it exactly (RGBA8).
         vec2 b = vec2(2 * d);

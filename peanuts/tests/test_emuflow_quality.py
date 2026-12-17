@@ -46,12 +46,12 @@ class EmuFlowQuality(unittest.TestCase):
         # Half-resolution pyramid in Quality, quarter in Cold; generate scale follows
         self.assertIn("(ext.width + 1) >> 1", chain)
         self.assertIn("(ext.width + 3) >> 2", chain)
-        self.assertIn("c->quality ? 8 : 16, c->quality ? 2.0f : 4.0f", chain)
+        self.assertIn("c->quality == 1 ? 8 : c->quality == 2 ? 32 : 16", chain)   # smart savings autoflow low is the eighth tier below Cold
         # Refine + median passes exist and dispatch only in Quality
         self.assertIn("fg_refine_spv.h", chain)
         self.assertIn("fg_median_spv.h", chain)
         # Toggling rebuilds the chain (pyramid size is baked into its images)
-        self.assertIn("F.quality != (atomic_load(&g_quality) > 0)", fg)
+        self.assertIn("F.quality != fg_smart_tier(atomic_load(&g_quality) > 0", fg)
         self.assertIn("fg_chain_new(e, imgs, F.out_view, quality)", fg)
 
 
