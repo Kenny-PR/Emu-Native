@@ -592,9 +592,10 @@ static int sgsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, 
 }
 // ---------- EmuScale: the picture scaled up into the letterbox with this fork's own spatial upscaler (vka_present_emuscale.h, emuscale/emuscale_present.frag) ---------- EMU NATIVE
 // DM_VK_PRESENT_EMUSCALE=1 (live; the launcher's Upscaler "EmuScale", phase 1 test) replaces the blit, the rotated copy, SGSR 1 or FSR when the picture is scaled
-// up: one fused fragment pass, no intermediate image. The shader is a fast bicubic (the cubic B-spline kernel collapsed into four hardware bilinear taps) plus
-// halo-clamped luma sharpening extrapolated toward a fifth, centre bilinear sample, all mediump (fp16 on Adreno); the sharpening amount comes from the existing
-// sharpness stops (DM_VK_FSR_SHARP, live: Off below 0 is the pure bicubic, each stop down from 0 strengthens it, 1.85 at Max). Below the CRT look, above SGSR 1,
+// up: one fused fragment pass, no intermediate image. The shader is a 12-tap radial Lanczos-2 kernel (the first version's B-spline bicubic read blurry at
+// x0.75 on the phone) plus edge-directed luma sharpening across the local gradient, halo-clamped to the central 2x2, all mediump (fp16 on Adreno); the
+// sharpening amount comes from the existing sharpness stops (DM_VK_FSR_SHARP, live: Off below 0 is the pure kernel, each stop down from 0 strengthens it,
+// 0.65 at Max). Below the CRT look, above SGSR 1,
 // which is also its fallback: where this pipeline cannot be made, or the texture cannot be sampled, SGSR 1 scales the picture instead (then FSR 1, as for SGSR 1)
 static struct { int state; VkFormat fmt; VkPipeline pipe; VkPipelineLayout lay; VkDescriptorSetLayout dsl; VkDescriptorPool pool; VkDescriptorSet set[NFRAME]; VkSampler samp; } g_emusc;
 // The layout, sets and sampler once, the pipeline per swapchain format: 1 = ready. A failure is logged once and leaves SGSR 1 (the fallback)
@@ -623,7 +624,7 @@ static int emuscale_ready(VkFormat fmt) {
     if (g_emusc.pipe) { vka_queue_idle(); rk.vkDestroyPipeline(V.dev, g_emusc.pipe, NULL); g_emusc.pipe = VK_NULL_HANDLE; }   // a new swapchain format: no pass in flight
     if (!(g_emusc.pipe = fsr_pipe_lay(vka_emuscale_present_frag, sizeof vka_emuscale_present_frag, fmt, g_emusc.lay, "EmuScale"))) { g_emusc.state = -1; g_emuscale_failed = 1; VRED("EmuScale: no pipeline: SGSR 1 instead"); return 0; }
     g_emusc.state = 1; g_emusc.fmt = fmt;
-    VLOG("EmuScale upscale on (own, phase 1 test: fast bicubic + halo-clamped sharpening, one pass; sharpness %.2f stops)", VKA_ENVF("DM_VK_FSR_SHARP", 0.25));
+    VLOG("EmuScale upscale on (own, phase 1 test: 12-tap Lanczos-2 + edge-directed sharpening, one pass; sharpness %.2f stops)", VKA_ENVF("DM_VK_FSR_SHARP", 0.25));
     return 1;
 }
 // The texture's crop [cx, cx + cw) x [cy, cy + ch) scaled with EmuScale into [dx, dx + dw) x [dy, dy + dh) of swapchain image idx (turned by g_pre as crt_copy), the
@@ -639,9 +640,9 @@ static int emuscale_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *
     int m[6]; VkViewport v; letterbox_turn(dx, dy, dw, dh, &v, m);
     float tw = (float)im->w, th = (float)im->h, uv[4] = {cx / tw, cy / th, cw / tw, ch / th};
     if (vka_present_origin_ll()) { uv[1] = (cy + ch) / th; uv[3] = -uv[3]; }   // lower-left origin: the window texture is stored bottom-up (PEANUTS: vka_present_origin_ll)
-    float stops = (float)VKA_ENVF("DM_VK_FSR_SHARP", 0.25);   // the existing sharpness stops, live: below 0 Off (the pure bicubic)
-    float sharp = stops < 0 ? 0.0f : 1.85f * exp2f(-stops);   // Softer 0.93, Soft 1.31, Default 1.56, Max 1.85 (emuscale_present.frag)
-    if (sharp > 2.2f) sharp = 2.2f;
+    float stops = (float)VKA_ENVF("DM_VK_FSR_SHARP", 0.25);   // the existing sharpness stops, live: below 0 Off (the pure kernel)
+    float sharp = stops < 0 ? 0.0f : 0.65f * exp2f(-stops);   // Softer 0.33, Soft 0.46, Default 0.55, Max 0.65 (emuscale_present.frag)
+    if (sharp > 0.9f) sharp = 0.9f;
     uint32_t pc[20];
     memcpy(&pc[0], m, sizeof m);
     float f[14] = {(float)dw, (float)dh, uv[0], uv[1], uv[2], uv[3], 1.0f / tw, 1.0f / th, tw, th, sharp, 0, 0, 0};

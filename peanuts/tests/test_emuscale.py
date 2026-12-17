@@ -1,6 +1,6 @@
 """EmuScale phase 1 (EMU NATIVE, test only): this fork's own spatial upscaler as a new Upscaler choice appended
-last (stored choices keep their meaning), one fused fragment pass at the present (fast bicubic in four bilinear
-taps + halo-clamped luma sharpening toward a centre bilinear sample, mediump), DM_VK_PRESENT_EMUSCALE live,
+last (stored choices keep their meaning), one fused fragment pass at the present (12-tap radial Lanczos-2 +
+edge-directed, halo-clamped luma sharpening across the local gradient, mediump), DM_VK_PRESENT_EMUSCALE live,
 the existing sharpness stops, SGSR 1 as the fallback (a game's internal network, and the present where
 EmuScale's pipeline cannot be made). No merge to the official branch is implied by this test."""
 import re
@@ -51,9 +51,9 @@ class EmuScale(unittest.TestCase):
         self.assertLess(chain.index("sgsr_copy"), chain.index("fsr_copy"))
         # SGSR 1 stays eligible under EmuScale, so a failed EmuScale falls through to it in the same frame
         self.assertIn("int sgsr = !crt && (sgsr_wanted() || emuscale_wanted())", src)
-        # the existing sharpness stops drive it, live; Off is the pure bicubic
+        # the existing sharpness stops drive it, live; Off is the pure kernel
         self.assertIn('float stops = (float)VKA_ENVF("DM_VK_FSR_SHARP", 0.25);', src)
-        self.assertIn("float sharp = stops < 0 ? 0.0f : 1.85f * exp2f(-stops);", src)
+        self.assertIn("float sharp = stops < 0 ? 0.0f : 0.65f * exp2f(-stops);", src)
         # live through the control file, like the other present switches
         self.assertIn('"DM_VK_PRESENT_EMUSCALE"', read("dm/gfx/vk_android/vka_ctl.c"))
 
@@ -61,11 +61,11 @@ class EmuScale(unittest.TestCase):
         frag = read("dm/gfx/vk_android/emuscale/emuscale_present.frag")
         self.assertIn("precision mediump float;", frag)
         self.assertIn("uniform mediump sampler2D tex;", frag)
-        self.assertEqual(frag.count("textureLod(tex,"), 5)   # four bicubic taps + the centre bilinear sample
+        self.assertEqual(frag.count("textureLod(tex,"), 3)   # the tap() helper (12 kernel taps) + the two across-edge samples
         self.assertNotIn("textureGather", frag)
-        self.assertIn("vec3 lo = min(min(s00, s10), min(s01, s11));", frag)   # the halo clamp
-        self.assertIn("clamp(bicubic + detail, lo, hi)", frag)
-        self.assertIn("dot(centre - bicubic, vec3(0.299, 0.587, 0.114))", frag)   # luma detail only
+        self.assertIn("float lo = min(min(l11, l12), min(l21, l22));", frag)   # the halo clamp, central 2x2 luma
+        self.assertIn("clamp(lumaOut, lo - pad, hi + pad)", frag)
+        self.assertIn("(centre - 0.5 * (plus + minus)) * pc.emu.x", frag)   # edge detail, luma only
         header = read("dm/gfx/vk_android/vka_present_emuscale.h")
         self.assertIn("vka_emuscale_present_frag", header)
         self.assertIn("0x07230203", header)   # SPIR-V magic, generated from the .frag beside it

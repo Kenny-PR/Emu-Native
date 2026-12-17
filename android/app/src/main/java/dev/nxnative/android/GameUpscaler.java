@@ -13,7 +13,7 @@ import java.util.List;
 
 /**
  * The Upscaler: what runs in place of a game's own neural upscaler, and how the window is scaled to the screen (Nintendo's NDSR, emulated and slow on phones: DM_VK_NDSR, DM_VK_NDSR_SHARP in dm/gfx/vk_android/vka_draw.c), per game:
- * a nearest-neighbour or bilinear stretch, FSR 1 (with RCAS at AMD's default sharpness), Qualcomm's Snapdragon Game Super Resolution 1 (the default, one pass, its own sharpening), the game's network itself ("Native"), or EmuScale (EMU NATIVE, phase 1 test: this fork's own present upscaler, one fused fast-bicubic pass with halo-clamped sharpening at the sharpness stops; a game's internal network still runs SGSR 1, the fallback). Set in Game settings and live in the in-game panel, sent to the
+ * a nearest-neighbour or bilinear stretch, FSR 1 (with RCAS at AMD's default sharpness), Qualcomm's Snapdragon Game Super Resolution 1 (the default, one pass, its own sharpening), the game's network itself ("Native"), or EmuScale (EMU NATIVE, phase 1 test: this fork's own present upscaler, one fused Lanczos-2 pass with edge-directed, halo-clamped sharpening at the sharpness stops; a game's internal network still runs SGSR 1, the fallback). Set in Game settings and live in the in-game panel, sent to the
  * running game as lines of its live control file (DM_CTL) as the in-game panel's other live settings do. For a game whose DLSS runs on the host's GSR2 stand-in (Prefs.dlssGame),
  * the Upscaler row offers the stand-in's modes instead (dlss_mode: DM_VK_DLSS), with its Motion clarity and Temporal sharpness sliders (DlssTune, StepSlider; DM_VK_GSR2_CLARITY,
  * DM_VK_DLSS_SHARP); the stored ndsr_choice2 then drives the present's scaling alone, without DM_VK_NDSR (DlssTune's rule)

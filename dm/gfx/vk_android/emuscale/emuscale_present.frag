@@ -3,17 +3,22 @@
 // (vka_present.c emuscale_copy, DM_VK_PRESENT_EMUSCALE). One fused fragment pass straight into the letterbox of
 // the swapchain image, drawn with fsr.vert's covering triangle (as SGSR 1 and the CRT look), no intermediate image.
 //
-// The reconstruction is a fast bicubic: the cubic B-spline kernel, whose four 1D weights are all positive, so each
-// pair of neighbouring texels collapses into one hardware bilinear sample and the whole 4x4 footprint costs four
-// bilinear taps instead of sixteen fetches. A B-spline alone is soft (it does not pass through the texels), so the
-// same pass sharpens: a fifth, plain bilinear sample at the centre is the sharper reference, and the output is the
-// bicubic extrapolated toward and past it by emu.x (the launcher's existing sharpness stops, converted in
-// vka_present.c: Off 0 = the pure bicubic, Softer about 0.93, Soft about 1.31, Default about 1.56, Max 1.85).
-// Only the luma part of that detail is added, so colours do not fringe, and the result is clamped per channel to
-// the range of the four bicubic taps: the sharpening can steepen an edge but never overshoot past what the
-// neighbourhood already holds, which is what keeps halos off text and hard edges. Sample positions are clamped to
-// the crop's texel centres, so the kernel never pulls in whatever lies outside the picture (black bars, an atlas
-// neighbour). All colour maths is mediump (fp16 on Adreno); only the coordinates are highp, as in sgsr_present.frag.
+// The reconstruction is a 12-tap radial Lanczos-2 kernel (the 4x4 footprint without its corners, whose weights
+// are near zero at the scales this runs at), normalised by the weight sum. The first version was a fast
+// B-spline bicubic and read blurry on the phone at x0.75 next to native: a B-spline does not pass through the
+// texels and its detail extrapolation could not put the edge slope back. Lanczos-2 has negative outer lobes, so
+// edges reconstruct steep instead of soft, and in an offline downscale/upscale check on a phone screenshot it
+// beat the bicubic on both error and edge slope before any sharpening. On top of it, the same pass sharpens
+// along the edge direction only: the luma gradient over the 12 taps gives the direction across the local edge,
+// two extra bilinear samples sit 0.75 texels either side of the centre along that direction, and the centre's
+// luma detail against their average is added back scaled by emu.x (the launcher's existing sharpness stops,
+// converted in vka_present.c: Off 0 = the pure kernel, Softer about 0.33, Soft about 0.46, Default about 0.55,
+// Max 0.65). Sharpening across the edge steepens it without ringing along it, and only the luma part is added,
+// so colours do not fringe. The result is clamped per channel to the central 2x2 texels' range widened by
+// 12%: an edge can steepen but never overshoot into a halo past what its own texels hold, which keeps text and
+// hard edges clean. Sample positions are clamped to the crop's texel centres, so the kernel never pulls in
+// whatever lies outside the picture (black bars, an atlas neighbour). All colour maths is mediump (fp16 on
+// Adreno); only the coordinates are highp, as in sgsr_present.frag.
 //
 // The swapchain pixel q is turned back to the letterbox pixel by q.x * m.xy + q.y * m.zw + t (fsr_copy's turns, for
 // a pre-rotated swapchain), and the letterbox's own l in 0..1 to the texture coordinate uv.xy + l * uv.zw
@@ -27,21 +32,24 @@ layout(push_constant) uniform P {
     highp vec2 size;          // the letterbox in pixels (dw, dh)
     highp vec4 uv;            // texture coordinates = uv.xy + l * uv.zw
     highp vec4 ViewportInfo;  // 1 / texture width, 1 / texture height, texture width, texture height
-    vec4 emu;                 // x: the sharpening extrapolation (0 = pure bicubic); yzw unused
+    vec4 emu;                 // x: the edge-sharpening amount (0 = pure kernel); yzw unused
 } pc;
 layout(location = 0) out vec4 o;
 
-// One axis of the fast bicubic: for the fractional position f between texels 0 and 1 (the footprint is texels
-// -1, 0, 1, 2), the pair weights g and the pair sample offsets h from texel 0, so that two bilinear samples at
-// h.x and h.y weighted g.x and g.y are exactly the B-spline cubic. The weights are the cubic B-spline's:
-// ((1-f)^3, 3f^3-6f^2+4, -3f^3+3f^2+3f+1, f^3) / 6, all positive for f in 0..1, which is what lets each pair
-// collapse into one bilinear sample (a Catmull-Rom kernel's negative outer weights cannot).
-void cubicAxis(float f, out vec2 g, out vec2 h) {
-    float f2 = f * f, f3 = f2 * f;
-    vec4 w = vec4((1.0 - f) * (1.0 - f) * (1.0 - f), 3.0 * f3 - 6.0 * f2 + 4.0,
-                  -3.0 * f3 + 3.0 * f2 + 3.0 * f + 1.0, f3) * (1.0 / 6.0);
-    g = vec2(w.x + w.y, w.z + w.w);
-    h = vec2(-1.0 + w.y / g.x, 1.0 + w.w / g.y);
+const vec3 LUMA = vec3(0.299, 0.587, 0.114);
+
+// One tap of the kernel: the texel at base + off, weighted by the radial Lanczos-2 of its distance from the
+// sample point (f is the sample's offset inside the central 2x2). The weight is a polynomial in r2 fitted to
+// sinc(r) * sinc(r / 2) on r in 0..2 (largest error 0.005, checked offline), so a tap costs five multiply-adds
+// and no sine or square root; taps past r = 2 weigh nothing.
+vec3 tap(highp vec2 base, vec2 off, vec2 f, highp vec2 uvLo, highp vec2 uvHi, inout float wsum, inout float luma) {
+    vec3 c = textureLod(tex, clamp((base + off + 0.5) * pc.ViewportInfo.xy, uvLo, uvHi), 0.0).rgb;
+    vec2 d = off - f;
+    float r2 = dot(d, d);
+    float w = r2 < 4.0 ? 1.0 + r2 * (-2.0359813 + r2 * (1.4592810 + r2 * (-0.5064801 + r2 * (0.0879884 - 0.0061716 * r2)))) : 0.0;
+    wsum += w;
+    luma = dot(c, LUMA);
+    return c * w;
 }
 
 void main() {
@@ -52,22 +60,43 @@ void main() {
     highp vec2 p = uv * pc.ViewportInfo.zw - 0.5;
     highp vec2 base = floor(p);
     vec2 f = vec2(p - base);
-    vec2 gx, hx, gy, hy;
-    cubicAxis(f.x, gx, hx);
-    cubicAxis(f.y, gy, hy);
     // The crop's texel-centre bounds in texture coordinates: no tap leaves the picture
     highp vec2 uvLo = min(pc.uv.xy, pc.uv.xy + pc.uv.zw) + 0.5 * pc.ViewportInfo.xy;
     highp vec2 uvHi = max(pc.uv.xy, pc.uv.xy + pc.uv.zw) - 0.5 * pc.ViewportInfo.xy;
-    vec3 s00 = textureLod(tex, clamp((base + vec2(hx.x, hy.x) + 0.5) * pc.ViewportInfo.xy, uvLo, uvHi), 0.0).rgb;
-    vec3 s10 = textureLod(tex, clamp((base + vec2(hx.y, hy.x) + 0.5) * pc.ViewportInfo.xy, uvLo, uvHi), 0.0).rgb;
-    vec3 s01 = textureLod(tex, clamp((base + vec2(hx.x, hy.y) + 0.5) * pc.ViewportInfo.xy, uvLo, uvHi), 0.0).rgb;
-    vec3 s11 = textureLod(tex, clamp((base + vec2(hx.y, hy.y) + 0.5) * pc.ViewportInfo.xy, uvLo, uvHi), 0.0).rgb;
-    vec3 bicubic = (s00 * gx.x + s10 * gx.y) * gy.x + (s01 * gx.x + s11 * gx.y) * gy.y;
-    // The centre bilinear sample: the sharper reference the bicubic is extrapolated toward and past
-    vec3 centre = textureLod(tex, clamp(uv, uvLo, uvHi), 0.0).rgb;
-    float detail = dot(centre - bicubic, vec3(0.299, 0.587, 0.114)) * pc.emu.x;
-    // Halo clamp: never past the neighbourhood the four taps already hold, per channel
-    vec3 lo = min(min(s00, s10), min(s01, s11));
-    vec3 hi = max(max(s00, s10), max(s01, s11));
-    o = vec4(clamp(bicubic + detail, lo, hi), 1.0);
+    // The 12 taps, rows top to bottom, and their lumas for the gradient and the centre
+    float wsum = 0.0;
+    float l01, l02, l10, l11, l12, l13, l20, l21, l22, l23, l31, l32;
+    vec3 acc = tap(base, vec2(0.0, -1.0), f, uvLo, uvHi, wsum, l01)
+             + tap(base, vec2(1.0, -1.0), f, uvLo, uvHi, wsum, l02)
+             + tap(base, vec2(-1.0, 0.0), f, uvLo, uvHi, wsum, l10);
+    vec3 c11 = tap(base, vec2(0.0, 0.0), f, uvLo, uvHi, wsum, l11);
+    vec3 c12 = tap(base, vec2(1.0, 0.0), f, uvLo, uvHi, wsum, l12);
+    acc += c11 + c12 + tap(base, vec2(2.0, 0.0), f, uvLo, uvHi, wsum, l13)
+         + tap(base, vec2(-1.0, 1.0), f, uvLo, uvHi, wsum, l20);
+    vec3 c21 = tap(base, vec2(0.0, 1.0), f, uvLo, uvHi, wsum, l21);
+    vec3 c22 = tap(base, vec2(1.0, 1.0), f, uvLo, uvHi, wsum, l22);
+    acc += c21 + c22 + tap(base, vec2(2.0, 1.0), f, uvLo, uvHi, wsum, l23)
+         + tap(base, vec2(0.0, 2.0), f, uvLo, uvHi, wsum, l31)
+         + tap(base, vec2(1.0, 2.0), f, uvLo, uvHi, wsum, l32);
+    vec3 kernel = acc / max(wsum, 0.0001);
+    // The centre luma: the bilinear of the central 2x2 lumas, no extra fetch
+    float centre = mix(mix(l11, l12, f.x), mix(l21, l22, f.x), f.y);
+    // The luma gradient across the local edge (central differences, outer taps at quarter weight)
+    vec2 grad = vec2((l12 + l22 - l11 - l21) * 0.5 + (l13 + l23 - l10 - l20) * 0.125,
+                     (l21 + l22 - l11 - l12) * 0.5 + (l31 + l32 - l01 - l02) * 0.125);
+    vec2 across = grad / max(length(grad), 0.00001);
+    // Two bilinear samples 0.75 texels either side along the gradient: their average is what the centre would
+    // be if the edge were blurred across, so centre minus that average is the edge detail to put back
+    highp vec2 step = vec2(across) * 0.75;
+    float plus = dot(textureLod(tex, clamp((p + step + 0.5) * pc.ViewportInfo.xy, uvLo, uvHi), 0.0).rgb, LUMA);
+    float minus = dot(textureLod(tex, clamp((p - step + 0.5) * pc.ViewportInfo.xy, uvLo, uvHi), 0.0).rgb, LUMA);
+    float detail = (centre - 0.5 * (plus + minus)) * pc.emu.x;
+    vec3 sharp = kernel + detail;
+    // Halo clamp: the sharpened luma stays inside the central 2x2 luma range widened by 12%
+    float lo = min(min(l11, l12), min(l21, l22));
+    float hi = max(max(l11, l12), max(l21, l22));
+    float pad = (hi - lo) * 0.12;
+    float lumaOut = dot(sharp, LUMA);
+    sharp += clamp(lumaOut, lo - pad, hi + pad) - lumaOut;
+    o = vec4(clamp(sharp, 0.0, 1.0), 1.0);
 }
