@@ -1643,7 +1643,8 @@ VkImageView placeholder(uint8_t dim, int storage) {
 
 // Where a draw's CPU time goes: the virtual counter at each phase boundary of vka_draw, in the draws timed (every draw with DM_VK_PROF=1, logged with the replay statistics;
 // else one in DM_VK_PACE_PROF for the pace line). Cumulative; each reader keeps its own last reading. g_pt_n: draws timed, g_pt_tot: their whole time
-static uint64_t g_pt_last, g_pt[9], g_ps[24], g_pt_n, g_pt_tot; // EMU NATIVE measure: g_ps[6..] cpu-recording-measure-test subdivisions static int g_pt_ph;
+static uint64_t g_pt_last, g_pt[9], g_ps[24], g_pt_n, g_pt_tot; // EMU NATIVE measure: g_ps[6..] cpu-recording-measure-test subdivisions
+static int g_pt_ph;
 static inline uint64_t cntvct(void) { uint64_t v; __asm__ volatile("mrs %0, cntvct_el0" : "=r"(v)); return v; }
 // ---------- Set 0 from the walk ----------
 // PEANUTS: the most descriptors one draw or dispatch writes (512 before): a shader with arrays of texture handles read by record has 256 an array (the vendored
