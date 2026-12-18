@@ -453,6 +453,8 @@ public final class MainActivity extends Activity {
                 .says("Generated frames land evenly between the game's own, for steadier motion", "Generated frames present as soon as they are ready").view);
         perf.addView(new Ui.Setting(this, "❄️", "Cold phone mode", null).toggle(this, Prefs.coldPhone(this), (b, on) -> Prefs.coldPhone(this, on))
                 .says("Games start at 30 fps with frame generation and step down before the phone gets hot", "Games start exactly as your other switches say").view);
+        perf.addView(new Ui.Setting(this, "🌬️", "Encoder cold", null).toggle(this, EncoderCold.on(this), (b, on) -> EncoderCold.set(this, on))
+                .says("Test: the command encoder sleeps at once when it catches up, instead of waiting awake, for less CPU heat", "The command encoder waits awake briefly, as before").view);
         budgetRow = new Ui.Setting(this, "⚡", "Power budget", v -> PowerBudgetSlider.dialog(this, "", Prefs.powerBudget(this), null, true,
                 w -> Prefs.powerBudget(this, w), this::refreshSettings)).chevron(this);
         perf.addView(budgetRow.view);

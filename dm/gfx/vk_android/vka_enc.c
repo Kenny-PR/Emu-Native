@@ -53,7 +53,7 @@ static _Atomic(VkCommandBuffer) g_ecb;
 static _Atomic int g_running = -1;        // the record the encoder thread is in (-1: none), for the stall line    // the command buffer whose calls are deferred (NULL: none)
 static int g_up;                           // 1 thread running, -1 failed
 static uint64_t g_n_calls, g_n_direct, g_n_waits, g_wait_ns; static _Atomic uint64_t g_busy_ns;   // statistics (vka_enc_stats)
-static _Atomic uint64_t g_wait_all; static _Atomic uint64_t g_spin_total_ns, g_spin_eps, g_futex_total_ns, g_futex_eps, g_batches; // EMU NATIVE measure   // cumulative: the replay thread's waits for the encoder (vka_enc_waits, the [longframe] line)
+static _Atomic uint64_t g_wait_all; static _Atomic uint64_t g_enc_spin_total_ns, g_enc_spin_eps, g_enc_futex_total_ns, g_enc_futex_eps, g_rep_spin_total_ns, g_rep_spin_eps, g_rep_futex_total_ns, g_rep_futex_eps, g_batches; // EMU NATIVE measure: waits split by thread (encoder consumer vs replay producer)   // cumulative: the replay thread's waits for the encoder (vka_enc_waits, the [longframe] line)
 uint64_t vka_enc_waits(void) { return atomic_load(&g_wait_all); }
 
 typedef struct { uint32_t id, size; } hdr;   // size: the whole record, 8-byte multiple
@@ -71,20 +71,22 @@ static uint64_t mono_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC
 // How long either thread waits with WFE before the futex (DM_VK_ENC_SPIN). The clock is read at every wake, not every so many wakes: with nothing stored to the line, WFE
 // returns only at the kernel's event stream tick (10 kHz), so a count of wakes is a count of 100 us ticks. A thread on WFE still runs: it counts as CPU time, keeps its core
 // out of idle and looks busy to the frequency governor
-static _Atomic uint64_t g_spin_ns = 200000;
-static inline int spin_over(uint64_t t0) { return mono_ns() - t0 >= atomic_load_explicit(&g_spin_ns, memory_order_relaxed); }   // checked before each wait: 0 goes straight to the futex
+static _Atomic uint64_t g_spin_ns = 200000;        // the replay thread's cap (DM_VK_ENC_SPIN): its wait is on the frame's critical path
+static _Atomic uint64_t g_spin_cons_ns = 200000;   // EMU NATIVE test: the encoder thread's own cap (DM_VK_ENC_SPIN_CONS, Settings > Graphics > Performance > Encoder cold: 0 = sleep at once; off = 200, as before)
+static inline int spin_over(uint64_t t0, _Atomic uint64_t *cap) { return mono_ns() - t0 >= atomic_load_explicit(cap, memory_order_relaxed); }   // checked before each wait: 0 goes straight to the futex
 
 // The producer waits until the consumer's tail reaches at least `want` (spinning a little, then on the futex)
 static inline void flush_pub(void);
 static void wait_tail(uint64_t want) {
     flush_pub();   // what it waits for must be handed over
-    { uint64_t sp0_ = mono_ns(); atomic_fetch_add_explicit(&g_spin_eps, 1, memory_order_relaxed);
+    { uint64_t sp0_ = mono_ns(); atomic_fetch_add_explicit(&g_rep_spin_eps, 1, memory_order_relaxed);
     for (uint64_t t0_ = sp0_;;) {   // the encoder is usually close behind: wait on its tail for a short while
-        uint64_t t = atomic_load_explicit(&g_tail, memory_order_acquire); if (t >= want) return;
-        if (spin_over(t0_)) break;
+        uint64_t t = atomic_load_explicit(&g_tail, memory_order_acquire);
+        if (t >= want) { atomic_fetch_add_explicit(&g_rep_spin_total_ns, mono_ns() - sp0_, memory_order_relaxed); return; }   // EMU NATIVE measure: count the waits that end well too (they used to return uncounted)
+        if (spin_over(t0_, &g_spin_ns)) break;
         wait_change(&g_tail, t);
-    } atomic_fetch_add_explicit(&g_spin_total_ns, mono_ns() - sp0_, memory_order_relaxed); }
-    g_n_waits++; atomic_fetch_add_explicit(&g_futex_eps, 1, memory_order_relaxed); uint64_t t0 = mono_ns();
+    } atomic_fetch_add_explicit(&g_rep_spin_total_ns, mono_ns() - sp0_, memory_order_relaxed); }
+    g_n_waits++; uint64_t t0 = mono_ns();
     // An event count: the sequence is read before the flag is set, so an encoder that sees the flag (and a tail at or past want) bumps it after that read and the futex
     // wait returns. Only this thread clears its flag (a clear by the encoder could hit the flag of the next wait)
     atomic_store(&g_pwant, want);
@@ -93,13 +95,13 @@ static void wait_tail(uint64_t want) {
         atomic_store(&g_pwait, 1);
         atomic_thread_fence(memory_order_seq_cst);   // the flag before the tail is read again (the encoder stores the tail, then reads the flag)
         if (atomic_load(&g_tail) >= want) break;
-        fwait(&g_pseq, s);
+        atomic_fetch_add_explicit(&g_rep_futex_eps, 1, memory_order_relaxed); fwait(&g_pseq, s);
         uint64_t el = mono_ns() - t0;
         if (el > 500000000ull) { static _Atomic int nr; if (atomic_fetch_add(&nr, 1) < 8) VRED("command encoder: the replay thread has waited %.1f s for the encoder (tail %llu, want %llu, head %llu, encoder %s, in record %d)", el / 1e9,
             (unsigned long long)atomic_load(&g_tail), (unsigned long long)want, (unsigned long long)atomic_load(&g_head), atomic_load(&g_csleep) ? "asleep" : "awake", atomic_load(&g_running)); }
     }
     atomic_store(&g_pwait, 0);
-    { uint64_t w = mono_ns() - t0; g_wait_ns += w; atomic_fetch_add_explicit(&g_futex_total_ns, w, memory_order_relaxed); atomic_fetch_add_explicit(&g_wait_all, w, memory_order_relaxed); }
+    { uint64_t w = mono_ns() - t0; g_wait_ns += w; atomic_fetch_add_explicit(&g_rep_futex_total_ns, w, memory_order_relaxed); atomic_fetch_add_explicit(&g_wait_all, w, memory_order_relaxed); }
 }
 static inline void publish(void) { atomic_fetch_add_explicit(&g_batches, 1, memory_order_relaxed); // EMU NATIVE measure
     atomic_store(&g_head, g_ph);
@@ -456,17 +458,17 @@ static void *enc_main(void *arg) {
         uint64_t h = atomic_load_explicit(&g_head, memory_order_acquire);
         if (t == h) {
             // Empty: spin while the replay thread is recording (its next call comes within microseconds), then sleep until a call comes
-            { uint64_t sp0_ = mono_ns(); atomic_fetch_add_explicit(&g_spin_eps, 1, memory_order_relaxed);
+            { uint64_t sp0_ = mono_ns(); atomic_fetch_add_explicit(&g_enc_spin_eps, 1, memory_order_relaxed);
             for (uint64_t t0 = sp0_;;) {
                 h = atomic_load_explicit(&g_head, memory_order_acquire); if (h != t) break;
-                if (spin_over(t0)) break;
+                if (spin_over(t0, &g_spin_cons_ns)) break;   // EMU NATIVE test: Encoder cold puts 0 here, so the encoder sleeps at once; the replay keeps its 200 us
                 wait_change(&g_head, t);
-            } atomic_fetch_add_explicit(&g_spin_total_ns, mono_ns() - sp0_, memory_order_relaxed); }
+            } atomic_fetch_add_explicit(&g_enc_spin_total_ns, mono_ns() - sp0_, memory_order_relaxed); }
             if (h == t) {
                 uint32_t s = atomic_load(&g_cseq);   // (an event count, as wait_tail's)
                 atomic_store(&g_csleep, 1);
                 atomic_thread_fence(memory_order_seq_cst);
-                if (atomic_load(&g_head) == t) { uint64_t fw0_ = mono_ns(); atomic_fetch_add_explicit(&g_futex_eps, 1, memory_order_relaxed); int fw_ = fwait(&g_cseq, s); atomic_fetch_add_explicit(&g_futex_total_ns, mono_ns() - fw0_, memory_order_relaxed); if (fw_ && errno == ETIMEDOUT && atomic_load(&g_head) != t) {
+                if (atomic_load(&g_head) == t) { uint64_t fw0_ = mono_ns(); atomic_fetch_add_explicit(&g_enc_futex_eps, 1, memory_order_relaxed); int fw_ = fwait(&g_cseq, s); atomic_fetch_add_explicit(&g_enc_futex_total_ns, mono_ns() - fw0_, memory_order_relaxed); if (fw_ && errno == ETIMEDOUT && atomic_load(&g_head) != t) {
                     static _Atomic int nr; if (atomic_fetch_add(&nr, 1) < 8) VRED("command encoder: woke by its timeout with calls waiting (head %llu, tail %llu, sleep flag %d)", (unsigned long long)atomic_load(&g_head), (unsigned long long)t, atomic_load(&g_csleep)); } }
                 atomic_store(&g_csleep, 0);
                 continue;
@@ -521,7 +523,8 @@ void vka_enc_start(VkCommandBuffer cb) {
     extern int vka_gp_active;
     if (!VKA_ENV("DM_VK_ENC", 1) || vka_gp_active || vka_nan_on() || vka_texstats_on() || !up()) { atomic_store(&g_ecb, VK_NULL_HANDLE); return; }
     { int bt = VKA_ENV("DM_VK_ENC_BATCH", 4096); g_batch = bt < 0 ? 0 : bt > (1 << 20) ? (1 << 20) : (uint32_t)bt; }   // live: from this submission
-    { int us = VKA_ENV("DM_VK_ENC_SPIN", 200); atomic_store_explicit(&g_spin_ns, (uint64_t)(us < 0 ? 0 : us > 100000 ? 100000 : us) * 1000, memory_order_relaxed); }   // live: from this submission
+    { int us = VKA_ENV("DM_VK_ENC_SPIN", 200); atomic_store_explicit(&g_spin_ns, (uint64_t)(us < 0 ? 0 : us > 100000 ? 100000 : us) * 1000, memory_order_relaxed);
+      int cu = VKA_ENV("DM_VK_ENC_SPIN_CONS", us); atomic_store_explicit(&g_spin_cons_ns, (uint64_t)(cu < 0 ? 0 : cu > 100000 ? 100000 : cu) * 1000, memory_order_relaxed); }   // live: from this submission; the encoder's cap defaults to the replay's (EMU NATIVE test: Encoder cold sends 0, off sends 200)
     { int tb = VKA_ENV("DM_VK_ENC_TAIL", 16384); atomic_store_explicit(&g_tail_every, tb <= 0 ? 0 : tb > (1 << 20) ? (1u << 20) : (uint32_t)tb, memory_order_relaxed); }   // live: from this submission
     atomic_store(&g_ecb, cb);
 }
@@ -564,8 +567,13 @@ void vka_enc_pace(char *b, size_t n, double frames) {
     size_t o = 0; if (n) b[0] = 0;
     if (frames <= 0) return;
     for (int g = 0; g < G_N && o < n; g++) if (cnt[g]) o += (size_t)snprintf(b + o, n - o, "%s%s %.2f (%.0f)", o ? ", " : "", gn[g], ms[g] / frames, cnt[g] / frames);
-    { static uint64_t ls, lse, lf, lfe, lb; uint64_t cs = atomic_load(&g_spin_total_ns), cse = atomic_load(&g_spin_eps), cf = atomic_load(&g_futex_total_ns), cfe = atomic_load(&g_futex_eps), cb = atomic_load(&g_batches);
-      o += (size_t)snprintf(b + o, n - o, "; enc-measure spin %.2f ms/frame (%.1f eps), futex %.2f (%.1f eps), batches %.1f/frame", (cs-ls)/1e6/frames, (cse-lse)/frames, (cf-lf)/1e6/frames, (cfe-lfe)/frames, (cb-lb)/frames); ls=cs; lse=cse; lf=cf; lfe=cfe; lb=cb; }
+    { static uint64_t les, lese, lef, lefe, lrs, lrse, lrf, lrfe, lb;
+      uint64_t es = atomic_load(&g_enc_spin_total_ns), ese = atomic_load(&g_enc_spin_eps), ef = atomic_load(&g_enc_futex_total_ns), efe = atomic_load(&g_enc_futex_eps);
+      uint64_t rs = atomic_load(&g_rep_spin_total_ns), rse = atomic_load(&g_rep_spin_eps), rf = atomic_load(&g_rep_futex_total_ns), rfe = atomic_load(&g_rep_futex_eps), cb = atomic_load(&g_batches);
+      o += (size_t)snprintf(b + o, n - o, "; enc-measure encoder spin %.2f ms/frame (%.1f eps), encoder futex %.2f (%.1f eps), replay spin %.2f (%.1f eps), replay futex %.2f (%.1f eps), batches %.1f/frame, spin caps encoder %llu us replay %llu us",
+          (es-les)/1e6/frames, (ese-lese)/frames, (ef-lef)/1e6/frames, (efe-lefe)/frames, (rs-lrs)/1e6/frames, (rse-lrse)/frames, (rf-lrf)/1e6/frames, (rfe-lrfe)/frames, (cb-lb)/frames,
+          (unsigned long long)(atomic_load_explicit(&g_spin_cons_ns, memory_order_relaxed) / 1000), (unsigned long long)(atomic_load_explicit(&g_spin_ns, memory_order_relaxed) / 1000));
+      les=es; lese=ese; lef=ef; lefe=efe; lrs=rs; lrse=rse; lrf=rf; lrfe=rfe; lb=cb; }
 }
 void vka_enc_stats(char *b, size_t n, double frames) {   // per frame
     if (!g_n_calls || frames <= 0) { if (n) b[0] = 0; return; }
