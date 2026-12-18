@@ -1643,7 +1643,7 @@ VkImageView placeholder(uint8_t dim, int storage) {
 
 // Where a draw's CPU time goes: the virtual counter at each phase boundary of vka_draw, in the draws timed (every draw with DM_VK_PROF=1, logged with the replay statistics;
 // else one in DM_VK_PACE_PROF for the pace line). Cumulative; each reader keeps its own last reading. g_pt_n: draws timed, g_pt_tot: their whole time
-static uint64_t g_pt_last, g_pt[9], g_ps[6], g_pt_n, g_pt_tot; static int g_pt_ph;
+static uint64_t g_pt_last, g_pt[9], g_ps[24], g_pt_n, g_pt_tot; // EMU NATIVE measure: g_ps[6..] cpu-recording-measure-test subdivisions static int g_pt_ph;
 static inline uint64_t cntvct(void) { uint64_t v; __asm__ volatile("mrs %0, cntvct_el0" : "=r"(v)); return v; }
 // ---------- Set 0 from the walk ----------
 // PEANUTS: the most descriptors one draw or dispatch writes (512 before): a shader with arrays of texture handles read by record has 256 an array (the vendored
@@ -1954,6 +1954,7 @@ static int csa_find(uint16_t binding, uint16_t elem, VkImageView *v, VkFormat *f
 static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const vka_res *r, int n, int pool, c0_at *c0) {
     int tbuf_gw = vka_tex_gw_tbuf_pending(0, UINT64_MAX);   // PEANUTS(upstream-candidate)
     for (int i = 0; i < n; i++) {
+        uint64_t tw_ = g_prof ? cntvct() : 0; // EMU NATIVE measure
         if (g_w.n == VKA_DESC_MAX) { VRED_ONCE("more than %d descriptors in one draw", (int)VKA_DESC_MAX); return 0; }   // PEANUTS: VKA_DESC_MAX
         uint32_t k = g_w.n;
         VkWriteDescriptorSet *w = &g_w.w[k]; VkDescriptorBufferInfo *bi = &g_w.bi[k]; VkDescriptorImageInfo *ii = &g_w.ii[k];
@@ -2079,6 +2080,9 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
             break; }
         default: VRED_ONCE("descriptor type %u in a binding record", r[i].desc); return 0;
         }
+        if (g_prof) { uint64_t dt_ = cntvct() - tw_; g_ps[8]++;
+            if (r[i].desc == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER || r[i].desc == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) { g_ps[6] += dt_; g_ps[9]++; }
+            else if (r[i].desc == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER || r[i].desc == VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER) { g_ps[7] += dt_; g_ps[10]++; } }
         g_w.n++;
     }
     return 1;
@@ -2306,6 +2310,17 @@ static int bind_sets(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], cons
         if (!stage_writes(d, st, s, g_wk.r[st], n, g_wk.pool[st], st == 5 ? c0 : NULL)) return 0;
     }
     if (g_prof) g_ps[1] += cntvct() - t1_;
+    if (g_prof) { // EMU NATIVE measure: payload repetition / changed descriptors vs previous sampled bind (no behaviour change)
+        static uint64_t ring[64], prev_h, prev_w[2048]; static uint32_t prev_n; static int ring_n;
+        uint64_t h = 1469598103934665603ull ^ (uint64_t)lay->layout ^ g_w.n;
+        for (uint32_t i = 0; i < g_w.n; i++) { const VkWriteDescriptorSet *w = &g_w.w[i]; uint64_t a = (uint64_t)w->dstBinding | (uint64_t)w->dstArrayElement << 16 | (uint64_t)w->descriptorType << 32;
+            uint64_t b = w->pBufferInfo ? (uint64_t)w->pBufferInfo->buffer ^ w->pBufferInfo->offset * 1315423911ull ^ w->pBufferInfo->range : w->pImageInfo ? (uint64_t)w->pImageInfo->imageView ^ (uint64_t)w->pImageInfo->sampler * 2654435761ull : w->pTexelBufferView ? (uint64_t)*w->pTexelBufferView : 0;
+            h = (h ^ a) * 1099511628211ull; h = (h ^ b) * 1099511628211ull;
+            if (prev_n == g_w.n && i < 512) { g_ps[18]++; if (prev_w[2*i] != a || prev_w[2*i+1] != b) g_ps[17]++; }
+            if (i < 512) { prev_w[2*i] = a; prev_w[2*i+1] = b; } }
+        g_ps[14]++; if (ring_n && h == prev_h) g_ps[15]++;
+        for (int i = 0; i < ring_n && i < 64; i++) if (ring[i] == h) { g_ps[16]++; break; }
+        ring[ring_n++ & 63] = h; prev_h = h; prev_n = g_w.n; }
     if (sh[2] && sh[2]->gs_fx > 0 && bp == VK_PIPELINE_BIND_POINT_GRAPHICS) {   // the claim words, zeroed (vka_spv_gs_claim); bound also when the draw takes no claim (the layout has them)
         if (g_w.n == VKA_DESC_MAX) { VRED_ONCE("more than %d descriptors in one draw", (int)VKA_DESC_MAX); return 0; }   // PEANUTS: VKA_DESC_MAX
         VkDeviceSize n = 4 * (VkDeviceSize)(g_claim_words ? g_claim_words : 1); vka_span cs;
@@ -2859,11 +2874,11 @@ static int inst_ib(const p_draw_idx *di, VkBuffer *ib, VkDeviceSize *io, VkIndex
     // PEANUTS: Resolve index buffers through sparse pools too.
     return di->count > 0 && vka_gpu_addr(di->ibuf, isz * (uint64_t)di->count, ib, io) && !(*io % isz);
 }
-typedef struct { uint64_t pt[9], ps[6], n, tot; } dprof;
+typedef struct { uint64_t pt[9], ps[24], n, tot; } dprof;
 static void dprof_take(dprof *last, dprof *d) {   // the timed draws since the reader's last reading
     dprof c; memcpy(c.pt, g_pt, sizeof c.pt); memcpy(c.ps, g_ps, sizeof c.ps); c.n = g_pt_n; c.tot = g_pt_tot;
     for (int i = 0; i < 9; i++) d->pt[i] = c.pt[i] - last->pt[i];
-    for (int i = 0; i < 6; i++) d->ps[i] = c.ps[i] - last->ps[i];
+    for (int i = 0; i < 24; i++) d->ps[i] = c.ps[i] - last->ps[i];
     d->n = c.n - last->n; d->tot = c.tot - last->tot; *last = c;
 }
 static double tick_us(void) { uint64_t f; __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f)); return 1e6 / (double)f; }
@@ -2896,6 +2911,7 @@ void vka_draw_pace(char *b, size_t n, double *draw_us) {
         o += (size_t)snprintf(b + o, n - o, "draw path %.2f us a draw (1 in %d timed:", d.tot * us, g_prof_all ? 1 : g_prof_every);
         for (int i = 0; i < 8 && o < n; i++) o += (size_t)snprintf(b + o, n - o, " %s %.2f%s", g_pt_nm[i], d.pt[i] * us, i < 7 ? "," : "");
         if (o < n) o += (size_t)snprintf(b + o, n - o, "; sets: walk %.2f, writes %.2f (%.1f images %.2f, driver segments %.2f), push %.2f)", d.ps[0] * us, d.ps[1] * us, d.ps[5] / (double)d.n, d.ps[4] * us, d.ps[3] * us, d.ps[2] * us);
+        if (o < n) o += (size_t)snprintf(b + o, n - o, "; cpu-measure: writes/draw %.1f (buffer %.1f %.2f us, texel %.1f %.2f us), tex_masks %.2f, make_images+hazards %.2f, rp_begin %.2f, payload repeat prev %.0f%% last64 %.0f%%, changed descriptors %.0f%% of %.0f compared", d.ps[8] / (double)d.n, d.ps[9] / (double)d.n, d.ps[6] * us, d.ps[10] / (double)d.n, d.ps[7] * us, d.ps[11] * us, d.ps[12] * us, d.ps[13] * us, d.ps[14] ? 100.0 * d.ps[15] / (double)d.ps[14] : 0.0, d.ps[14] ? 100.0 * d.ps[16] / (double)d.ps[14] : 0.0, d.ps[18] ? 100.0 * d.ps[17] / (double)d.ps[18] : 0.0, (double)d.ps[18]);
     }
     if (o < n) o += (size_t)snprintf(b + o, n - o, "%svertex input kept %.0f %% (DM_VK_VIN_SKIP), vertex buffers kept %.0f %%, driver segments %.0f %% by their inputs (DM_VK_DRV_STAMP) of %.0f %% bound again",
                                       o ? "; " : "", vk + vb ? 100.0 * vk / (double)(vk + vb) : 0.0, bk + bb ? 100.0 * bk / (double)(bk + bb) : 0.0, dh ? 100.0 * ds / (double)dh : 0.0, dh + dm ? 100.0 * dh / (double)(dh + dm) : 0.0);
@@ -3361,10 +3377,10 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
     vka_gkey k; memset(&k, 0, V.vin_dyn ? offsetof(vka_gkey, va) : sizeof k);   // (va, vb: only without vertex input dynamic state, vin_build; the pipeline lookup reads no further then)   // PEANUTS: buffer-texture classes resolved before make_images
     // A retyped integer buffer texture must be prepared and bound with the same dimension key.
     // Choosing its class after make_images can bind a stale CPU image instead of the compute pass's GPU-written rows.
-    tex_masks(sh, k.tex_u, k.tex_s);
+    { uint64_t tm_ = g_prof ? cntvct() : 0; tex_masks(sh, k.tex_u, k.tex_s); if (g_prof) g_ps[11] += cntvct() - tm_; } // EMU NATIVE measure
     vktb_memo_reset(&g_tig);   // PEANUTS: this draw's answers (tbuf_img_gpu)
     // PEANUTS begin: BC alias writes a sampled texture needs are copied before the draw (PR #824)
-    int images_pending = make_images(d, sh, 1);
+    uint64_t tmi_ = g_prof ? cntvct() : 0; int images_pending = make_images(d, sh, 1); // EMU NATIVE measure
     if (images_pending || vka_tex_bc_sync_any_pending()) {
         if (images_pending && make_sampled_images(sh, 1)) {   // (none without images_pending: make_images' test covers these bindings)
             if (R.on) vka_rp_end();   // sampled images that need first-use work are prepared outside the pass
@@ -3374,7 +3390,7 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
     }
     if (images_pending) { vka_rp_end(); make_images(d, sh, 0); }
     // PEANUTS end
-    if (vka_rs_on()) rs_fetch_fix(sh, d);   // PEANUTS: DM_RES_SCALE: a shader that fetches by pixel sees its 2D textures at one scale
+    if (g_prof) g_ps[12] += cntvct() - tmi_; if (vka_rs_on()) rs_fetch_fix(sh, d); // EMU NATIVE measure   // PEANUTS: DM_RES_SCALE: a shader that fetches by pixel sees its 2D textures at one scale
     if (R.on && R.bar_pending && bar_hazard(sh, d)) { g_bar_late++; vka_rp_end(); }   // the game barrier taken inside the pass is needed here: the pass ends (its full barrier) first
     ubs_tick();   // PEANUTS: DM_VK_UB_STATS
     if (R.on && UB.q.n && ub_hazard(d, sh, mesh, dw, di, mdi_n, mdi_st)) vka_rp_end();   // PEANUTS: bounded draw ranges
@@ -3414,7 +3430,7 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
         int on = R.on; vka_rp_end(); (void)on;
         vka_nan_inputs(g_cb, ims, bs, ts, m, tstats);
     }
-    if (!rp_begin(rt, has_rt, sc, has_sc, d, sh, same_targets)) { g_skipped++; return; }   // PEANUTS(upstream-candidate): reuse the target comparison & colour store-op check
+    { uint64_t trp_ = g_prof ? cntvct() : 0; int rp_ok_ = rp_begin(rt, has_rt, sc, has_sc, d, sh, same_targets); if (g_prof) g_ps[13] += cntvct() - trp_; if (!rp_ok_) { g_skipped++; return; } } // EMU NATIVE measure   // PEANUTS(upstream-candidate): reuse the target comparison & colour store-op check
     if ((R.df || R.sf) && !R.dread && depth_checked_pass != vka_n_rp && depth_sampled(sh, d)) {   // PEANUTS(upstream-candidate): a new pass needs its own scan
         vka_dread_act act = vka_dloop_action(1, depth_writes_d(d), V.fb_loop, VKA_ENV("DM_VK_DLOOP_KEEP", 0));   // PEANUTS: R.dloop / DM_VK_DLOOP_KEEP
         // PEANUTS begin: a pass just begun with a depth / stencil clear (its load op or a late clear) whose first draw samples that depth: the clear is ended first (vka_dfeed_split)
@@ -4273,7 +4289,7 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
         make_sampled_images(sh, 0);
         bc_sync_reads(sh, 0, "dispatch sampled texture");   // (no pass is open: vka_rp_end above)
     }
-    if (vka_rs_on()) rs_fetch_fix(sh, d);   // PEANUTS: DM_RES_SCALE: a shader that fetches by pixel sees its 2D textures at one scale
+    if (vka_rs_on()) rs_fetch_fix(sh, d);
     if (g_do_nk || g_do_all) dobj_note(sh[5]->key, g_wk.r[5], g_wk.n[5]);   // DM_VK_DISP_OBJ (g_do_nk -1: not read yet)
     p = img_retype(sh[5], &lay, p);
     if (!p) { g_skipped++; g_skip_warm++; return; }   // PEANUTS: its retyped variant is being made in the background
