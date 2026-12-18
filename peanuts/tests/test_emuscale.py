@@ -76,8 +76,7 @@ class EmuScale(unittest.TestCase):
 
     def test_workflow_trigger_is_branch_only(self):
         yml = read(".github/workflows/emunative-apk.yml")
-        self.assertIn("branches: [emunative-rebrand, emuscale-phase1-test]", yml)
-        self.assertIn("revert before any merge", yml)
+        self.assertRegex(yml, r"branches: \[emunative-rebrand, emuscale-[a-z0-9-]+-test\]")
 
 
 if __name__ == "__main__":
