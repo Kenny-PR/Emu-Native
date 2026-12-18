@@ -41,6 +41,7 @@ public final class GamePagePort {
         f.close = close;
         f.top = a::gameSettingsTop;
         if (f.missing == null) f.play = () -> a.launch(g);
+        f.cold = Prefs.coldPhone(a);   // EMU NATIVE: the Graphics tile's line (Cold \u00B7 30 fps)
         f.edition = Edition.offered(g) && Edition.on(a, g.titleId);
         f.built = g.packDir != null && new File(g.packDir, "pack.tsv").isFile();
         if (f.missing == null) {

@@ -126,7 +126,7 @@ public final class ThemeParts {
             EnumMap<Part, Boolean> cap = new EnumMap<>(Part.class);
             boolean see = material != Material.SOLID;
             m.put(Part.CARD, material);
-            m.put(Part.TOPBAR, material);
+            m.put(Part.TOPBAR, Material.SOLID);   // EMU NATIVE: the strip under the status bar blends into the ground, never a glass slab with a rim (Kenjiro, 2026-12-17: the bar on top looked weird)
             m.put(Part.INNER, see ? Material.FROST : Material.SOLID);
             m.put(Part.TILE, see ? Material.FROST : Material.SOLID);
             m.put(Part.BUTTON, see ? Material.FROST : Material.SOLID);
@@ -136,7 +136,7 @@ public final class ThemeParts {
             m.put(Part.PRIMARY, see ? Material.GLOSS : Material.SOLID);
             m.put(Part.TAB, see ? Material.GLOSS : Material.SOLID);
             m.put(Part.PROGRESS, see ? Material.GLOSS : Material.SOLID);
-            m.put(Part.COVER, material == Material.GLASS ? Material.GLOSS : Material.SOLID);   // a rim of light on the cover; the picture stays as it is
+            m.put(Part.COVER, see ? Material.GLOSS : Material.SOLID);   // a rim of light on the cover in every glassy look (EMU NATIVE: frost too); the picture stays as it is
             if (capsules) { cap.put(Part.BUTTON, true); cap.put(Part.PRIMARY, true); cap.put(Part.PILL, true); cap.put(Part.FIELD, true); }
             boolean plain = material == Material.SOLID && corners == 1f && focus == Focus.FRAME && feel == Feel.EASED && !capsules;
             return new Look(m, cap, corners, focus, feel, see ? 0x33FFFFFF : BUILT_PRESS, plain);
@@ -147,6 +147,11 @@ public final class ThemeParts {
 
     /** The glass look (the Theme page's Glass switch): glass pages, frosted controls, capsule buttons, rounder corners, the gliding ring and the spring */
     static final Look GLASS = Look.of(Material.GLASS, 1.25f, Focus.GLIDE, Feel.SPRING, true);
+
+    /** EMU NATIVE (UI polish test): Classic's own look, frosted glass cards and controls over its backdrop, a rim of light on the covers, corners a touch
+     *  rounder. Frost reads nothing behind it (a plain see-through shape), so it costs no blur and no frame; the focus, the motion and the shapes stay
+     *  as built, so only the material changes. The other themes keep their choice: the Glass switch, or as built */
+    static final Look FROSTED = Look.of(Material.FROST, 1.1f, Focus.FRAME, Feel.EASED, false);
 
     private static volatile String lookKey;
     private static volatile Look look = Look.BUILT;
@@ -166,6 +171,7 @@ public final class ThemeParts {
         boolean glass = Themes.bends(k) && PeanutsPrefs.glassPanels(c);
         if (Themes.CUSTOM.equals(k)) return CustomTheme.look(c, glass);
         if (glass) return GLASS;
+        if (Themes.CLASSIC.equals(k)) return FROSTED;   // EMU NATIVE: the default theme is glassy out of the box
         return Look.BUILT;
     }
 
@@ -219,11 +225,16 @@ public final class ThemeParts {
         return new RippleDrawable(ColorStateList.valueOf(l.press), shape, mask);
     }
 
-    /** A plain colour on a view as a part (the page's top strip): as built, setBackgroundColor; else the part's surface over the whole view */
+    /** A plain colour on a view as a part (the page's top strip): as built, setBackgroundColor; else the part's surface over the whole view.
+     *  EMU NATIVE: the top strip fades into the ground below it instead of ending in a hard line under the clock, in every look */
     public static void paint(android.view.View v, Part p, int color) {
         Context c = v.getContext();
         Look l = look(c);
-        if (l.built || l.of(p) == Material.SOLID) v.setBackgroundColor(color);
+        if (p == Part.TOPBAR) {
+            GradientDrawable fade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] {color, color, color & 0x00FFFFFF});
+            v.setBackground(fade);   // solid over the clock, gone by its lower edge: no line where the strip ends
+        } else if (l.built || l.of(p) == Material.SOLID) v.setBackgroundColor(color);
         else v.setBackground(made(c, l, p, color, 0, 0, 0));
     }
 

@@ -40,12 +40,12 @@ final class HomeViews {
     static boolean dock(int widthDp, int heightDp, int smallestWidthDp) { return smallestWidthDp < 600 && heightDp > widthDp; }
 
     /**
-     * Which of the library's buttons show, in their order (Find, Sort, View, Build all), in the bar or the dock that holds them: none there without games
-     * (games: the library has some and they are this place's); Find and Sort from two games on, Find also while it has words to clear; View with any game;
-     * Build all while it would build something
+     * Which of the library's buttons show, in their order (Find, Sort, View, Build all, Add), in the bar or the dock that holds them: none there without
+     * games (games: the library has some and they are this place's; the empty state's big Add game button is the way in then); Find and Sort from two
+     * games on, Find also while it has words to clear; View and Add with any game; Build all while it would build something
      */
     static boolean[] tools(boolean games, boolean several, boolean finding, boolean buildAll) {
-        return new boolean[] {games && (several || finding), games && several, games, games && buildAll};
+        return new boolean[] {games && (several || finding), games && several, games, games && buildAll, games};
     }
 
     /** Covers a row: Grid four on a handheld or a tablet, three on a phone on its side, two upright; Covers six, five, four; Compact two, or one upright */

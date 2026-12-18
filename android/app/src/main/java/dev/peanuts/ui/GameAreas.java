@@ -149,22 +149,35 @@ public final class GameAreas {
         return p.icon;
     }
 
-    /** A value shortened for a tile's line: the words before a bracket or a colon (Fit (keep aspect) to Fit), at most 28 characters */
+    /**
+     * A value shortened for a tile's line: the words before a bracket or a colon (Fit (keep aspect) to Fit), at most 28 characters, cut at a word and
+     * never with an ellipsis (EMU NATIVE UI polish: a tile says its current value short, it does not trail off). A middle dot's two halves both stay
+     * while they fit (Cold \u00B7 30 fps is the shape a tile wants), else the first half alone
+     */
     public static String shortValue(CharSequence v) {
         if (v == null) return null;
         String s = v.toString().trim();
         int cut = s.length();
-        for (String c : new String[] {" (", ": ", "; ", ". ", " " + (char) 0xB7 + " "}) { int i = s.indexOf(c); if (i > 0 && i < cut) cut = i; }   // and upstream's middle dot (spelled as a char: no dot in a string here)
+        for (String c : new String[] {" (", ": ", "; ", ". "}) { int i = s.indexOf(c); if (i > 0 && i < cut) cut = i; }
         s = s.substring(0, cut).trim();
-        if (s.length() > 28) s = s.substring(0, 27).trim() + "…";
+        if (s.length() > 28) {
+            String dot = " " + (char) 0xB7 + " ";   // upstream's middle dot (spelled as a char: no dot in a string here)
+            int d = s.indexOf(dot);
+            String head = d > 0 ? s.substring(0, d).trim() : s;
+            if (head.length() <= 28) s = head;
+            else {
+                int sp = s.lastIndexOf(' ', 28);
+                s = s.substring(0, sp > 0 ? sp : 28).trim();
+            }
+        }
         return s.isEmpty() ? null : s;
     }
 
-    /** A tile's line from the values it names, in order, the empty ones left out, joined with commas */
+    /** A tile's line from the values it names, in order, the empty ones left out, joined with a middle dot (Cold \u00B7 30 fps) */
     public static String line(String... values) {
         List<String> out = new ArrayList<>();
         for (String v : values) if (v != null && !v.trim().isEmpty() && !out.contains(v.trim())) out.add(v.trim());
-        return String.join(", ", out);
+        return String.join(" " + (char) 0xB7 + " ", out);
     }
 
     /** Every title the table knows, for the test */

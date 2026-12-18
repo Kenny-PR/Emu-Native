@@ -59,6 +59,7 @@ public final class GamePage {
         public Runnable again, close, top, play;
         public boolean edition, built;
         public Boolean recommended;   // null: no recommendation for this device
+        public boolean cold;   // EMU NATIVE: Cold phone mode is on (GamePagePort reads Prefs): the Graphics tile says Cold \u00B7 30 fps
         public LinearLayout performance, saves, storage;   // upstream's page with every section, its Saves and Storage tabs (when their area shows)
         public java.util.function.Consumer<Meta> meta;
         /** The game's build (its Build area and, for a game without a build, the page's yellow button); scanned: a game without a build, not in upstream's
@@ -1071,6 +1072,8 @@ public final class GamePage {
         CharSequence line(String key) {
             switch (key) {
                 case GameAreas.GRAPHICS:
+                    // EMU NATIVE: Cold caps the start at 30 whatever the cap row says, so the tile says that, short; else the current values
+                    if (f.cold) return GameAreas.line("Cold", sv("Upscaler"), "30 fps");
                     return GameAreas.line(Boolean.TRUE.equals(f.recommended) ? "Recommended" : null, sv("Resolution"), sv("Upscaler"), sv("Frame rate cap"));
                 case GameAreas.MODS:
                     return dev.peanuts.mods.CheatsPage.tileLine(a, f.titleId, f.name, f.gameDir, f.packDir);

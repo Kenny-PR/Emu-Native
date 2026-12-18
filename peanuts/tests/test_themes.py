@@ -399,12 +399,14 @@ class Parts(unittest.TestCase):
         return ((self.UPSTREAM if upstream else self.UI) / name).read_text(encoding='utf-8')
 
     def test_parts_only_with_the_glass_switch_or_custom(self):
-        """Every theme is as built unless the Theme page's Glass switch is on (and the theme has a background to bend) or it is Custom with parts; the switch
-        is off until the player sets it or picks Lens"""
+        """Every theme is as built unless the Theme page's Glass switch is on (and the theme has a background to bend), it is Custom with parts, or it is
+        Classic, Emu Native's default, which is frosted glass out of the box (UI polish test); the switch is off until the player sets it or picks Lens"""
         body = re.search(r'static Look lookOf\(Context c, String k\) \{(.*?)\n    \}', self.src('ThemeParts.java'), re.S).group(1)
         lines = [l.strip() for l in body.strip().splitlines() if not l.strip().startswith(('/**', '*'))]
         self.assertEqual(lines, ['boolean glass = Themes.bends(k) && PeanutsPrefs.glassPanels(c);', 'if (Themes.CUSTOM.equals(k)) return CustomTheme.look(c, glass);',
-                                 'if (glass) return GLASS;', 'return Look.BUILT;'])
+                                 'if (glass) return GLASS;',
+                                 'if (Themes.CLASSIC.equals(k)) return FROSTED;   // EMU NATIVE: the default theme is glassy out of the box',
+                                 'return Look.BUILT;'])
         prefs = (APP / 'main/java/dev/peanuts/PeanutsPrefs.java').read_text(encoding='utf-8')
         self.assertIn('public static boolean glassPanels(Context c) { return of(c).getBoolean("glass_panels", false); }', prefs)
         themes = THEMES_JAVA.read_text(encoding='utf-8')
