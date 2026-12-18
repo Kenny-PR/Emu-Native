@@ -97,7 +97,7 @@ public final class RecommendJvmTest {
         check(Recommend.keep("unchecked=no answer").isEmpty() && Recommend.keep(null).isEmpty(), "no real answer: nothing kept");
 
         // The launcher's terms
-        check(Recommend.index(Recommend.UPSCALERS, "sgsr1") == 4 && Recommend.index(Recommend.DLSS_MODES, "fsr3") == 3 && Recommend.index(Recommend.DRS_VALUES, "40") == 5
+        check(Recommend.index(Recommend.UPSCALERS, "sgsr1") == 4 && Recommend.index(Recommend.UPSCALERS, "emuscale") == 5 && Recommend.index(Recommend.DLSS_MODES, "fsr3") == 3 && Recommend.index(Recommend.DRS_VALUES, "40") == 5
               && Recommend.index(Recommend.UPSCALERS, null) == -1, "indices");
         check(Recommend.bool("on", false) && !Recommend.bool("off", true) && Recommend.bool(null, true) && !Recommend.bool("x", false), "on / off");
         check(Recommend.cap("60", true) == 0 && Recommend.cap("30", true) == 30 && Recommend.cap("15", true) == null, "a limited game's caps (60 is stored as 0)");
