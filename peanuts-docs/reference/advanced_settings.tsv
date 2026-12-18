@@ -296,6 +296,7 @@ DM_STALL_DUMP	developer	Diagnostics			text			both
 DM_SVC	developer	Diagnostics			text			both						
 DM_SWKBD_INLINE_DELAY	developer	Game			text			both						
 DM_SYMCHECK	developer	Diagnostics			text			both						
+DM_STEADY_CLOCKS	developer	Performance			text			both						
 DM_TEAM_ID	developer	Game			text			both						
 DM_TEMP	internal	Diagnostics			text			both						Mac or iOS only
 DM_TEST_BORDER	internal	Diagnostics			text			both						test harness

@@ -297,6 +297,7 @@ DM_STALL_DUMP	diagnostic	`=<s>`: when no frame has been presented for that many 
 DM_SVC	diagnostic	`=1` logs memory SVCs (`SetHeapSize`, `MapMemory`, `Map`/`UnmapPhysicalMemory`) with their addresses and sizes
 DM_SWKBD_INLINE_DELAY	switch	Calc ticks between nn::swkbd::InlineKeyboard::Appear and opening the host text box (1..120; overrides game.tsv ikb_appear_delay)
 DM_SYMCHECK	diagnostic	`=1` checks every hashed module symbol lookup against a linear search and logs a red line for each mismatch
+DM_STEADY_CLOCKS	switch	`1` (Android, restart; EMU NATIVE test: Settings > Graphics > Performance > Steady clocks (test), off by default) ADPF power-efficiency on, real CPU work reported against 33.3 ms, frame threads nice 0; the launcher also sends `DM_VK_GPU_FLOOR=0`/`DM_VK_GPU_FLOOR_AUTO=0` (floor top 0); a `steady:` pace line logs caps/watts/headroom; off is exactly as before
 DM_TEAM_ID	switch	Apple team ID for the per-game Xcode project, used when `--team-id` / `TEAM_ID` is not given; `build_ipa.sh` uses the placeholder `0000000000` (unsigned) when unset
 DM_TEMP	path	Temporary storage folder (default `$DM_ROOT/run/platform/temp`); stand-in system data goes in `<DM_TEMP>_sysdata`; the Mac launcher, the iOS app and the NSP script set it
 DM_TEST_BORDER	test	Path to the native t_border executable that test_dmsh_border.py runs a rewritten shader through on the GPU (`make check_t_border` sets it)

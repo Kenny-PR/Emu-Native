@@ -535,6 +535,7 @@ void vka_enc_stop(void) {
     atomic_store(&g_ecb, VK_NULL_HANDLE);
 }
 uint64_t vka_enc_total(void) { return g_n_total; }
+uint64_t vka_enc_busy_ns(void) { return atomic_load_explicit(&g_busy_ns, memory_order_relaxed); }   // EMU NATIVE test: Steady clocks real CPU work / steady line
 int vka_enc_on(void) { return atomic_load_explicit(&g_ecb, memory_order_relaxed) != VK_NULL_HANDLE; }
 // fn(arg copy) on the encoder thread, in order with the deferred calls (1); 0 = the encoder is off: the caller makes the call itself
 int vka_enc_call(void (*fn)(const void *), const void *arg, size_t n) {

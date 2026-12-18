@@ -11,7 +11,7 @@ REPO = Path(__file__).resolve().parents[2]
 UI = REPO / 'android/app/src/main/java/dev/peanuts/ui'
 
 PERFORMANCE = ["Cold phone mode", "Thermal cap", "Adaptive resolution", "Frame pacing",
-               "Encoder cold", "Power budget", "EmuFlow ghosting", "Gentle shader preparation"]
+               "Encoder cold", "Steady clocks (test)", "Power budget", "EmuFlow ghosting", "Gentle shader preparation"]
 PER_GAME = ["Thermal cap", "Adaptive resolution", "Frame pacing", "Power budget"]
 
 

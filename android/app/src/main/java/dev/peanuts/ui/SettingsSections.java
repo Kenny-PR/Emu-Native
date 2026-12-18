@@ -69,7 +69,7 @@ public final class SettingsSections {
                             r("FSR sharpness", "contrast"), r("CRT filter", "crt"), r("Dynamic resolution", "dynamic"),
                             r("Frame rate cap", "gauge"), r("Frame generation", "frame-gen"), r("Overlay", "list")),
                     new Group("Performance", r("Cold phone mode", "temp"), r("Thermal cap", "temp"), r("Adaptive resolution", "dynamic"), r("Frame pacing", "clock"),
-                            r("Encoder cold", "temp"), r("Power budget", "battery"), r("EmuFlow ghosting", "frame-gen"), r("Gentle shader preparation", "temp")),
+                            r("Encoder cold", "temp"), r("Steady clocks (test)", "temp"), r("Power budget", "battery"), r("EmuFlow ghosting", "frame-gen"), r("Gentle shader preparation", "temp")),
                     new Group("Speed", r("Use fast cores", "cores"))),
             new Section("controls", "Controls", "controller", DEFAULTS,
                     new Group("Controllers", r("Controllers", "controller")),

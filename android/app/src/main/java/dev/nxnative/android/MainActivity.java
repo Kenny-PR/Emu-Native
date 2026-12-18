@@ -455,6 +455,8 @@ public final class MainActivity extends Activity {
                 .says("Games start at 30 fps with frame generation and step down before the phone gets hot", "Games start exactly as your other switches say").view);
         perf.addView(new Ui.Setting(this, "🌬️", "Encoder cold", null).toggle(this, EncoderCold.on(this), (b, on) -> EncoderCold.set(this, on))
                 .says("Test: the command encoder sleeps at once when it catches up, instead of waiting awake, for less CPU heat", "The command encoder waits awake briefly, as before").view);
+        perf.addView(new Ui.Setting(this, "🧭", "Steady clocks (test)", null).toggle(this, SteadyClocks.on(this), (b, on) -> SteadyClocks.set(this, on))
+                .says("Test: asks the phone to prefer steady lower clocks at 30 fps, from the next start", "The phone boosts as before").view);
         budgetRow = new Ui.Setting(this, "⚡", "Power budget", v -> PowerBudgetSlider.dialog(this, "", Prefs.powerBudget(this), null, true,
                 w -> Prefs.powerBudget(this, w), this::refreshSettings)).chevron(this);
         perf.addView(budgetRow.view);

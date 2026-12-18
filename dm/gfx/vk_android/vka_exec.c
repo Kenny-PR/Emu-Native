@@ -570,9 +570,9 @@ int vka_rec_tid(void) { return atomic_load_explicit(&g_rec_tid, memory_order_rel
 static void replay_nice(void) {
     static int tid, orig, cur = 1000;
     int t = gettid(); if (t != tid) { tid = t; errno = 0; int p = getpriority(PRIO_PROCESS, 0); orig = errno ? 0 : p; cur = 1000; }   // (a new recording thread: its own priority first)
-    int want = VKA_ENV("DM_VK_REPLAY_NICE", -8); if (want < -20 || want > 19) want = -8;
+    int want = VKA_ENV("DM_STEADY_CLOCKS", 0) ? 1 : VKA_ENV("DM_VK_REPLAY_NICE", -8); if (want < -20 || want > 19) want = -8;   // Steady clocks: sentinel 1 = nice 0 exactly
     if (want == cur) return;
-    int nice = want ? want : orig;
+    int nice = want == 1 && VKA_ENV("DM_STEADY_CLOCKS", 0) ? 0 : want ? want : orig;
     if (setpriority(PRIO_PROCESS, 0, nice)) { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 2) VRED("replay thread priority %d (DM_VK_REPLAY_NICE): errno %d", nice, errno); }
     else { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 4) VLOG("replay thread %d: priority %d (was %d; DM_VK_REPLAY_NICE=%d)", t, nice, orig, want); }
     cur = want;

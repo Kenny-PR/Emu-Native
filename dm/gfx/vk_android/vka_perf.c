@@ -18,7 +18,10 @@
 #include <dirent.h>
 #include <string.h>
 #include <pthread.h>
-uint64_t vka_frame(void); double mtl_gpu_ms(uint64_t f);
+uint64_t vka_frame(void); double mtl_gpu_ms(uint64_t f); uint64_t vka_worker_sub_cpu(void); uint64_t vka_enc_busy_ns(void);
+// EMU NATIVE test: Steady clocks (DM_STEADY_CLOCKS=1, Settings > Graphics > Performance): ADPF power
+// efficiency, real CPU work against 33.3 ms, frame threads nice 0; GPU floor top 0 is sent by the launcher
+static int steady(void) { return VKA_ENV("DM_STEADY_CLOCKS", 0) != 0; }
 
 typedef struct APerformanceHintManager APerformanceHintManager;
 typedef struct APerformanceHintSession APerformanceHintSession;
@@ -34,9 +37,10 @@ static struct {
     // API 36: a session made from a creation config, marked as part of the graphics pipeline (the frame's work, CPU and GPU, rather than any thread's); the feature query
     void *(*cfg_create)(void); void (*cfg_release)(void *); void (*cfg_tids)(void *, const int32_t *, size_t); void (*cfg_target)(void *, int64_t); void (*cfg_pipeline)(void *, _Bool);
     int (*create_cfg)(APerformanceHintManager *, void *, APerformanceHintSession **); _Bool (*feature)(int);
+    int (*prefer_eff)(APerformanceHintSession *, _Bool); void (*cfg_prefer_eff)(void *, _Bool);   // API 35: prefer power efficiency (Steady clocks)
 } H;
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
-static APerformanceHintSession *g_s; static int g_state;   // 0 not tried, 1 usable, -1 not available / off
+static APerformanceHintSession *g_s; static int g_state, g_eff;   // g_eff: power efficiency applied to g_s   // 0 not tried, 1 usable, -1 not available / off
 enum { MAXT = 16 };
 static int32_t g_tid[MAXT]; static int g_nt, g_dirty;
 static int64_t g_target = 16666667;
@@ -56,6 +60,7 @@ static int avail(void) {
     H.cfg_create = dlsym(h, "ASessionCreationConfig_create"); H.cfg_release = dlsym(h, "ASessionCreationConfig_release"); H.cfg_tids = dlsym(h, "ASessionCreationConfig_setTids");
     H.cfg_target = dlsym(h, "ASessionCreationConfig_setTargetWorkDurationNanos"); H.cfg_pipeline = dlsym(h, "ASessionCreationConfig_setGraphicsPipeline");
     H.create_cfg = dlsym(h, "APerformanceHint_createSessionUsingConfig"); H.feature = dlsym(h, "APerformanceHint_isFeatureSupported");
+    H.prefer_eff = dlsym(h, "APerformanceHint_setPreferPowerEfficiency"); H.cfg_prefer_eff = dlsym(h, "ASessionCreationConfig_setPreferPowerEfficiency");
     if (H.feature) {   // APerformanceHintFeature in the NDK's order: sessions, power efficiency, surface binding, graphics pipeline, auto CPU, auto GPU
         static const char *const nm[] = {"sessions", "power efficiency", "surface binding", "graphics pipeline", "auto CPU", "auto GPU"};
         char b[160]; size_t o = 0; for (int i = 0; i < 6 && o < sizeof b; i++) o += (size_t)snprintf(b + o, sizeof b - o, "%s%s %d", i ? "," : "", nm[i], (int)H.feature(i));
@@ -64,17 +69,22 @@ static int avail(void) {
     g_state = 1;
     return 1;
 }
+static void apply_eff(void) {   // g_mu held; Steady clocks only, off leaves the session exactly as before
+    if (!g_s || !steady() || g_eff) return;
+    if (H.prefer_eff && !H.prefer_eff(g_s, 1)) { g_eff = 1; VLOG("ADPF power efficiency on (Steady clocks)"); }
+    else if (!H.prefer_eff) { static int n; if (!n++) VLOG("ADPF power efficiency not available on this Android (Steady clocks)"); }
+}
 static void session_update(void) {   // g_mu held
-    if (!g_dirty || !g_nt) return;
+    if (!g_dirty || !g_nt) { apply_eff(); return; }
     g_dirty = 0;
-    if (g_s && H.threads && !H.threads(g_s, g_tid, (size_t)g_nt)) return;
+    if (g_s && H.threads && !H.threads(g_s, g_tid, (size_t)g_nt)) { apply_eff(); return; }
     if (g_s && H.close) H.close(g_s);
-    g_s = NULL; int pipe = 0;
+    g_s = NULL; g_eff = 0; int pipe = 0;
     // DM_VK_ADPF_PIPELINE=0 (restart with the session; default 1): a plain session. With 1 (API 36) the session is made as part of the graphics pipeline, whose reported
     // GPU time is the platform's input for the GPU's clock as well; a session the platform refuses as one (it limits graphics pipeline threads) is made plainly
     if (H.cfg_create && H.cfg_tids && H.cfg_target && H.cfg_pipeline && H.create_cfg && VKA_ENV("DM_VK_ADPF_PIPELINE", 1)) {
         void *c = H.cfg_create();
-        if (c) { H.cfg_tids(c, g_tid, (size_t)g_nt); H.cfg_target(c, g_target); H.cfg_pipeline(c, 1);
+        if (c) { H.cfg_tids(c, g_tid, (size_t)g_nt); H.cfg_target(c, g_target); H.cfg_pipeline(c, 1); if (steady() && H.cfg_prefer_eff) H.cfg_prefer_eff(c, 1);
                  // PEANUTS(upstream-candidate): plain ADPF fallback is expected when the platform refuses the graphics-pipeline flag; real session creation failure still logs VRED below
                  int r = H.create_cfg(H.get(), c, &g_s); if (r || !g_s) { static int n; if (n++ < 2) VLOG("ADPF graphics pipeline session of %d threads not made (%d): a plain one", g_nt, r); g_s = NULL; } else pipe = 1;
                  if (H.cfg_release) H.cfg_release(c); }
@@ -82,13 +92,15 @@ static void session_update(void) {   // g_mu held
     if (!g_s) g_s = H.create(H.get(), g_tid, (size_t)g_nt, g_target);
     if (!g_s) { static int n; if (n++ < 2) VRED("ADPF session of %d threads not made", g_nt); }
     else VLOG("ADPF session%s: %d threads, target %.2f ms", pipe ? " (graphics pipeline)" : "", g_nt, g_target / 1e6);
+    apply_eff();
 }
 // The calling thread takes part in frames: into the session (once)
 void vka_perf_thread(int nice) {
     static __thread int in;
     if (in) return;
     in = 1;
-    if (nice) setpriority(PRIO_PROCESS, 0, nice);
+    if (steady() && nice < 0) nice = 0;   // Steady clocks: no urgent priority boost signal
+    if (nice || steady()) setpriority(PRIO_PROCESS, 0, nice);
     if (!avail()) return;
     int32_t t = (int32_t)gettid();
     pthread_mutex_lock(&g_mu);
@@ -112,7 +124,7 @@ void vka_perf_thread(int nice) {
 // holds the frame rate low after the phone cools is open (peanuts-docs/reference/frame-rate.md "A dynamic interval that does not step back up after the phone cools on the Vulkan
 // replay"): DM_VK_ADPF_SPAN=100 is that A/B arm, the default stays until a phone run shows it helps
 int64_t vka_cap_period_clamp(int64_t ns);   // PEANUTS: the active frame cap's period as the shortest (vka_dev.c, the GPU floor's rule too)
-static int span_pct(void) { int vka_floor_adpf(void); int p = VKA_ENV("DM_VK_ADPF_SPAN", -1); if (p < 0) p = vka_floor_adpf() ? 100 : 0; return p <= 0 ? 0 : p > 100 ? 100 : p; }
+static int span_pct(void) { int vka_floor_adpf(void); if (steady()) return 100; int p = VKA_ENV("DM_VK_ADPF_SPAN", -1); if (p < 0) p = vka_floor_adpf() ? 100 : 0; return p <= 0 ? 0 : p > 100 ? 100 : p; }
 static int64_t span_target(double period_s, int pct) { (void)period_s; int64_t vka_floor_period_ns(void); return vka_floor_period_ns() * pct / 100; }
 uint64_t vka_floor_span_of(uint64_t f); uint64_t vka_frame_start_ns(uint64_t f); uint64_t now_ns(void);
 static void pace_tick(double period_s);
@@ -147,21 +159,24 @@ void vka_perf_frame(double period_s) {
             break;
         }
     }
-    int64_t tgt = pct ? span_target(period_s, pct) : vka_cap_period_clamp(period_s > 0.004 && period_s < 0.2 ? (int64_t)(period_s * 1e9) : 16666667);   // PEANUTS: the frame cap's period for the GPU floor and ADPF (0.1.8)
+    int64_t tgt = steady() ? 33333333 : pct ? span_target(period_s, pct) : vka_cap_period_clamp(period_s > 0.004 && period_s < 0.2 ? (int64_t)(period_s * 1e9) : 16666667);   // PEANUTS: the frame cap's period for the GPU floor and ADPF (0.1.8); Steady clocks: honest 33.3 ms
+    static __thread uint64_t last_rec_cpu, last_enc_busy; uint64_t rec_cpu = vka_worker_sub_cpu(), enc_busy = vka_enc_busy_ns();
+    int64_t work_cpu = (work > 0 ? work : 0) + (last_rec_cpu && rec_cpu > last_rec_cpu ? (int64_t)(rec_cpu - last_rec_cpu) : 0) + (last_enc_busy && enc_busy > last_enc_busy ? (int64_t)(enc_busy - last_enc_busy) : 0);
+    last_rec_cpu = rec_cpu; last_enc_busy = enc_busy;   // real CPU work: present + replay recording + encoder busy
     pthread_mutex_lock(&g_mu);
     session_update();
     if (g_s && tgt != g_target) { g_target = tgt; H.target(g_s, tgt); VLOG("ADPF target %.2f ms", tgt / 1e6); }
     if (g_s && pct) {
         if (gpu > 0 && s_total > 0 && s_start > 0) {
             static void *wd; if (!wd) wd = H.wd_create();
-            if (wd) { H.wd_start(wd, s_start); H.wd_total(wd, s_total); H.wd_cpu(wd, work > 0 ? work : 0); H.wd_gpu(wd, gpu);
+            if (wd) { H.wd_start(wd, s_start); H.wd_total(wd, s_total); H.wd_cpu(wd, steady() ? work_cpu : work > 0 ? work : 0); H.wd_gpu(wd, gpu);
                       int r = H.report2(g_s, wd); static int nl; if (r && nl++ < 3) VRED("ADPF report of the frame's span: %d", r); else if (!r && !nl++) VLOG("ADPF: frames report their span (%.2f ms, GPU %.2f ms) against %.2f ms (DM_VK_ADPF_SPAN=%d)", s_total / 1e6, gpu / 1e6, tgt / 1e6, pct); }
         }
     } else if (g_s && gpu > 0 && w0 && w > w0) {
         static void *wd; if (!wd) wd = H.wd_create();
         if (wd) { H.wd_start(wd, w0); H.wd_total(wd, w - w0); H.wd_cpu(wd, work > 0 ? work : 0); H.wd_gpu(wd, gpu);
                   int r = H.report2(g_s, wd); static int nl; if (r && nl++ < 3) VRED("ADPF report with GPU time: %d", r); else if (!r && !nl++) VLOG("ADPF: frames report their GPU time (%.2f ms)", gpu / 1e6); }
-    } else if (g_s && work > 0) H.report(g_s, work);
+    } else if (g_s && (steady() ? work_cpu > 0 : work > 0)) H.report(g_s, steady() ? work_cpu : work);
     pthread_mutex_unlock(&g_mu);
 }
 // ---------- The pace line (vka_pace.h) ----------
@@ -300,6 +315,16 @@ static void pace_tick(double period_s) {
          "GPU clock floor %s; ADPF %s; window %d fps, panel %.2f Hz; thermal %d, headroom %.2f; CPU MHz %s; GPU MHz %s",
          (unsigned long long)f, s, itv, nf / s, vkpace_pct(P.gpu_us, P.ng, 50), vkpace_pct(P.gpu_us, P.ng, 90), vkpace_pct(P.span_us, P.ns, 50), vkpace_pct(P.span_us, P.ns, 90),
          nf ? (rec - P.rec0) / 1e6 / nf : 0.0, nf ? (cpu - P.cpu0) / 1e6 / nf : 0.0, nf ? (draws - P.draws0) / nf : 0.0, flb, adpf, wfps, hz, th, (double)head, cpus, gpus);
+    {   // EMU NATIVE test: one steady line a pace window, on or off, so caps/watts compare in one file
+        static uint64_t enc0; uint64_t enc = vka_enc_busy_ns(); double watts = __builtin_nan("");
+        FILE *cf = fopen("/sys/class/power_supply/battery/current_now", "re"), *vf = fopen("/sys/class/power_supply/battery/voltage_now", "re");
+        if (cf && vf) { long long ua = 0, uv = 0; if (fscanf(cf, "%lld", &ua) == 1 && fscanf(vf, "%lld", &uv) == 1 && uv > 0) { double w = (double)(ua < 0 ? -ua : ua) * (double)uv / 1e12; if (w > 0.05 && w < 40) watts = w; } }
+        if (cf) fclose(cf); if (vf) fclose(vf);
+        VLOG("steady: adpf_eff=%d target_ms=%.1f work_cpu_ms=%.2f gpu_ms=%.2f floor_top=%d nice=%d caps=%s headroom=%.2f thermal=%d watts=%.2f budget=%.1f lever=%d",
+             steady() && g_eff ? 1 : 0, tg / 1e6, nf ? ((cpu - P.cpu0) + (enc - enc0)) / 1e6 / nf : 0.0, vkpace_pct(P.gpu_us, P.ng, 50),
+             steady() ? 0 : VKA_ENV("DM_VK_GPU_FLOOR", 100), steady() ? 0 : -8, cpus, (double)head, th, watts, VKA_ENV("DM_STEADY_BUDGET_DECIW", 0) / 10.0, steady() ? 1 : 0);
+        enc0 = enc;
+    }
     pace_cost(f, nf, draws - P.draws0, nf ? (rec - P.rec0) / 1e6 / nf : 0.0);
     vkpace_reset(&P, now, f, draws, rec, cpu);
 }
@@ -309,7 +334,7 @@ void dm_perf_time_constraint(uint64_t period_ns, uint64_t comp_ns) {
     vka_perf_thread(-8);
     if (!avail()) return;
     pthread_mutex_lock(&g_mu);
-    int64_t c_ns = vka_cap_period_clamp((int64_t)period_ns);   // PEANUTS: the frame cap's period for the GPU floor and ADPF (0.1.8)
+    int64_t c_ns = steady() ? 33333333 : vka_cap_period_clamp((int64_t)period_ns);   // PEANUTS: the frame cap's period for the GPU floor and ADPF (0.1.8); Steady clocks: 33.3 ms
     if (!(H.report2 && span_pct()) && period_ns >= 4000000 && period_ns <= 200000000 && c_ns != g_target) { g_target = c_ns; if (g_s) H.target(g_s, g_target); }   // (with DM_VK_ADPF_SPAN vka_perf_frame sets it)
     pthread_mutex_unlock(&g_mu);
 }
