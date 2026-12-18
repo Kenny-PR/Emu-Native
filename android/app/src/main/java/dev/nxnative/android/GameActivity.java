@@ -736,12 +736,17 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (cold || (prof != null && prof.fgGrid) || Prefs.framePacing(this, id)) env.add("DM_VK_FG_GRID=1");   // frame pacing: frame generation presents on the panel's measured grid (Settings › Frame pacing, off by default; a profile's fg_grid on always; an env.txt DM_VK_FG_GRID=0 comes later and wins)
         if ((saver || Prefs.adaptiveRes(this, id)) && !Prefs.drsGame(id) && ResPresets.presets(prof).isEmpty()) env.add("DM_ADAPTIVE_RES=1");   // adaptive resolution: one quarter-step below the chosen scale while the native rate misses its target GPU-bound, or hot (Settings › Adaptive resolution, off by default; a game with its own dynamic resolution or Resolution presets is left alone; env.txt wins)
         env.add("DM_FG_GHOST=" + (cold || Prefs.fgGhost(this) ? 1 : 0));
+        if (cold) {   // Cold phone mode's steady stack (EMU NATIVE): ADPF power efficiency + nice 0 in the host, encoder sleeps at once (replay keeps 200 us), 32 KiB encoder batches; no separate switches, env.txt wins for rollback/testing
+            env.add("DM_STEADY_CLOCKS=1"); env.add("DM_STEADY_BUDGET_DECIW=" + Prefs.powerBudget(this, id));
+            env.add("DM_VK_ENC_SPIN=200"); env.add("DM_VK_ENC_SPIN_CONS=0"); env.add("DM_VK_ENC_BATCH=32768");
+        }
         env.add("DM_FG_QUALITY=" + (Prefs.fgQuality(this) ? 1 : 0));   // EmuFlow Quality MAX (in-game menu): half-res flow, exhaustive + refine + median + subpixel, most GPU, least ghosting; off is Cold (env.txt wins)   // EmuFlow ghosting package in the own chain's generate (Settings > Graphics > Performance, on by default; env.txt wins)
         if (cold || Prefs.gentlePrewarm(this)) env.add("DM_PREWARM_THROTTLE=1");
         if (cold) env.add("DM_ADAPTIVE_EARLY=1");   // adaptive resolution steps down on the headroom forecast, before severe (hle_nvn.c thermal_hot_state; env.txt wins)   // gentle shader preparation: ahead-of-time compiles rest while hot (Settings › Graphics › Performance, on by default; env.txt wins)
         {   // GPU clock floor (EMU NATIVE, no Settings row): Auto lets the floor follow the frame at a cap of 30 or below, with Cold phone mode or a Power budget. Auto at a 60 start writes nothing, so a device whose floor already follows by default keeps it; env.txt wins
             int gpuClock = Prefs.gpuClockMode(this);
-            if (Prefs.gpuClockAutoEngages(gpuClock, saver, gameOwnedAtStart, fpsModeAtStart, cap, Prefs.powerBudget(this, id))) { env.add("DM_VK_GPU_FLOOR_AUTO=1"); env.add("DM_VK_GPU_FLOOR_LOG=1"); }
+            if (cold) { env.add("DM_VK_GPU_FLOOR=0"); env.add("DM_VK_GPU_FLOOR_AUTO=0"); env.add("DM_VK_GPU_FLOOR_LOG=1"); }   // Cold phone mode: GPU floor top 0, governor decides (env.txt wins)
+            else if (Prefs.gpuClockAutoEngages(gpuClock, saver, gameOwnedAtStart, fpsModeAtStart, cap, Prefs.powerBudget(this, id))) { env.add("DM_VK_GPU_FLOOR_AUTO=1"); env.add("DM_VK_GPU_FLOOR_LOG=1"); }
             else if (gpuClock == Prefs.GPU_CLOCK_FULL) { env.add("DM_VK_GPU_FLOOR_AUTO=0"); env.add("DM_VK_GPU_FLOOR=100"); }
         }
         if (saver && !gameOwnedAtStart) { env.add("DM_FPS_TARGET=30"); env.add("DM_FPS_LIMIT=30"); env.add("DM_LSFG=1"); }   // Cold phone mode's 30 cap and frame generation (later lines win; a game-owned start keeps its own timing)
