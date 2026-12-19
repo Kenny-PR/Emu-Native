@@ -62,9 +62,8 @@ public final class Session {
     private static float headroomStart = Float.NaN, headroomMax = Float.NaN, headroomNow = Float.NaN, headroomSum = 0f;
     private static int headroomCount, chargingSamples, playedSamples;
     private static String endState = "running";
-    private static String shadowState = "STEADY", shadowLever = "none", shadowReason = "start";
-    private static int shadowChanges;
-    private static long lastShadowLogMs, shadowStateSinceMs;
+    private static final ColdAdaptiveShadow shadowMachine = new ColdAdaptiveShadow();
+    private static long lastShadowLogMs, lastSocSampleMs;
     private static double[] lastPaceCounts;
     private static final int[] socRing = new int[31]; // one sample each 2 s: about a minute for the warming slope
     private static int socRingN;
@@ -98,8 +97,8 @@ public final class Session {
         socPeak = Integer.MIN_VALUE;
         batteryStart = -1; socStart = dev.peanuts.overlay.SocTemp.NONE; thermalStart = thermalMax = thermalNow = -1;
         headroomStart = headroomMax = headroomNow = Float.NaN; headroomSum = 0f; headroomCount = chargingSamples = playedSamples = 0;
-        endState = "running"; shadowState = "STEADY"; shadowLever = "none"; shadowReason = "start"; shadowChanges = 0;
-        lastShadowLogMs = 0; shadowStateSinceMs = SystemClock.elapsedRealtime(); lastPaceCounts = null; socRingN = 0;
+        endState = "running"; shadowMachine.reset(SystemClock.elapsedRealtime());
+        lastShadowLogMs = 0; lastSocSampleMs = 0; lastPaceCounts = null; socRingN = 0;
         base = null; lastSave = SystemClock.elapsedRealtime(); pruned = false;
     }
 
@@ -128,7 +127,6 @@ public final class Session {
         thermalSample();
         int t = dev.peanuts.overlay.SocTemp.celsius();
         if (socStart == dev.peanuts.overlay.SocTemp.NONE && t != dev.peanuts.overlay.SocTemp.NONE) socStart = t;
-        if (socRingN < socRing.length) socRing[socRingN++] = t; else { System.arraycopy(socRing, 1, socRing, 0, socRing.length - 1); socRing[socRing.length - 1] = t; }
         socNow = t;
         if (t != dev.peanuts.overlay.SocTemp.NONE && (socPeak == Integer.MIN_VALUE || t > socPeak)) socPeak = t;
         float f = Float.NaN, w = Float.NaN;
@@ -144,6 +142,13 @@ public final class Session {
             if (!charging && !Float.isNaN(nowWatts)) { w = nowWatts; wattSum += w; wattCount++; wattSeconds += w * STEP_MS / 1000.0; }
         } else {
             nowFps = low1 = Float.NaN;   // paused or away: no numbers of the moment
+        }
+        if (fresh >= ColdAdaptiveShadow.MIN_FRESH_FRAMES) {
+            long socNowMs = SystemClock.elapsedRealtime();
+            if (lastSocSampleMs > 0 && socNowMs - lastSocSampleMs > ColdAdaptiveShadow.MAX_SAMPLE_GAP_MS) socRingN = 0;
+            lastSocSampleMs = socNowMs;
+            if (socRingN < socRing.length) socRing[socRingN++] = t;
+            else { System.arraycopy(socRing, 1, socRing, 0, socRing.length - 1); socRing[socRing.length - 1] = t; }
         }
         if (fresh > 0) { playedSamples++; if (charging) chargingSamples++; shadow(fresh); }
         if (n == MAX) { System.arraycopy(fps, 1, fps, 0, MAX - 1); System.arraycopy(watts, 1, watts, 0, MAX - 1); n--; }
@@ -172,42 +177,28 @@ public final class Session {
     private static void shadow(int fresh) {
         if (!shadowOn()) return;
         long now = SystemClock.elapsedRealtime();
-        if (playedMs() < 60_000 || fresh <= 0) return; // loading/shader minute and pauses do not decide
         double[] counts = pacingCounts();
         double even = Double.NaN, shown = 0;
         if (counts != null && lastPaceCounts != null) {
             double de = Math.max(0, counts[0] - lastPaceCounts[0]), ds = Math.max(0, counts[1] - lastPaceCounts[1]), dl = Math.max(0, counts[2] - lastPaceCounts[2]);
             shown = de + ds + dl;
-            if (shown >= 100) even = 100.0 * de / shown;
+            if (shown >= 40) even = 100.0 * de / shown; // a two-second sample at 20+ shown fps; 30 fps without frame generation counts too
         }
         if (counts != null) lastPaceCounts = counts;
         int cap = configInt("cap_current", 0), budget = configInt("power_budget_deciw", 0);
         boolean max = configBool("emuflow_max");
         float watts30 = average(true, 15);
-        int socSlope = socRingN >= socRing.length && socRing[0] != dev.peanuts.overlay.SocTemp.NONE && socNow != dev.peanuts.overlay.SocTemp.NONE ? socNow - socRing[0] : 0;
-        String state, lever, reason;
-        if ((!Double.isNaN(even) && even < 98.5) || (cap > 0 && !Float.isNaN(low1) && low1 < cap * 0.90f)) {
-            state = "RECOVER"; lever = "revert_last_then_floor_auto_25_50"; reason = "pacing";
-        } else if (thermalNow >= 3 || (!Float.isNaN(headroomNow) && headroomNow >= 1.0f)) {
-            state = "HOT_HOLD"; lever = max ? "emuflow_max_to_cold+prewarm_pause" : "prewarm_pause"; reason = "thermal_critical";
-        } else if (thermalNow >= 2 || (!Float.isNaN(headroomNow) && headroomNow >= 0.95f) || (!charging && budget > 0 && !Float.isNaN(watts30) && watts30 > budget / 10f * 1.05f)) {
-            boolean longShed = "SHED".equals(shadowState) && now - shadowStateSinceMs >= 60_000;
-            state = "SHED"; lever = longShed && max ? "emuflow_max_to_cold" : "resolution_quarter_step"; reason = thermalNow >= 2 ? "thermal" : !Float.isNaN(headroomNow) && headroomNow >= 0.95f ? "headroom" : "power_budget";
-        } else if ((!Float.isNaN(headroomNow) && headroomNow >= 0.85f) || socSlope >= 2) {
-            state = "WARMING"; lever = "prepare_resolution_quarter_step"; reason = socSlope >= 2 ? "soc_slope" : "headroom";
-        } else {
-            state = "STEADY"; lever = "none"; reason = "within_budget";
-        }
-        boolean changed = !state.equals(shadowState) || !lever.equals(shadowLever);
-        if (changed) { shadowState = state; shadowLever = lever; shadowReason = reason; shadowChanges++; shadowStateSinceMs = now; }
+        int socSlope = ColdAdaptiveShadow.smoothedSlope(socRing, socRingN, dev.peanuts.overlay.SocTemp.NONE);
+        boolean changed = shadowMachine.update(now, fresh, even, thermalNow, headroomNow, socSlope, watts30, charging, budget, max);
+        if (!shadowMachine.graceDone()) return;
         if (changed || now - lastShadowLogMs >= 30_000) {
             lastShadowLogMs = now;
             String line = String.format(Locale.ROOT,
                     "cold-adaptive shadow: state=%s would=%s reason=%s pacing_even=%s low1=%s cap=%d thermal=%d headroom=%s soc=%d soc_slope60=%d watts30=%s charging=%s changes=%d",
-                    shadowState, shadowLever, shadowReason, Double.isNaN(even) ? "nan" : String.format(Locale.ROOT, "%.1f", even),
+                    shadowMachine.state(), shadowMachine.lever(), shadowMachine.reason(), Double.isNaN(even) ? "nan" : String.format(Locale.ROOT, "%.1f", even),
                     Float.isNaN(low1) ? "nan" : String.format(Locale.ROOT, "%.1f", low1), cap, thermalNow,
                     Float.isNaN(headroomNow) ? "nan" : String.format(Locale.ROOT, "%.2f", headroomNow), socNow, socSlope,
-                    Float.isNaN(watts30) ? "nan" : String.format(Locale.ROOT, "%.2f", watts30), charging, shadowChanges);
+                    Float.isNaN(watts30) ? "nan" : String.format(Locale.ROOT, "%.2f", watts30), charging, shadowMachine.changes());
             android.util.Log.i("peanuts", line);
             java.util.function.Consumer<String> log = shadowLogger;
             if (log != null) try { log.accept(line); } catch (RuntimeException | UnsatisfiedLinkError ignored) {}
@@ -314,8 +305,8 @@ public final class Session {
         s.append(String.format(Locale.ROOT, "Schema: 2, battery %d%% -> %d%%, charging %.0f%%, thermal max %d, headroom max %s, end %s%n",
                 batteryStart, level, playedSamples > 0 ? 100.0 * chargingSamples / playedSamples : 0, thermalMax,
                 Float.isNaN(headroomMax) ? "nan" : String.format(Locale.ROOT, "%.2f", headroomMax), endState));
-        if (shadowOn()) s.append("Cold adaptativo shadow: ").append(shadowState).append(", would ").append(shadowLever)
-                .append(" (").append(shadowReason).append("), changes ").append(shadowChanges).append('\n');
+        if (shadowOn()) s.append("Cold adaptativo shadow: ").append(shadowMachine.state()).append(", would ").append(shadowMachine.lever())
+                .append(" (").append(shadowMachine.reason()).append("), changes ").append(shadowMachine.changes()).append('\n');
         if (settings != null && !settings.isEmpty()) s.append("Settings: ").append(settings).append('\n');
         s.append("Written: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date())).append('\n');
         return s.toString();
@@ -345,7 +336,7 @@ public final class Session {
                 socStart == dev.peanuts.overlay.SocTemp.NONE ? -1 : socStart, socNow == dev.peanuts.overlay.SocTemp.NONE ? -1 : socNow,
                 thermalStart, thermalMax, num(headroomStart), num(headroomMax), num(headroomCount > 0 ? headroomSum / headroomCount : Float.NaN), esc(endState)));
         s.append(String.format(Locale.ROOT, ",\"cold_adaptive_shadow\":{\"enabled\":%s,\"state\":\"%s\",\"would\":\"%s\",\"reason\":\"%s\",\"changes\":%d}",
-                shadowOn(), esc(shadowState), esc(shadowLever), esc(shadowReason), shadowChanges));
+                shadowOn(), esc(shadowMachine.state()), esc(shadowMachine.lever()), esc(shadowMachine.reason()), shadowMachine.changes()));
         s.append(",\"fps\":[");
         float[] h = fpsHistory(120);
         for (int i = 0; i < h.length; i++) s.append(i > 0 ? "," : "").append(Float.isNaN(h[i]) ? "null" : String.format(Locale.ROOT, "%.1f", h[i]));
