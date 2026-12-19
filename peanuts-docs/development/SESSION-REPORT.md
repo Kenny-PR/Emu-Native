@@ -71,7 +71,7 @@ The JSON report is meant for tools. Its fields:
 | `frames`, `battery_start_pct`, `battery_end_pct`, `charging_fraction` | played frames and battery conditions |
 | `soc_start`, `soc_end`, `thermal_start`, `thermal_max`, `headroom_start`, `headroom_max`, `headroom_mean` | heat conditions; -1/null without a reading |
 | `end_state` | `running` in periodic saves, `normal` after a normal destroy; a crash leaves the last periodic file at `running` |
-| `cold_adaptive_shadow` | Phase 0 shadow state, lever it would have used, reason and change count; logging only, never an action |
+| `cold_adaptive_shadow` | Phase 0 shadow object: `enabled`, `state`, `would` (the lever it would have used), `reason` and `changes`; logging only, never an action |
 | `fps` | the frame rate over the session, up to 120 points, oldest first; each the worst of its stretch, so dips stay visible; `null` for no reading |
 
 Nothing in the report names the player, their account or their files: only the game, the app, the device and how the session ran.
