@@ -35,7 +35,7 @@ class FrameGenerationPerGame(unittest.TestCase):
         self.assertIn('"lsfg"', read('Prefs.java').split('GAME_SETTINGS')[1].split(';')[0], 'Reset to defaults forgets it')
         game = read('GameActivity.java')
         # the game's Extra environment lines (DM_LSFG=0 / 1) come after the settings' lines, so they still win at its start
-        self.assertLess(game.index('String gpuNote = settingsEnv(id, pack, env);'), game.index('env.addAll(user);'))
+        self.assertLess(game.index('String gpuNote = settingsEnv(id, pack, env, user);'), game.index('env.addAll(user);'))
 
 
 if __name__ == '__main__':
