@@ -256,6 +256,9 @@ final class Prefs {
      *  as before (GameActivity settingsEnv). On by default in this test; off is today, for comparing */
     static boolean coldPhone(Context c) { return of(c).getBoolean("cold_phone", true); }
     static void coldPhone(Context c, boolean on) { of(c).edit().putBoolean("cold_phone", on).commit(); }
+    /** Follow phone Game Mode (test): Battery in Game Booster/Game Mode starts Cold for that session only. */
+    static boolean followGameMode(Context c) { return of(c).getBoolean("follow_game_mode", true); }
+    static void followGameMode(Context c, boolean on) { of(c).edit().putBoolean("follow_game_mode", on).commit(); }
     /** Gentle shader preparation (DM_PREWARM_THROTTLE, Settings › Graphics › Performance, global only): while the phone is hot, the ahead-of-time
      *  shader threads rest between compiles (longer at critical, a shorter rest while charging and warm), so preparing a game
      *  does not push a hot phone hotter; a pipeline a draw waits for is never rested (vka_pso.c pw_throttle_rest). On by default */

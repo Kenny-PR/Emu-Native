@@ -297,6 +297,7 @@ DM_SVC	developer	Diagnostics			text			both
 DM_SWKBD_INLINE_DELAY	developer	Game			text			both						
 DM_SYMCHECK	developer	Diagnostics			text			both						
 DM_STEADY_BUDGET_DECIW	developer	Performance			text			both						
+DM_GAME_MODE	developer	Performance			text			both						
 DM_STEADY_CLOCKS	developer	Performance			text			both						
 DM_TEAM_ID	developer	Game			text			both						
 DM_TEMP	internal	Diagnostics			text			both						Mac or iOS only

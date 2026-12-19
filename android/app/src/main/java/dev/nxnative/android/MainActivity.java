@@ -453,6 +453,8 @@ public final class MainActivity extends Activity {
                 .says("Generated frames land evenly between the game's own, for steadier motion", "Generated frames present as soon as they are ready").view);
         perf.addView(new Ui.Setting(this, "❄️", "Cold phone mode", null).toggle(this, Prefs.coldPhone(this), (b, on) -> Prefs.coldPhone(this, on))
                 .says("Games start at 30 fps with frame generation and step down before the phone gets hot", "Games start exactly as your other switches say").view);
+        perf.addView(new Ui.Setting(this, "🎮", "Follow phone Game Mode (test)", null).toggle(this, Prefs.followGameMode(this), (b, on) -> Prefs.followGameMode(this, on))
+                .says("Battery in Game Booster starts Cold phone mode for that game", "The phone Game Mode is logged but does not change Cold").view);
         budgetRow = new Ui.Setting(this, "⚡", "Power budget", v -> PowerBudgetSlider.dialog(this, "", Prefs.powerBudget(this), null, true,
                 w -> Prefs.powerBudget(this, w), this::refreshSettings)).chevron(this);
         perf.addView(budgetRow.view);

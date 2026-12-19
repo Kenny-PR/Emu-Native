@@ -644,6 +644,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private static boolean gameOwnedAtStart;
     boolean gameOwnedAtStart() { return gameOwnedAtStart; }
     private static int fpsModeAtStart;
+    private int gameModeAtStart = GameMode.UNAVAILABLE; private boolean coldSessionAtStart;
     // PEANUTS: the variant this run started (Profile.fpsVariant), null for none; whether the cap asked for one the pack does not hold complete (the panel says so)
     private static String fpsVariantAtStart;
     private static boolean fpsVariantMissing;
@@ -651,7 +652,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         Profile p = Profile.of(titleId());
         return p != null ? p.fpsRestart(fpsModeAtStart, onScreen(selected)) : (selected == FrameRateCaps.GAME_OWNED) != gameOwnedAtStart;
     }
-    private String settingsEnv(String id, Pack pack, List<String> env) {   // PEANUTS: pass the pack build for FPSLocker selection
+    private String settingsEnv(String id, Pack pack, List<String> env, List<String> userLines) {   // PEANUTS: pass the pack build for FPSLocker selection
         // Game resolution: the game's own setting, else the main screen's: the window size the host gives the game (window_fn), or the graphics scale and operation
         // mode that give that size (graphics_scale rows), as its profile says (Profile.resolutionEnv); nothing for a game with neither
         Profile prof = Profile.of(id);
@@ -730,7 +731,14 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             // PEANUTS: and a game that starts at its default limit (FrameRateCaps.defaultLimit), which its profile's own limit (none for opt-in present pacing) is not
             if (Prefs.chosenFpsCap(this, id) || FrameRateCaps.ownedBefore(prof)) { int pace = Prefs.paceCap(this, id); env.add("DM_FPS_LIMIT=" + limitRate(pace)); }   // PEANUTS: limitRate, at most the display's highest rate
         } else if (cap >= 0) env.add("DM_FPS_TARGET=" + cap);
-        boolean cold = Prefs.coldPhone(this);   // Cold phone mode (Settings › Graphics › Performance): thermal cap + adaptive resolution + a 30 cap + frame generation for this start only, replacing the old Battery saver preset; the individual switches and cap are untouched
+        boolean coldPref = Prefs.coldPhone(this);
+        int gameMode = GameMode.read(this); boolean followGameMode = Prefs.followGameMode(this);
+        boolean gameModeIgnored = GameMode.ignoredByEnv(userLines);
+        boolean cold = GameMode.coldSession(gameMode, coldPref, followGameMode, gameModeIgnored);   // Cold session: saved Cold, or phone Battery for this start only; saved switch untouched
+        gameModeAtStart = gameMode; coldSessionAtStart = cold;
+        String gameModeNote = GameMode.logLine(gameMode, coldPref, followGameMode, gameModeIgnored, cold, gameOwnedAtStart);
+        if (!quietNotes.contains(gameModeNote)) quietNotes.add(gameModeNote);
+        env.add("DM_GAME_MODE=" + GameMode.name(gameMode));   // informative for the host log; a user DM_GAME_MODE=off line comes later and wins as rollback
         boolean saver = cold;
         if (saver || (prof != null && prof.thermalCap) || Prefs.thermalCap(this, id)) env.add("DM_THERMAL_CAP=1");   // thermal cap: rates above 30 hold 30 while the phone is hot (Settings › Thermal cap, on by default; a profile's thermal_cap 1 always; an env.txt DM_THERMAL_CAP=0 comes later and wins)
         if (cold || (prof != null && prof.fgGrid) || Prefs.framePacing(this, id)) env.add("DM_VK_FG_GRID=1");   // frame pacing: frame generation presents on the panel's measured grid (Settings › Frame pacing, off by default; a profile's fg_grid on always; an env.txt DM_VK_FG_GRID=0 comes later and wins)
@@ -812,11 +820,12 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         // the game's environment as start() will set it (the launcher's settings, then the user's lines, which win), less the paths start() sets: the check makes the
         // process's first Vulkan device, and a driver reads some variables only then (FD_DEV_FEATURES, TU_DEBUG: GitHub #40)
         List<String> genv = new ArrayList<>();
-        settingsEnv(id, pack, genv);   // PEANUTS: pass the pack build for FPSLocker selection
-        genv.addAll(AdvancedSettings.lines(this, id, PROTECTED));   // Advanced rows come before env.txt's lines
-        genv.addAll(quietEnv(new File(files, "env.txt")));
-        genv.addAll(envLines(Prefs.gameEnv(this, id)));
-        genv.addAll(quietEnv(new File(files, "env-" + id + ".txt")));
+        List<String> userLines = new ArrayList<>(AdvancedSettings.lines(this, id, PROTECTED));
+        userLines.addAll(quietEnv(new File(files, "env.txt")));
+        userLines.addAll(envLines(Prefs.gameEnv(this, id)));
+        userLines.addAll(quietEnv(new File(files, "env-" + id + ".txt")));
+        settingsEnv(id, pack, genv, userLines);   // PEANUTS: pass the pack build for FPSLocker selection
+        genv.addAll(userLines);
         String[] denv = Readiness.gameEnv(genv, PROTECTED);
         readinessEnv = denv.length;
         probedChoice = probedChoice(denv, id);
@@ -1068,7 +1077,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             } catch (java.io.FileNotFoundException e) {   // an APK built without fontTools: the host's [YELLOW] line says so
             } catch (IOException e) { unknownNotes.add("[nxlaunch] the button-icon font is not placed (" + e.getMessage() + "): button icons in game text draw as '?'"); }
             env.addAll(dev.peanuts.build.GameEnv.own(this, true));   // the Miis, the users' pictures, the firmware's fonts and MiiModel (OwnEnv); a line of the player's comes later and wins
-            String gpuNote = settingsEnv(id, pack, env);   // PEANUTS: pass the pack build for FPSLocker selection
+            String gpuNote = settingsEnv(id, pack, env, user);   // PEANUTS: pass the pack build for FPSLocker selection
             cheatsMerged = false;   // PEANUTS: decided anew at each start (this screen's object may start a game again)
             File modHome = dev.peanuts.build.NspDirect.gameHome(game);   // PEANUTS: mods beside direct/, .nup, or inside folder dump
             cheatMods = dev.peanuts.mods.ModRuntime.cheatsDirs(modHome, id, packDir);   // PEANUTS: for cheatsEnv (ModCheats)
@@ -1932,6 +1941,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         super.onResume();
         resumedNow = true;   // also before the start: start() can come after the first onResume (the readiness check), and hostSetup() then starts the sensors
         if (!started) return;
+        int mode = GameMode.read(this);
+        if (mode != gameModeAtStart) { Native.note("[nxlaunch] game mode changed: " + GameMode.name(gameModeAtStart) + " -> " + GameMode.name(mode) + " (applies next game start; cold_session=" + (coldSessionAtStart ? "on" : "off") + " unchanged)"); gameModeAtStart = mode; }
         Native.lifecycle(3);
         rotationWatch.resume();   // PEANUTS: told again, then every turn while resumed (#811: a half turn between the landscape sides changes no configuration)
         for (int id : pads) padSetup(id);   // the Controllers page may have changed a controller's setup while this screen was away
