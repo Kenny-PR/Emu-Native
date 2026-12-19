@@ -24,7 +24,7 @@ adb pull /sdcard/Android/data/<application ID>/files/reports/latest.txt
 
 The application ID is the app's: `dev.nxnative.android.peanuts` for the release app, the test app's own for a test build
 ([NEW-GAME.md](NEW-GAME.md#6-a-test-app)). Each session also keeps its own pair, `<title ID>-<yyyyMMdd-HHmm>.json` and `.txt` (the time the session
-started), so earlier sessions stay:
+started), a schema 2 copy under `sessions/<title ID>/`, and `last-<title ID>.json`, so earlier sessions stay:
 
 ```sh
 adb shell ls /sdcard/Android/data/<application ID>/files/reports/
@@ -54,7 +54,7 @@ The JSON report is meant for tools. Its fields:
 
 | Field | Meaning |
 |---|---|
-| `report` | the format's version, 1 |
+| `report`, `schema` | the format's version, 2 |
 | `title_id`, `name`, `version` | the game; `version` only when the game file says it |
 | `app` | the app's version |
 | `device`, `android` | the device's maker and model, its Android version |
@@ -67,6 +67,11 @@ The JSON report is meant for tools. Its fields:
 | `watts_avg`, `wh_used` | the power on average while the game played and the device did not charge, and the energy used then; `watts_avg` -1 without a reading |
 | `soc_peak` | the SoC's highest temperature in °C, -1 without a reading |
 | `settings` | the frame rate cap, Battery target's profile and goal, the Emu Native tab's switches |
+| `config`, `config_hash` | schema 2 structured start config (Cold, cap, window/resolution, upscaler, EmuFlow MAX, driver choice, power budget, adaptive/thermal/pacing, display Hz, DeX detected) and its stable hash |
+| `frames`, `battery_start_pct`, `battery_end_pct`, `charging_fraction` | played frames and battery conditions |
+| `soc_start`, `soc_end`, `thermal_start`, `thermal_max`, `headroom_start`, `headroom_max`, `headroom_mean` | heat conditions; -1/null without a reading |
+| `end_state` | `running` in periodic saves, `normal` after a normal destroy; a crash leaves the last periodic file at `running` |
+| `cold_adaptive_shadow` | Phase 0 shadow state, lever it would have used, reason and change count; logging only, never an action |
 | `fps` | the frame rate over the session, up to 120 points, oldest first; each the worst of its stretch, so dips stay visible; `null` for no reading |
 
 Nothing in the report names the player, their account or their files: only the game, the app, the device and how the session ran.

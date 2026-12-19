@@ -256,6 +256,11 @@ final class Prefs {
      *  as before (GameActivity settingsEnv). On by default in this test; off is today, for comparing */
     static boolean coldPhone(Context c) { return of(c).getBoolean("cold_phone", true); }
     static void coldPhone(Context c, boolean on) { of(c).edit().putBoolean("cold_phone", on).commit(); }
+    /** Cold adaptativo Phase 0 (Settings > Graphics > Performance, global only, EMU NATIVE test): shadow only.
+     *  On: Session logs cold-adaptive shadow states/levers it would have used and schema 2 records them; it never
+     *  changes fps, resolution, GPU floor, EmuFlow MAX or power. Off by default; off is candidate #183 exact. */
+    static boolean coldAdaptiveShadow(Context c) { return of(c).getBoolean("cold_adaptive_shadow", false); }
+    static void coldAdaptiveShadow(Context c, boolean on) { of(c).edit().putBoolean("cold_adaptive_shadow", on).commit(); }
     /** Gentle shader preparation (DM_PREWARM_THROTTLE, Settings › Graphics › Performance, global only): while the phone is hot, the ahead-of-time
      *  shader threads rest between compiles (longer at critical, a shorter rest while charging and warm), so preparing a game
      *  does not push a hot phone hotter; a pipeline a draw waits for is never rested (vka_pso.c pw_throttle_rest). On by default */
