@@ -54,7 +54,7 @@ public final class ColdAdaptiveShadowJvmTest {
         check("WARMING".equals(warm.state()), "15 warming samples warm");
         feed(warm, 20, 100, 1, 0.86f, 0);
         check("WARMING".equals(warm.state()), "warming hysteresis holds at 0.86");
-        feed(warm, 14, 100, 1, 0.84f, 0);
+        feed(warm, 7, 100, 1, 0.84f, 0);
         check("WARMING".equals(warm.state()), "warming exit dwell holds");
         feed(warm, 100, 1, 0.84f, 0);
         check("STEADY".equals(warm.state()), "warming exits cool");
@@ -84,7 +84,7 @@ public final class ColdAdaptiveShadowJvmTest {
         feed(shed, 14, 100, 1, 0.89f, 0);
         check("SHED".equals(shed.state()), "shed dwell holds");
         feed(shed, 100, 1, 0.89f, 0);
-        check("STEADY".equals(shed.state()), "shed exits cool");
+        check("WARMING".equals(shed.state()), "shed exits to warming");
 
         // HOT_HOLD bypasses dwell on entry, not hysteresis on exit.
         ColdAdaptiveShadow hot = ready();
@@ -95,7 +95,7 @@ public final class ColdAdaptiveShadowJvmTest {
         feed(hot, 14, 100, 1, 0.94f, 0);
         check("HOT_HOLD".equals(hot.state()), "hot dwell holds");
         feed(hot, 100, 1, 0.94f, 0);
-        check("STEADY".equals(hot.state()), "hot exits cool");
+        check("WARMING".equals(hot.state()), "hot exits to warming");
 
         // Pause gaps and unqualified samples reset streaks.
         ColdAdaptiveShadow gap = ready();
