@@ -57,12 +57,14 @@ public final class Session {
     private static volatile int level = -1, minutesLeft = -1, socNow = dev.peanuts.overlay.SocTemp.NONE, socPeak = Integer.MIN_VALUE;
     private static volatile boolean charging;
     private static volatile double whLeft = Double.NaN;
-    // Schema 2 / Cold adaptativo Phase 0 (shadow only): conditions and what the controller would have done.
+    // Schema 2 / Cold adaptativo: conditions, the Phase 0 state machine and Phase 2 temporary levers.
     private static int batteryStart = -1, socStart = dev.peanuts.overlay.SocTemp.NONE, thermalStart = -1, thermalMax = -1, thermalNow = -1;
     private static float headroomStart = Float.NaN, headroomMax = Float.NaN, headroomNow = Float.NaN, headroomSum = 0f;
     private static int headroomCount, chargingSamples, playedSamples;
     private static String endState = "running";
     private static final ColdAdaptiveShadow shadowMachine = new ColdAdaptiveShadow();
+    private static final ColdAdaptiveGuardrail guardrail = new ColdAdaptiveGuardrail();
+    private static long resNormalAt; // after a resolution release, hand the step back to normal adaptive resolution
     private static long lastShadowLogMs, lastSocSampleMs;
     private static double[] lastPaceCounts;
     private static final int[] socRing = new int[31]; // one sample each 2 s: about a minute for the warming slope
@@ -79,6 +81,7 @@ public final class Session {
         name = gameName == null ? "" : gameName;
         version = null;
         startedAt = started > 0 ? started : SystemClock.elapsedRealtime();
+        restoreAdaptive("new_session");
         clear();
         ShaderWatch.reset();
         if (worker == null) {
@@ -97,7 +100,7 @@ public final class Session {
         socPeak = Integer.MIN_VALUE;
         batteryStart = -1; socStart = dev.peanuts.overlay.SocTemp.NONE; thermalStart = thermalMax = thermalNow = -1;
         headroomStart = headroomMax = headroomNow = Float.NaN; headroomSum = 0f; headroomCount = chargingSamples = playedSamples = 0;
-        endState = "running"; shadowMachine.reset(SystemClock.elapsedRealtime());
+        endState = "running"; shadowMachine.reset(SystemClock.elapsedRealtime()); guardrail.reset(SystemClock.elapsedRealtime()); resNormalAt = 0;
         lastShadowLogMs = 0; lastSocSampleMs = 0; lastPaceCounts = null; socRingN = 0;
         base = null; lastSave = SystemClock.elapsedRealtime(); pruned = false;
     }
@@ -173,9 +176,9 @@ public final class Session {
         } catch (RuntimeException e) { /* no thermal signal on this OEM: schema records -1/NaN, shadow stays conservative */ }
     }
 
-    /** Cold adaptativo Phase 0: compute the state/lever only. This method must never write env, ctl, caps or prefs. */
+    /** Cold adaptativo Phase 2: the Phase 0 machine decides; the guardrail stages temporary levers only. */
     private static void shadow(int fresh) {
-        if (!shadowOn()) return;
+        if (!shadowOn()) { restoreAdaptive("switch_off"); return; }
         long now = SystemClock.elapsedRealtime();
         double[] counts = pacingCounts();
         double even = Double.NaN, shown = 0;
@@ -191,6 +194,7 @@ public final class Session {
         int socSlope = ColdAdaptiveShadow.smoothedSlope(socRing, socRingN, dev.peanuts.overlay.SocTemp.NONE);
         boolean changed = shadowMachine.update(now, fresh, even, thermalNow, headroomNow, socSlope, watts30, charging, budget, max);
         if (!shadowMachine.graceDone()) return;
+        adaptiveActions(now, even, watts30, max);
         if (changed || now - lastShadowLogMs >= 30_000) {
             lastShadowLogMs = now;
             String line = String.format(Locale.ROOT,
@@ -203,6 +207,54 @@ public final class Session {
             java.util.function.Consumer<String> log = shadowLogger;
             if (log != null) try { log.accept(line); } catch (RuntimeException | UnsatisfiedLinkError ignored) {}
         }
+    }
+
+    private static boolean adaptiveAllowed() {
+        return configBool("cold_phone") && configBool("cold_adaptive") && !configBool("cold_adaptive_rollback")
+                && !configBool("game_owned");
+    }
+
+    private static void adaptiveActions(long now, double even, float watts30, boolean max) {
+        if (resNormalAt > 0 && now >= resNormalAt && !"RECOVER".equals(shadowMachine.state())) {
+            resNormalAt = 0;
+            applyAdaptive("res_normal", true, now, even, watts30);
+        }
+        if (!adaptiveAllowed()) { restoreAdaptive("not_eligible"); return; }
+        java.util.List<String> actions = guardrail.update(now, shadowMachine.state(), max,
+                configBool("cold_adaptive_res_eligible"), configBool("cold_adaptive_max_eligible"),
+                configBool("cold_adaptive_prewarm_eligible"), configBool("cold_adaptive_floor_eligible"));
+        for (String action : actions) {
+            int colon = action.indexOf(':');
+            applyAdaptive(action.substring(0, colon), "on".equals(action.substring(colon + 1)), now, even, watts30);
+        }
+    }
+
+    private static void applyAdaptive(String lever, boolean on, long now, double even, float watts30) {
+        AdaptiveActions host = adaptiveActions;
+        boolean ok = false;
+        if (host != null) try { ok = host.apply(lever, on); } catch (RuntimeException | UnsatisfiedLinkError ignored) {}
+        if ("res".equals(lever) && !on) resNormalAt = now + 4_000;
+        if ("res_normal".equals(lever)) resNormalAt = 0;
+        String line = String.format(Locale.ROOT,
+                "cold-adaptive action: state=%s lever=%s %s reason=%s ok=%s applied=%s pacing_even=%s thermal=%d headroom=%s watts30=%s charging=%s actions=%d",
+                shadowMachine.state(), lever, on ? "on" : "off", shadowMachine.reason(), ok, guardrail.applied(),
+                Double.isNaN(even) ? "nan" : String.format(Locale.ROOT, "%.1f", even), thermalNow,
+                Float.isNaN(headroomNow) ? "nan" : String.format(Locale.ROOT, "%.2f", headroomNow),
+                Float.isNaN(watts30) ? "nan" : String.format(Locale.ROOT, "%.2f", watts30), charging, guardrail.actions());
+        android.util.Log.i("peanuts", line);
+        java.util.function.Consumer<String> log = shadowLogger;
+        if (log != null) try { log.accept(line); } catch (RuntimeException | UnsatisfiedLinkError ignored) {}
+    }
+
+    /** Pause/exit/switch-off: every temporary lever back to the user's chosen config; nothing was persisted. */
+    public static synchronized void restoreAdaptive(String why) {
+        long now = SystemClock.elapsedRealtime();
+        for (String action : guardrail.restoreAll()) {
+            int colon = action.indexOf(':');
+            applyAdaptive(action.substring(0, colon), false, now, Double.NaN, Float.NaN);
+        }
+        if (resNormalAt > 0) applyAdaptive("res_normal", true, now, Double.NaN, Float.NaN);
+        if ("pause".equals(why)) { shadowMachine.reset(now); guardrail.pauseReset(now); lastShadowLogMs = 0; lastPaceCounts = null; socRingN = 0; }
     }
 
     private static double[] pacingCounts() {
@@ -305,8 +357,9 @@ public final class Session {
         s.append(String.format(Locale.ROOT, "Schema: 2, battery %d%% -> %d%%, charging %.0f%%, thermal max %d, headroom max %s, end %s%n",
                 batteryStart, level, playedSamples > 0 ? 100.0 * chargingSamples / playedSamples : 0, thermalMax,
                 Float.isNaN(headroomMax) ? "nan" : String.format(Locale.ROOT, "%.2f", headroomMax), endState));
-        if (shadowOn()) s.append("Cold adaptativo shadow: ").append(shadowMachine.state()).append(", would ").append(shadowMachine.lever())
-                .append(" (").append(shadowMachine.reason()).append("), changes ").append(shadowMachine.changes()).append('\n');
+        if (shadowOn()) s.append("Cold adaptativo: ").append(shadowMachine.state()).append(", lever ").append(shadowMachine.lever())
+                .append(" (").append(shadowMachine.reason()).append("), changes ").append(shadowMachine.changes())
+                .append(", applied ").append(guardrail.applied()).append(", actions ").append(guardrail.actions()).append('\n');
         if (settings != null && !settings.isEmpty()) s.append("Settings: ").append(settings).append('\n');
         s.append("Written: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date())).append('\n');
         return s.toString();
@@ -337,6 +390,8 @@ public final class Session {
                 thermalStart, thermalMax, num(headroomStart), num(headroomMax), num(headroomCount > 0 ? headroomSum / headroomCount : Float.NaN), esc(endState)));
         s.append(String.format(Locale.ROOT, ",\"cold_adaptive_shadow\":{\"enabled\":%s,\"state\":\"%s\",\"would\":\"%s\",\"reason\":\"%s\",\"changes\":%d}",
                 shadowOn(), esc(shadowMachine.state()), esc(shadowMachine.lever()), esc(shadowMachine.reason()), shadowMachine.changes()));
+        s.append(String.format(Locale.ROOT, ",\"cold_adaptive\":{\"enabled\":%s,\"allowed\":%s,\"state\":\"%s\",\"applied\":\"%s\",\"actions\":%d}",
+                shadowOn(), adaptiveAllowed(), esc(shadowMachine.state()), esc(guardrail.applied()), guardrail.actions()));
         s.append(",\"fps\":[");
         float[] h = fpsHistory(120);
         for (int i = 0; i < h.length; i++) s.append(i > 0 ? "," : "").append(Float.isNaN(h[i]) ? "null" : String.format(Locale.ROOT, "%.1f", h[i]));
@@ -386,23 +441,30 @@ public final class Session {
     }
 
     private static java.util.function.Supplier<String> config;
+    private static String configCache; private static long configCacheMs;
     /** Structured config JSON object (InGamePeanuts), canonical key order; Session hashes it for schema 2 */
     public static void config(java.util.function.Supplier<String> c) { config = c; }
     public static String configNow() {
         java.util.function.Supplier<String> c = config;
         if (c == null) return null;
-        try { return c.get(); } catch (RuntimeException | UnsatisfiedLinkError e) { return null; }
+        long now = SystemClock.elapsedRealtime();
+        if (configCache != null && now - configCacheMs < 1_500) return configCache; // eligibility scans user env lines
+        try { configCache = c.get(); configCacheMs = now; return configCache; }
+        catch (RuntimeException | UnsatisfiedLinkError e) { return null; }
     }
     private static java.util.function.BooleanSupplier shadowEnabled;
     private static java.util.function.Consumer<String> shadowLogger;
-    /** Phase 0 only: whether to log shadow decisions, and where the game log line goes (Native.note) */
+    /** Phase 2 host actions (InGamePeanuts): ctl lines and the live EmuFlow MAX switch; never caps, power or driver */
+    public interface AdaptiveActions { boolean apply(String lever, boolean on); }
+    private static AdaptiveActions adaptiveActions;
     public static void shadow(java.util.function.BooleanSupplier enabled, java.util.function.Consumer<String> logger) { shadowEnabled = enabled; shadowLogger = logger; }
+    public static void adaptive(AdaptiveActions actions) { adaptiveActions = actions; }
     private static boolean shadowOn() {
         java.util.function.BooleanSupplier e = shadowEnabled;
         try { return e != null && e.getAsBoolean(); } catch (RuntimeException ex) { return false; }
     }
     /** The activity was destroyed normally; a crash leaves the last periodic schema 2 file at end_state=running */
-    public static synchronized void finish(String reason) { endState = reason == null || reason.isEmpty() ? "normal" : reason; save(); }
+    public static synchronized void finish(String reason) { restoreAdaptive("exit"); endState = reason == null || reason.isEmpty() ? "normal" : reason; save(); }
 
     /** The driver the game runs with: the overlay's DRV row (GameActivity gives it that) */
     public static String driverNow() { return dev.peanuts.overlay.Hud.driverName(); }

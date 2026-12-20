@@ -59,6 +59,13 @@ static int pw_charging(void) {
 }
 static _Atomic uint64_t g_pw_throttle_ns;
 static void pw_throttle_rest(void) {
+    if (VKA_ENV("DM_COLD_ADAPT_PREWARM", 0)) {   // Cold adaptativo Phase 2 HOT_HOLD, live via ctl: background compiles rest; a draw-waited pipeline never does
+        static _Atomic int cold_logged;
+        if (!atomic_exchange(&cold_logged, 1)) VLOG("prewarm pause: Cold adaptativo Phase 2 resting background compiles");
+        uint64_t t0 = now_ns(); usleep(500 * 1000); pause_point();
+        atomic_fetch_add_explicit(&g_pw_throttle_ns, now_ns() - t0, memory_order_relaxed);
+        return;
+    }
     static _Atomic int on = -1;
     int o = atomic_load_explicit(&on, memory_order_relaxed);
     if (o < 0) { const char *e = getenv("DM_PREWARM_THROTTLE"); o = e && *e && strcmp(e, "0") != 0; atomic_store_explicit(&on, o, memory_order_relaxed); }

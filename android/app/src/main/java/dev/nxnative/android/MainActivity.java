@@ -454,7 +454,7 @@ public final class MainActivity extends Activity {
         perf.addView(new Ui.Setting(this, "❄️", "Cold phone mode", null).toggle(this, Prefs.coldPhone(this), (b, on) -> Prefs.coldPhone(this, on))
                 .says("Games start at 30 fps with frame generation and step down before the phone gets hot", "Games start exactly as your other switches say").view);
         perf.addView(new Ui.Setting(this, "🧊", "Cold adaptativo (test)", null).toggle(this, Prefs.coldAdaptiveShadow(this), (b, on) -> Prefs.coldAdaptiveShadow(this, on))
-                .says("Shadow only: logs what Cold would adjust, changes nothing in game", "No adaptive shadow log; Cold runs as candidate #183").view);
+                .says("Guardrail test: Cold sheds resolution/MAX/prewarm when hot and recovers if pacing falls", "Cold runs as candidate #183, no adaptive levers").view);
         budgetRow = new Ui.Setting(this, "⚡", "Power budget", v -> PowerBudgetSlider.dialog(this, "", Prefs.powerBudget(this), null, true,
                 w -> Prefs.powerBudget(this, w), this::refreshSettings)).chevron(this);
         perf.addView(budgetRow.view);

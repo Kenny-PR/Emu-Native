@@ -256,9 +256,12 @@ final class Prefs {
      *  as before (GameActivity settingsEnv). On by default in this test; off is today, for comparing */
     static boolean coldPhone(Context c) { return of(c).getBoolean("cold_phone", true); }
     static void coldPhone(Context c, boolean on) { of(c).edit().putBoolean("cold_phone", on).commit(); }
-    /** Cold adaptativo Phase 0 (Settings > Graphics > Performance, global only, EMU NATIVE test): shadow only.
-     *  On: Session logs cold-adaptive shadow states/levers it would have used and schema 2 records them; it never
-     *  changes fps, resolution, GPU floor, EmuFlow MAX or power. Off by default; off is candidate #183 exact. */
+    /** Cold adaptativo Phase 2 (Settings > Graphics > Performance, global only, EMU NATIVE test): guardrail.
+     *  On (with Cold phone mode): Session stages temporary, reversible levers only (resolution quarter-step,
+     *  EmuFlow MAX to Cold, prewarm pause; RECOVER undoes them, then GPU floor auto). It never changes fps cap,
+     *  power budget or driver, and restores the chosen config on pause/exit. Off by default; off is candidate
+     *  #183 exact. DM_COLD_ADAPT=off in env.txt/Extra environment is the rollback. The pref key keeps its
+     *  Phase 0 name so the test switch stays as the player left it. */
     static boolean coldAdaptiveShadow(Context c) { return of(c).getBoolean("cold_adaptive_shadow", false); }
     static void coldAdaptiveShadow(Context c, boolean on) { of(c).edit().putBoolean("cold_adaptive_shadow", on).commit(); }
     /** Gentle shader preparation (DM_PREWARM_THROTTLE, Settings › Graphics › Performance, global only): while the phone is hot, the ahead-of-time
