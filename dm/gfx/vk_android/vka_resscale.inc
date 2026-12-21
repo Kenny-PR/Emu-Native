@@ -170,8 +170,10 @@ __attribute__((weak)) int nxhost_fps_limit_get(void) { return 0; }   // hle_fpsl
 double mtl_gpu_ms(uint64_t f);   // vka_exec.c: a frame's GPU busy time, in a few frames late (-1: not in yet)
 void vka_rs_frame(uint64_t f) {
     if (!vka_rs_adaptive) return;
-    static vkrs_adapt a; static uint64_t last_ns, last_f; static int force = -1;
-    if (force < 0) { const char *e = getenv("DM_ADAPTIVE_RES_FORCE"); force = e && *e && strcmp(e, "0") != 0; }
+    static vkrs_adapt a; static uint64_t last_ns, last_f; static int force0 = -1;
+    if (force0 < 0) { const char *e = getenv("DM_ADAPTIVE_RES_FORCE"); force0 = e && *e && strcmp(e, "0") != 0; }
+    int cold_force = VKA_ENV("DM_COLD_ADAPT_RES", 0);   // Adaptive Cold Phase 2, live via ctl: 1 hold step, -1 release/hold chosen, 0 normal adaptive
+    int force = cold_force ? cold_force : force0;
     uint64_t now = now_ns();
     if (!last_ns) { last_ns = now; last_f = f; return; }
     if (now - last_ns < 1000000000ull) return;
@@ -185,7 +187,7 @@ void vka_rs_frame(uint64_t f) {
     if (!step) return;
     uint32_t from = vka_rs_q; vka_rs_q = vkrs_adapt_q(vka_rs_chosen_q, a.stepped);
     VLOG("adaptive resolution: x%.2f -> x%.2f (%s; native %.1f fps against a target of %d, GPU %.1f ms a frame, hot %d): scaled targets are remade at the new factor as they are next used",
-         from / 4.0, vka_rs_q / 4.0, step < 0 ? (force ? "forced, DM_ADAPTIVE_RES_FORCE" : hot ? "the phone is critically hot" : "the rate misses its target with the GPU as the bottleneck") : "the rate and the phone are fine again",
+         from / 4.0, vka_rs_q / 4.0, step < 0 ? (cold_force > 0 ? "Adaptive Cold Phase 2" : force ? "forced, DM_ADAPTIVE_RES_FORCE" : hot ? "the phone is critically hot" : "the rate misses its target with the GPU as the bottleneck") : cold_force < 0 ? "Adaptive Cold RECOVER releases the step" : "the rate and the phone are fine again",
          fps, target, ng ? gpu / ng : -1.0, hot);
 }
 // The `res scale:` line of the replay statistics (vka_exec.c mtl_set_frame, every 300 frames): empty while the scale is off

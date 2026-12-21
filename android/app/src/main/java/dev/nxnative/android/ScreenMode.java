@@ -90,26 +90,26 @@ final class ScreenMode {
         if (fx != null && fx.isEmpty()) return null;
         if (fx != null) return new Ui.Setting(a, "📺", "Console mode", null).value(fx);
         Ui.Setting s = new Ui.Setting(a, "📺", "Console mode", v -> {
-            String[] labels = {"Default (" + (global(a) < 0 ? "this game: " + SHORT[ownMode(a, id)] /* PEANUTS: ownMode */ : "Settings: " + SHORT[global(a)]) + ")", NAMES[0], NAMES[1]};
-            new dev.peanuts.ui.Sheet(a).setTitle("Console mode \u00b7 " + g.name).setSingleChoiceItems(labels, own(a, id) ? mode(a, id) + 1 : 0, (x, w) -> {
-                set(a, id, w == 0 ? null : w - 1);
-                x.dismiss();
-                done.run();
-            }).setNegativeButton("Cancel", null).show();
+            String[] labels = {"Default", "Docked", "Handheld"};
+            String[] descs = {global(a) < 0 ? "This game: " + SHORT[ownMode(a, id)] : "Settings: " + SHORT[global(a)], "1080p · Sharper on TV", "720p · Lighter & cooler"};
+            NoviceDetail.choice(a, "Console mode · " + g.name, labels, descs, own(a, id) ? mode(a, id) + 1 : 0,
+                    w -> set(a, id, w == 0 ? null : w - 1),
+                    new String[]{"Docked is for big screens, up to 1080p.", "Handheld is for playing on your phone, up to 720p, lighter and cooler.", "Handheld also turns on the game's touch screen.", "Applies from the next start."},
+                    "Handheld if you play on your phone", done);
         }).value(SHORT[mode(a, id)] + (own(a, id) ? "" : " (default)")).chevron(a);
         String n = note(id);
-        return s.note((n != null ? n + " " : "The picture size the game draws at, as on a Switch. Handheld also turns on the game's touch screen. ") + "From the next start; while the game runs, its in-game panel changes it at once.");
+        return s.note(n != null ? n : "Docked 1080p sharper · Handheld 720p lighter/cooler");
     }
 
     /** Settings › Performance and picture */
     static Ui.Setting defaultRow(MainActivity a) {
         Ui.Setting[] s = new Ui.Setting[1];
-        s[0] = new Ui.Setting(a, "📺", "Console mode", v -> new dev.peanuts.ui.Sheet(a).setTitle("Console mode")
-                .setSingleChoiceItems(new String[] {"Each game's own", NAMES[0], NAMES[1]}, global(a) + 1, (d, w) -> {
-                    global(a, w - 1);
-                    s[0].value(globalLabel(a));
-                    d.dismiss();
-                }).setNegativeButton("Cancel", null).show()).chevron(a);
-        return s[0].value(globalLabel(a));
+        s[0] = new Ui.Setting(a, "📺", "Console mode", v -> NoviceDetail.choice(a, "Console mode",
+                new String[]{"Each game's own", "Docked", "Handheld"},
+                new String[]{"Most: Docked", "1080p\nSharper on TV", "720p\nLighter & cooler"},
+                global(a) + 1, w -> global(a, w - 1),
+                new String[]{"Docked is for big screens, up to 1080p.", "Handheld is for playing on your phone, up to 720p, lighter and cooler.", "If your phone gets hot, switch to Handheld."},
+                "Handheld if you play on your phone", () -> s[0].value(globalLabel(a)))).chevron(a);
+        return s[0].value(globalLabel(a)).note("Docked 1080p sharper · Handheld 720p lighter/cooler");
     }
 }

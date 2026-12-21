@@ -52,12 +52,14 @@ static inline uint64_t vkrs_bytes(uint64_t bytes, uint32_t q) { return bytes * q
 typedef struct { int stepped, miss, fine, started; uint64_t start_ns, last_step_ns; } vkrs_adapt;
 static inline uint32_t vkrs_adapt_q(uint32_t chosen, int stepped) { return stepped && chosen > 2 ? chosen - 1 : chosen; }
 // -1 = step down now, +1 = step back up, 0 = stay. fps/gpu_ms are the last second's native rate and mean GPU time (-1: not known); hot is the thermal
-// heat hysteresis state (critical only, back after 30 s below critical; hle_nvn.c dm_thermal_hot); force is the diagnostic switch (DM_ADAPTIVE_RES_FORCE)
+// heat hysteresis state (critical only, back after 30 s below critical; hle_nvn.c dm_thermal_hot); force is DM_ADAPTIVE_RES_FORCE (1) or
+// Adaptive Cold Phase 2's live DM_COLD_ADAPT_RES (1 = hold the quarter-step, -1 = release it and hold chosen while RECOVER lasts)
 static inline int vkrs_adapt_eval(vkrs_adapt *a, uint64_t now_ns, int target_fps, double fps, double gpu_ms, int hot, int force, uint32_t chosen_q) {
     if (!a->started) { a->started = 1; a->start_ns = now_ns; }
     uint64_t age = now_ns - a->start_ns;
     if (chosen_q <= 2) return 0;
-    if (force) { if (!a->stepped) { a->stepped = 1; a->last_step_ns = now_ns; a->miss = a->fine = 0; return -1; } return 0; }
+    if (force > 0) { if (!a->stepped) { a->stepped = 1; a->last_step_ns = now_ns; a->miss = a->fine = 0; return -1; } return 0; }
+    if (force < 0) { if (a->stepped) { a->stepped = 0; a->last_step_ns = now_ns; a->miss = a->fine = 0; return 1; } return 0; }
     double budget = target_fps > 0 ? 1000.0 / target_fps : 0;
     if (!a->stepped) {
         if (hot && age >= 10000000000ull) { a->stepped = 1; a->last_step_ns = now_ns; a->miss = a->fine = 0; return -1; }

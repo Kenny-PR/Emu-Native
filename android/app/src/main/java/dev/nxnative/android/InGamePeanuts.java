@@ -26,17 +26,20 @@ final class InGamePeanuts {
         String id = titleId(a);
         Session.start(a, id, a.getIntent().getStringExtra("name"), android.os.SystemClock.elapsedRealtime());
         Session.settings(() -> settings(a, id));
+        Session.config(() -> config(a, id));
+        Session.shadow(() -> Prefs.coldAdaptiveShadow(a), Native::note);
+        Session.adaptive((lever, on) -> GameActivity.coldAdaptiveApply(a, lever, on)); // Phase 2 temporary levers only
         caps = new FpsCaps(a, id);
         Power.attach(a, id, caps, Prefs.powerBudget(a, id), Prefs.coldPhone(a) ? 30 : 0);   // EMU NATIVE: Power budget (Settings > Graphics > Performance) inside Cold phone mode's range
         SaveGuard.start(a);
         a.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {   // the game leaves the screen: the report as it is now
-            @Override public void onActivityPaused(Activity x) { if (x == a) Session.save(); }
+            @Override public void onActivityPaused(Activity x) { if (x == a) { Session.restoreAdaptive("pause"); Session.save(); } }
             @Override public void onActivityCreated(Activity x, android.os.Bundle b) {}
             @Override public void onActivityStarted(Activity x) {}
             @Override public void onActivityResumed(Activity x) {}
             @Override public void onActivityStopped(Activity x) {}
             @Override public void onActivitySaveInstanceState(Activity x, android.os.Bundle b) {}
-            @Override public void onActivityDestroyed(Activity x) { if (x == a) { a.getApplication().unregisterActivityLifecycleCallbacks(this); SaveGuard.stop(a); } }
+            @Override public void onActivityDestroyed(Activity x) { if (x == a) { a.getApplication().unregisterActivityLifecycleCallbacks(this); Session.finish("normal"); SaveGuard.stop(a); } }
         });
     }
 
@@ -74,6 +77,58 @@ final class InGamePeanuts {
         if (SaveGuard.on(a, id)) s.append(s.length() > 0 ? ", " : "").append("save guard");
         return s.toString();
     }
+
+
+    /** Schema 2 structured config, canonical key order so Session's config_hash is stable. Values are the chosen/effective start config. */
+    private static String config(Activity a, String id) {
+        int capCurrent = caps == null ? -1 : caps.current();
+        int capChosen = caps == null ? -1 : caps.chosen();
+        int uiMode = -1;
+        try {
+            android.app.UiModeManager um = (android.app.UiModeManager) a.getSystemService(android.content.Context.UI_MODE_SERVICE);
+            if (um != null) uiMode = um.getCurrentModeType();
+        } catch (RuntimeException ignored) {}
+        boolean dex = uiMode == android.content.res.Configuration.UI_MODE_TYPE_DESK;
+        return "{"
+                + "\"cold_phone\":" + Prefs.coldPhone(a)
+                + ",\"cold_adaptive_shadow\":" + Prefs.coldAdaptiveShadow(a)
+                + ",\"cold_adaptive\":" + Prefs.coldAdaptiveShadow(a)
+                + ",\"cold_adaptive_rollback\":" + coldRollback(a, id)
+                + ",\"game_owned\":" + (a instanceof GameActivity && ((GameActivity) a).gameOwnedAtStart())
+                + ",\"cold_adaptive_res_eligible\":" + resEligible(a, id)
+                + ",\"cold_adaptive_max_eligible\":" + (userValue(a, id, "DM_FG_QUALITY") == null)
+                + ",\"cold_adaptive_prewarm_eligible\":" + !"0".equals(userValue(a, id, "DM_PREWARM_THROTTLE"))
+                + ",\"cold_adaptive_floor_eligible\":" + (userValue(a, id, "DM_VK_GPU_FLOOR") == null && userValue(a, id, "DM_VK_GPU_FLOOR_AUTO") == null)
+                + ",\"cap_chosen\":" + capChosen
+                + ",\"cap_current\":" + capCurrent
+                + ",\"window\":\"" + esc(Prefs.gameWindow(a, id)) + "\""
+                + ",\"resolution_choice\":\"" + esc(Prefs.resolutionChoice(a, id)) + "\""
+                + ",\"upscaler\":\"" + esc(GameUpscaler.MODES[GameUpscaler.mode(a, id)]) + "\""
+                + ",\"emuflow_max\":" + Prefs.fgQuality(a)
+                + ",\"driver_choice\":\"" + esc(String.valueOf(Prefs.driverChoice(a, id))) + "\""
+                + ",\"power_budget_deciw\":" + Prefs.powerBudget(a, id)
+                + ",\"adaptive_resolution\":" + Prefs.adaptiveRes(a, id)
+                + ",\"thermal_cap\":" + Prefs.thermalCap(a, id)
+                + ",\"frame_pacing\":" + Prefs.framePacing(a, id)
+                + ",\"display_hz\":" + Prefs.displayMaxHz(a)
+                + ",\"dex_detected\":" + dex
+                + ",\"ui_mode_type\":" + uiMode
+                + "}";
+    }
+
+    private static String userValue(Activity a, String id, String key) {
+        return a instanceof GameActivity ? ((GameActivity) a).coldAdaptUserValue(id, key) : null;
+    }
+    private static boolean coldRollback(Activity a, String id) {
+        return a instanceof GameActivity && ((GameActivity) a).coldAdaptRollback(id);
+    }
+    private static boolean resEligible(Activity a, String id) {
+        String adaptive = userValue(a, id, "DM_ADAPTIVE_RES");
+        return !Prefs.drsGame(id) && ResPresets.presets(Profile.of(id)).isEmpty()
+                && !"0".equals(adaptive) && userValue(a, id, "DM_ADAPTIVE_RES_FORCE") == null;
+    }
+
+    private static String esc(String v) { return v == null ? "" : v.replace("\\", "\\\\").replace("\"", "\\\""); }
 
     /**
      * The running game's frame rate cap, as Performance's Frame rate cap sets it (SidePanel.perf): a game with a frame limit (Prefs.limited) takes the limits

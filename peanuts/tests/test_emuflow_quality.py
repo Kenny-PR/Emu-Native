@@ -25,7 +25,8 @@ class EmuFlowQuality(unittest.TestCase):
 
     def test_in_game_switch_live(self):
         rows = (JAVA / "dev/nxnative/android/Lsfg.java").read_text()
-        self.assertIn('"Quality MAX (least ghosting, most GPU)"', rows)
+        self.assertIn('"Quality MAX"', rows)
+        self.assertIn('Cleaner generated frames with less ghosting', rows)
         self.assertIn("Prefs.fgQuality(c, v)", rows)
         self.assertIn("Native.frameGenQualitySet(v)", rows)
         # With the other EmuFlow choices: only shown for the EmuFlow engine, and gone from the Emu Native tab

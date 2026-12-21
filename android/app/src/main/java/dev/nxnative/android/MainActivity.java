@@ -54,7 +54,7 @@ public final class MainActivity extends Activity {
     private LinearLayout gameBox;   // the game cards (refresh)
     private BananaBackgroundView bananas;   // the drifting bananas behind the screen
     private TextView poppedText;   // Settings › About: "Bananas Popped: n" (null when Settings is not shown)
-    private Ui.Setting overlayRow, resRow, capRow, modeRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow, budgetRow;
+    private Ui.Setting overlayRow, resRow, capRow, modeRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow, budgetRow, thermalRow, adaptiveRow, pacingRow, coldRow, adaptiveColdRow, ghostRow, gentleRow, fastRow, consoleRow, scaleRow;
     private boolean resumed, settingsPage;
     private boolean advancedOpen;   // the Advanced page (AdvancedPage) is open over Settings or a game's page
     private String advancedTitleId, advancedName;   // its game (null: Settings' page for every game)
@@ -445,30 +445,46 @@ public final class MainActivity extends Activity {
         if (!Profile.anyResolution()) resRow.view.setVisibility(View.GONE);   // no game of this APK has a window_fn or graphics_scale lever: the default would do nothing
         capRow = new Ui.Setting(this, "⏱️", "Frame rate cap", v -> fpsCap()).chevron(this);
         perf.addView(capRow.view);
-        perf.addView(new Ui.Setting(this, "🌡️", "Thermal cap", null).toggle(this, Prefs.thermalCap(this), (b, on) -> Prefs.thermalCap(this, on))
-                .says("Rates above 30 hold 30 fps while the phone is hot, then come back", "The chosen rate runs even while the phone is hot").view);
-        perf.addView(new Ui.Setting(this, "📐", "Adaptive resolution", null).toggle(this, Prefs.adaptiveRes(this), (b, on) -> Prefs.adaptiveRes(this, on))
-                .says("Draws one step smaller while the rate misses its target or the phone is critically hot, then back", "Always draws at the chosen Resolution scale").view);
-        perf.addView(new Ui.Setting(this, "🎵", "Frame pacing", null).toggle(this, Prefs.framePacing(this), (b, on) -> Prefs.framePacing(this, on))
-                .says("Generated frames land evenly between the game's own, for steadier motion", "Generated frames present as soon as they are ready").view);
-        perf.addView(new Ui.Setting(this, "❄️", "Cold phone mode", null).toggle(this, Prefs.coldPhone(this), (b, on) -> Prefs.coldPhone(this, on))
-                .says("Games start at 30 fps with frame generation and step down before the phone gets hot", "Games start exactly as your other switches say").view);
+        thermalRow = noviceToggle("🌡️", "Thermal cap", "Holds games at 30 fps while phone is hot", Prefs.thermalCap(this),
+                on -> Prefs.thermalCap(this, on), new String[]{"If the phone gets hot, games above 30 fps are held at 30 fps.", "Your chosen frame rate comes back when the phone cools down.", "Cold phone mode already uses this protection."}, "On");
+        perf.addView(thermalRow.view);
+        adaptiveRow = noviceToggle("📐", "Adaptive resolution", "App lowers resolution if fps or heat needs help", Prefs.adaptiveRes(this),
+                on -> Prefs.adaptiveRes(this, on), new String[]{"The app lowers resolution one step if the game cannot hold its frame rate.", "It also helps if the phone gets very hot.", "Resolution returns when things are fine. Cold already does this early."}, "leave it as it is; Cold handles it");
+        perf.addView(adaptiveRow.view);
+        pacingRow = noviceToggle("🎵", "Frame pacing", "Shows generated frames evenly for steady motion", Prefs.framePacing(this),
+                on -> Prefs.framePacing(this, on), new String[]{"Generated frames are shown evenly, so motion looks steady instead of jerky.", "Cold phone mode turns this on automatically."}, "On with frame generation");
+        perf.addView(pacingRow.view);
+        coldRow = noviceToggle("❄️", "Cold phone mode", "30 fps + frame generation. Cooler, smoother on phones", Prefs.coldPhone(this),
+                on -> Prefs.coldPhone(this, on), new String[]{"Runs at 30 fps with frame generation for a cooler, smoother game.", "Less heat means longer, more comfortable sessions.", "Heat protections turn on automatically.", "Your other switches are not changed."}, "keep it On for cooler, smoother play");
+        perf.addView(coldRow.view);
+        adaptiveColdRow = noviceToggle("🧊", "Adaptive Cold", "Extra heat protection with Cold", Prefs.coldAdaptiveShadow(this),
+                on -> Prefs.coldAdaptiveShadow(this, on), new String[]{"If your phone stays hot, it lowers resolution a little.", "If heat continues, it switches EmuFlow Quality MAX back to Cold.", "If the game starts stuttering, it undoes those changes.", "It never changes your frame-rate cap, Power budget, or GPU driver.", "Your settings are restored when you pause or leave the game."}, "try it On if your phone still gets hot with Cold");
+        perf.addView(adaptiveColdRow.view);
         budgetRow = new Ui.Setting(this, "⚡", "Power budget", v -> PowerBudgetSlider.dialog(this, "", Prefs.powerBudget(this), null, true,
                 w -> Prefs.powerBudget(this, w), this::refreshSettings)).chevron(this);
         perf.addView(budgetRow.view);
-        // EMU NATIVE: no GPU clock row (owner 2026-12-13: it would confuse people); the Auto behaviour stays on underneath (Prefs.gpuClockMode)
-        perf.addView(new Ui.Setting(this, "👻", "EmuFlow ghosting", null).toggle(this, Prefs.fgGhost(this), (b, on) -> Prefs.fgGhost(this, on))
-                .says("Extra frames lean on the sharp picture where motion is unsure, so edges double less", "Extra frames use the old mix, which can double edges in fast motion").view);
-        perf.addView(new Ui.Setting(this, "🧊", "Gentle shader preparation", null).toggle(this, Prefs.gentlePrewarm(this), (b, on) -> Prefs.gentlePrewarm(this, on))
-                .says("Shader preparation rests while the phone is hot, so it stays cooler", "Shader preparation runs at full speed even while hot").view);
-        modeRow = GfxMode.defaultRow(this);   // PEANUTS: Graphics mode's default for every game (Speed / Normal / Quality)
+        ghostRow = noviceToggle("👻", "EmuFlow ghosting", "Reduces double image around moving objects", Prefs.fgGhost(this),
+                on -> Prefs.fgGhost(this, on), new String[]{"Reduces the double image around moving objects when frame generation is on.", "Fast camera movement looks cleaner."}, "On");
+        perf.addView(ghostRow.view);
+        gentleRow = noviceToggle("🧊", "Gentle shader preparation", "Rests while preparing graphics if phone is hot", Prefs.gentlePrewarm(this),
+                on -> Prefs.gentlePrewarm(this, on), new String[]{"While a game prepares its graphics, this takes short rests if the phone is hot.", "Preparation may take a little longer.", "Playing is never slowed."}, "On");
+        perf.addView(gentleRow.view);
+        modeRow = GfxMode.defaultRow(this);
         perf.addView(modeRow.view);
-        perf.addView(ScreenMode.defaultRow(this).view);   // PEANUTS: Console mode's default for every game
-        perf.addView(ResScale.defaultRow(this).view);   // PEANUTS: Resolution scale's default for every game
-        perf.addView(new Ui.Setting(this, "🚀", "Use fast cores", null).toggle(this, Prefs.pinThreads(this), (b, on) -> Prefs.pinThreadsDefault(this, on))
-                .value("Keeps the busiest threads off the small cores").view);
+        consoleRow = ScreenMode.defaultRow(this);
+        perf.addView(consoleRow.view);
+        scaleRow = ResScale.defaultRow(this);
+        perf.addView(scaleRow.view);
+        fastRow = noviceToggle("🚀", "Use fast cores", "Faster work on fast cores. Can get warmer", Prefs.pinThreads(this),
+                on -> Prefs.pinThreadsDefault(this, on), new String[]{"Runs the game's heaviest work on the processor's fast cores.", "It can help speed, but the phone can get warmer."}, "Off for cooler play");
+        perf.addView(fastRow.view);
         // PEANUTS: the Xbox button label swap row is removed (owner 2026-11-26; Prefs.dropXboxSwap)
-        upsRow = new Ui.Setting(this, "🔍", "Upscaler", v -> pick("Upscaler", GameUpscaler.MODES, GameUpscaler.mode(this), w -> GameUpscaler.modeDefault(this, w))).chevron(this);
+        upsRow = new Ui.Setting(this, "🔍", "Upscaler", v -> NoviceDetail.choice(this, "Upscaler",
+                new String[]{"Nearest neighbor", "Bilinear", "FSR 1", "Native", "SGSR 1"},
+                new String[]{"Fastest, blocky", "Fastest, softest", "Sharper image, a little warmer", "Sharpest, slowest", "Recommended · Best balance of sharpness and performance"},
+                GameUpscaler.mode(this), w -> GameUpscaler.modeDefault(this, w),
+                new String[]{"How the picture is stretched to fill your screen.", "SGSR 1 is the recommended balance of sharpness and heat.", "FSR is sharper. Plain filters are lightest.", "Changes apply on the next game start."},
+                "SGSR 1 for most games", this::refreshSettings)).chevron(this);
         perf.addView(upsRow.view);
         sharpRow = new Ui.Setting(this, "✨", "FSR sharpness", v -> pick("FSR sharpness", GameUpscaler.SHARP_NAMES, GameUpscaler.sharpIndex(GameUpscaler.sharp(this)),
                 w -> GameUpscaler.sharpDefault(this, GameUpscaler.SHARPS[w]))).chevron(this);
@@ -574,6 +590,20 @@ public final class MainActivity extends Activity {
     /** A settings group's card of rows, under its section label */
     private LinearLayout settingsCard(LinearLayout content) { return Ui.add(content, Ui.listCard(this), 8); }
 
+    private Ui.Setting noviceToggle(String emoji, String title, String shortText, boolean on,
+                                    NoviceDetail.BoolConsumer set, String[] lines, String recommended) {
+        Ui.Setting[] row = new Ui.Setting[1];
+        row[0] = new Ui.Setting(this, emoji, title, v -> NoviceDetail.toggle(this, title, emoji,
+                title.equals("Adaptive Cold") ? "Extra heat protection with Cold phone mode" : title,
+                title.equals("Thermal cap") ? Prefs.thermalCap(this) : title.equals("Adaptive resolution") ? Prefs.adaptiveRes(this)
+                : title.equals("Frame pacing") ? Prefs.framePacing(this) : title.equals("Cold phone mode") ? Prefs.coldPhone(this)
+                : title.equals("Adaptive Cold") ? Prefs.coldAdaptiveShadow(this) : title.equals("EmuFlow ghosting") ? Prefs.fgGhost(this)
+                : title.equals("Gentle shader preparation") ? Prefs.gentlePrewarm(this) : Prefs.pinThreads(this),
+                set, lines, recommended, this::refreshSettings)).chevron(this);
+        row[0].value((on ? "On" : "Off") + " · " + shortText);
+        return row[0];
+    }
+
     /** The settings rows' current values (after a dialog, on resume) */
     private void refreshSettings() {
         if (overlayRow == null) return;
@@ -586,14 +616,22 @@ public final class MainActivity extends Activity {
         resRow.value(resLabel());
         capRow.value(capLabel(Prefs.fpsCap(this)));
         modeRow.value(GfxMode.name(GfxMode.inferGlobal(this)));
-        upsRow.value(GameUpscaler.MODES[GameUpscaler.mode(this)]);
+        upsRow.value(GameUpscaler.MODES[GameUpscaler.mode(this)] + " · How picture fills your screen");
         sharpRow.value(GameUpscaler.sharpName(GameUpscaler.sharp(this)));
         sharpRow.view.setVisibility(GameUpscaler.mode(this) == GameUpscaler.MODE_FSR ? View.VISIBLE : View.GONE);
-        drsRow.value(Prefs.DRS_NAMES[Prefs.drs(this)]);
-        budgetRow.value(Prefs.powerBudgetLabel(Prefs.powerBudget(this)));
+        drsRow.value(Prefs.DRS_NAMES[Prefs.drs(this)] + " · Game lowers its own resolution in heavy scenes");
+        budgetRow.value(Prefs.powerBudgetLabel(Prefs.powerBudget(this)) + " · Limit phone power. Most people leave Off");
+        thermalRow.value((Prefs.thermalCap(this) ? "On" : "Off") + " · Holds games at 30 fps while phone is hot");
+        adaptiveRow.value((Prefs.adaptiveRes(this) ? "On" : "Off") + " · App lowers resolution if fps or heat needs help");
+        pacingRow.value((Prefs.framePacing(this) ? "On" : "Off") + " · Shows generated frames evenly for steady motion");
+        coldRow.value((Prefs.coldPhone(this) ? "On" : "Off") + " · 30 fps + frame generation. Cooler, smoother");
+        adaptiveColdRow.value((Prefs.coldAdaptiveShadow(this) ? "On" : "Off") + " · Extra heat protection with Cold");
+        ghostRow.value((Prefs.fgGhost(this) ? "On" : "Off") + " · Reduces double image around moving objects");
+        gentleRow.value((Prefs.gentlePrewarm(this) ? "On" : "Off") + " · Rests while preparing graphics if hot");
+        fastRow.value((Prefs.pinThreads(this) ? "On" : "Off") + " · Faster work on fast cores. Can get warmer");
         lsfgRow.value(!BuildConfig.NX_LSFG ? "Not in this build" : Lsfg.on(this) ? "On · " + Lsfg.multiplier(this) + "x" + (!Lsfg.own(this) && Lsfg.find(this) == null ? " · Lossless.dll missing" : "") : "Off");
         GpuDriver.Info d = GpuDriver.selected(this);
-        gpuRow.value(d == null ? "System" : d.label());
+        gpuRow.value((d == null ? "System" : d.label()) + " · System is safest");
         timeRow.value(TimeOfDay.label(this));
     }
 
@@ -1821,6 +1859,7 @@ public final class MainActivity extends Activity {
         dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(this);
         File dll = Lsfg.find(this);
         Lsfg.rows(this, box, Lsfg.own(this) ? "EmuFlow needs no Lossless.dll." : Lsfg.note + (dll != null ? "" : ". Put it in Documents/Emulation/bios or Switch2, or pick it."), null, () -> {});
+        box.group(Ui.small(this, "Extra frames make motion smoother. Controls may feel a little slower. EmuFlow is built in; Lossless needs Lossless.dll. Quality MAX is cleaner with less ghosting, but warmer. Recommended: On with Cold phone mode."));
         box.group(Ui.small(this, "Ported from Eden (GPL-3.0-or-later). Lossless.dll is yours; it is never part of the app."));
         Ui.sheet(this, "Frame generation", box).setPositiveButton("Done", null).setOnDismissListener(d -> refreshSettings())
                 .setNeutralButton("Pick Lossless.dll", (d, w) -> {

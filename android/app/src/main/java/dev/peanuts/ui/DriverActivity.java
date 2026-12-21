@@ -169,7 +169,7 @@ public final class DriverActivity extends Activity {
 
     private void main() {
         content.addView(PUi.header(this, PUi.back(this, v -> finish()), "GPU driver", gameName, null));
-        PUi.add(content, PUi.body(this, "System is the phone's own driver. A custom one can make a game run faster or look right, and another game worse. "
+        PUi.add(content, PUi.body(this, "• System is the phone's own driver and the safest choice.\n• A custom driver like Turnip can fix some games and break others.\n• Try a custom driver per game, not for everything.\n💡 Recommended: System, unless a game needs Turnip.\n"
                 + (gameTitleId != null ? "Your choice applies to this game on its next start." : "Your choice applies to games using the app default.")), 4);
 
         List<DriverPort.Driver> drivers = new ArrayList<>();

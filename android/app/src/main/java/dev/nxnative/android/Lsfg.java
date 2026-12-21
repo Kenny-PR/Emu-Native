@@ -157,12 +157,12 @@ final class Lsfg {
         opts.addView(choice(c, ENGINES, engine(c), new String[]{"EmuFlow", "Lossless"}, v -> { prefs(c).edit().putInt("lsfg_engine", v).commit(); vis.run(); apply.run(); }));
         // EmuFlow Quality MAX (EMU NATIVE test), with the other EmuFlow choices: Cold by default, Quality MAX for the least ghosting at the most GPU cost; live, kept for next starts
         CheckBox quality = new CheckBox(c);
-        quality.setText("Quality MAX (least ghosting, most GPU)");
+        quality.setText("Quality MAX");
         quality.setChecked(Prefs.fgQuality(c));
         quality.setOnCheckedChangeListener((b, v) -> { Prefs.fgQuality(c, v); try { Native.frameGenQualitySet(v); } catch (UnsatisfiedLinkError e) {} });
         emuflowOnly.addView(quality);
         TextView qualityNote = new TextView(c);
-        qualityNote.setText("Off is Cold: the cheap motion search, made for phones without a cooler. On is the maximum motion quality EmuFlow can do: finer motion, exhaustive search, refined and subpixel, so fast motion doubles least and the phone works hardest. Applies at once; the chain rebuilds, so generation pauses a moment.");
+        qualityNote.setText("Cleaner generated frames with less ghosting, but the phone works harder and gets warmer. Off (Cold) is the cooler choice. Applies right away; generation pauses for a moment. Recommended: Off on phones without a cooler.");
         qualityNote.setTextSize(12);
         emuflowOnly.addView(qualityNote);
         opts.addView(emuflowOnly);
