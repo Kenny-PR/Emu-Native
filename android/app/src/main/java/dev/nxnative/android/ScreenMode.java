@@ -106,9 +106,7 @@ final class ScreenMode {
         Ui.Setting[] s = new Ui.Setting[1];
         s[0] = new Ui.Setting(a, "📺", "Console mode", v -> NoviceDetail.choice(a, "Console mode",
                 new String[]{"Each game's own", "Docked", "Handheld"},
-                new String[]{"Most: Docked", "1080p
-Sharper on TV", "720p
-Lighter & cooler"},
+                new String[]{"Most: Docked", "1080p\nSharper on TV", "720p\nLighter & cooler"},
                 global(a) + 1, w -> global(a, w - 1),
                 new String[]{"Docked is for big screens, up to 1080p.", "Handheld is for playing on your phone, up to 720p, lighter and cooler.", "If your phone gets hot, switch to Handheld."},
                 "Handheld if you play on your phone", () -> s[0].value(globalLabel(a)))).chevron(a);

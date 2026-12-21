@@ -94,9 +94,7 @@ final class GfxMode {
         Ui.Setting[] s = new Ui.Setting[1];
         s[0] = new Ui.Setting(a, "⚡", "Graphics mode", v -> {
             int cur = inferGlobal(a);
-            NoviceDetail.choice(a, "Graphics mode", NAMES, new String[]{"Smaller
-Cooler", "Balance", "Sharper
-Warmer"},
+            NoviceDetail.choice(a, "Graphics mode", NAMES, new String[]{"Smaller\nCooler", "Balance", "Sharper\nWarmer"},
                     cur == CUSTOM ? -1 : cur, w -> applyGlobal(a, w),
                     new String[]{"Speed gives the lowest load. Best if your phone gets hot.", "Normal is the safe balance of looks and temperature.", "Quality looks sharper but runs warmer and uses more battery.", "Only the upscaler applies at once; the rest applies on the next game start."},
                     "Normal for most phones", () -> s[0].value(name(inferGlobal(a))));

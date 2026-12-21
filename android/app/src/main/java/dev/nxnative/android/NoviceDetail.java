@@ -91,8 +91,7 @@ final class NoviceDetail {
             for (int i = 0; i < labels.length; i++) {
                 RadioButton b = new RadioButton(a);
                 b.setId(7100 + i);
-                b.setText(labels[i] + (descriptions != null && i < descriptions.length ? "
-" + descriptions[i] : ""));
+                b.setText(labels[i] + (descriptions != null && i < descriptions.length ? "\n" + descriptions[i] : ""));
                 b.setTextSize(16);
                 b.setPadding(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12));
                 if (i == selected) b.setChecked(true);
