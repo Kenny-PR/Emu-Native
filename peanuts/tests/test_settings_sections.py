@@ -26,6 +26,7 @@ def built_rows():
     main = MAIN.read_text(encoding='utf-8')
     body = between(main, 'private void buildSettings(LinearLayout content)', '/** A settings group\'s card of rows')
     rows = ROW.findall(body)
+    rows += re.findall(r'noviceToggle\("[^"]*", "([^"]+)"', body)   # novice detail rows: the title is the helper's second argument
     for owner in ('ScreenMode', 'ResScale', 'GfxMode'):   # perf.addView(ScreenMode.defaultRow(this).view): the row is built in its own file
         if f'{owner}.defaultRow(this)' in body:
             src = (MAIN.parent / f'{owner}.java').read_text(encoding='utf-8')
