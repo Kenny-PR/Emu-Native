@@ -25,7 +25,7 @@ final class GfxMode {
     static final int[] UPSCALER = {1, GameUpscaler.MODE_DEFAULT, GameUpscaler.MODE_DEFAULT};   // 1 Bilinear (no named constant); SGSR 1 is the default
     static final float[] SHARP = {0.25f, 0.25f, 0.25f};   // AMD's default; only FSR 1 reads it
     static final boolean[] PSO = {true, true, false};
-    static final String NOTE = "One tap sets the resolution scale, the upscaler and the background pipelines together. Only the upscaler applies at once; the scale and the pipelines apply at the next start.";
+    static final String NOTE = "Speed smaller/cooler · Normal balance · Quality sharper/warmer";
     static final String RESTART_NOTE = "Restart the game to apply the resolution scale and the background pipelines.";
 
     /** The mode four effective values make, or Custom when they match no mode */
@@ -79,14 +79,12 @@ final class GfxMode {
         String id = g.titleId;
         Ui.Setting s = new Ui.Setting(a, "⚡", "Graphics mode", v -> {
             int cur = infer(a, id);
-            String[] labels = new String[NAMES.length + 1];
-            labels[0] = "Default (Settings: " + name(inferGlobal(a)) + ")";
-            for (int i = 0; i < NAMES.length; i++) labels[i + 1] = NAMES[i] + " (" + SHORT[i] + ")";
-            new dev.peanuts.ui.Sheet(a).setTitle("Graphics mode · " + g.name).setSingleChoiceItems(labels, own(a, id) ? (cur == CUSTOM ? -1 : cur + 1) : 0, (x, w) -> {
-                if (w == 0) clear(a, id); else apply(a, id, w - 1);
-                x.dismiss();
-                done.run();
-            }).setNegativeButton("Cancel", null).show();
+            String[] labels = {"Default", NAMES[0], NAMES[1], NAMES[2]};
+            String[] descs = {"Settings: " + name(inferGlobal(a)), "Smaller · Cooler", "Balance", "Sharper · Warmer"};
+            NoviceDetail.choice(a, "Graphics mode · " + g.name, labels, descs, own(a, id) ? (cur == CUSTOM ? -1 : cur + 1) : 0,
+                    w -> { if (w == 0) clear(a, id); else apply(a, id, w - 1); },
+                    new String[]{"Speed gives the lowest load. Best if your phone gets hot.", "Normal is the safe balance of looks and temperature.", "Quality looks sharper but runs warmer and uses more battery.", "Only the upscaler applies at once; the rest applies on the next game start."},
+                    "Normal for most phones", done);
         }).value(name(infer(a, id)) + (own(a, id) ? "" : " (default)")).chevron(a);
         return s.note(NOTE);
     }
@@ -96,13 +94,12 @@ final class GfxMode {
         Ui.Setting[] s = new Ui.Setting[1];
         s[0] = new Ui.Setting(a, "⚡", "Graphics mode", v -> {
             int cur = inferGlobal(a);
-            String[] labels = new String[NAMES.length];
-            for (int i = 0; i < NAMES.length; i++) labels[i] = NAMES[i] + " (" + SHORT[i] + ")";
-            new dev.peanuts.ui.Sheet(a).setTitle("Graphics mode").setSingleChoiceItems(labels, cur == CUSTOM ? -1 : cur, (d, w) -> {
-                applyGlobal(a, w);
-                s[0].value(name(inferGlobal(a)));
-                d.dismiss();
-            }).setNegativeButton("Cancel", null).show();
+            NoviceDetail.choice(a, "Graphics mode", NAMES, new String[]{"Smaller
+Cooler", "Balance", "Sharper
+Warmer"},
+                    cur == CUSTOM ? -1 : cur, w -> applyGlobal(a, w),
+                    new String[]{"Speed gives the lowest load. Best if your phone gets hot.", "Normal is the safe balance of looks and temperature.", "Quality looks sharper but runs warmer and uses more battery.", "Only the upscaler applies at once; the rest applies on the next game start."},
+                    "Normal for most phones", () -> s[0].value(name(inferGlobal(a))));
         }).chevron(a);
         return s[0].value(name(inferGlobal(a))).note(NOTE);
     }

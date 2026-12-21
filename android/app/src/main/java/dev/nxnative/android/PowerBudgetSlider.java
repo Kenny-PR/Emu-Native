@@ -4,6 +4,8 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.view.Gravity;
 
 import java.util.function.Consumer;
 
@@ -31,8 +33,11 @@ final class PowerBudgetSlider {
         for (int i = 0; i < steps.length; i++) steps[i] = Prefs.powerBudgetLabel(STEPS[i]);
         int[] cur = {deci};
         AlertDialog[] dlg = new AlertDialog[1];
-        LinearLayout slider = dev.peanuts.ui.Sheet.slider(c, null, steps, index(deci), null, null, v -> {
+        TextView big = Ui.text(c, Prefs.powerBudgetLabel(deci), 34, R.color.bn_text, 700);
+        big.setGravity(Gravity.CENTER);
+        LinearLayout slider = dev.peanuts.ui.Sheet.slider(c, null, steps, index(deci), "Off", "10.0 W", v -> {
             cur[0] = STEPS[v];
+            big.setText(Prefs.powerBudgetLabel(cur[0]));
             if (dlg[0] != null) dev.peanuts.ui.Sheet.title(dlg[0], title(cur[0]) + suffix);
         });
         CheckBox dflt = null;
@@ -45,6 +50,8 @@ final class PowerBudgetSlider {
             box.group(dflt);
         }
         box.group(slider);
+        box.group(big);
+        box.group(Ui.small(c, "💡 Recommended: Off for most people.\n• Limits total power used by the whole phone, screen included.\n• Lower watts = cooler phone, but the game may drop to 20 fps if too low.\n• Pauses while charging.\n• Try a lower budget only if your phone gets very hot."));
         CheckBox d = dflt;
         dlg[0] = new dev.peanuts.ui.Sheet(c).setTitle(title(deci) + suffix).setView(box)
                 .setPositiveButton("OK", (x, w) -> { set.accept(d != null && d.isChecked() ? null : cur[0]); done.run(); })

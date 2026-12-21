@@ -5,6 +5,8 @@ import android.content.Context;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
+import android.widget.TextView;
+import android.view.Gravity;
 
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -44,8 +46,11 @@ final class DrsSlider {
         for (int v = 0; v < steps.length; v++) steps[v] = Prefs.DRS_NAMES[pos(v)];
         int[] cur = {index};
         AlertDialog[] dlg = new AlertDialog[1];
-        LinearLayout slider = dev.peanuts.ui.Sheet.slider(c, null, steps, pos(index), null, null, v -> {
+        TextView big = Ui.text(c, Prefs.DRS_NAMES[index], 34, R.color.bn_text, 700);
+        big.setGravity(Gravity.CENTER);
+        LinearLayout slider = dev.peanuts.ui.Sheet.slider(c, null, steps, pos(index), "20%", "Off", v -> {
             cur[0] = pos(v);
+            big.setText(Prefs.DRS_NAMES[cur[0]]);
             if (dlg[0] != null) dev.peanuts.ui.Sheet.title(dlg[0], title(cur[0]) + suffix);
         });
         CheckBox dflt = null;
@@ -58,6 +63,8 @@ final class DrsSlider {
             box.group(dflt);
         }
         box.group(slider);
+        box.group(big);
+        box.group(Ui.small(c, "💡 Recommended: leave it as it is unless a game stutters.\n• The game lowers its own resolution in heavy scenes so frame rate holds.\n• The percentage is the lowest it can go.\n• This is different from Adaptive resolution, where the app decides."));
         CheckBox d = dflt;
         dlg[0] = new dev.peanuts.ui.Sheet(c).setTitle(title(index) + suffix).setView(box)
                 .setPositiveButton("OK", (x, w) -> { set.accept(d != null && d.isChecked() ? null : cur[0]); done.run(); })

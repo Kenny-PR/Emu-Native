@@ -1,0 +1,147 @@
+package dev.nxnative.android;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.TextView;
+
+import java.util.function.IntConsumer;
+
+/** Novice detail pages for long settings: control first, plain bullets, one recommendation. */
+final class NoviceDetail {
+    private NoviceDetail() {}
+
+    interface BoolConsumer { void accept(boolean on); }
+
+    private static LinearLayout card(Activity a) {
+        LinearLayout c = Ui.card(a);
+        c.setPadding(Ui.dp(a, 16), Ui.dp(a, 14), Ui.dp(a, 16), Ui.dp(a, 14));
+        return c;
+    }
+
+    private static void bullets(Activity a, dev.peanuts.ui.Sheet.Body box, String[] lines, String recommended) {
+        LinearLayout c = card(a);
+        for (int i = 0; i < lines.length; i++) {
+            TextView t = Ui.body(a, "•  " + lines[i]);
+            t.setLineSpacing(0, 1.15f);
+            if (i > 0) {
+                LinearLayout.LayoutParams lp = Ui.fill();
+                lp.topMargin = Ui.dp(a, 12);
+                c.addView(t, lp);
+            } else c.addView(t);
+        }
+        box.group(c);
+        if (recommended != null) {
+            LinearLayout r = card(a);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.rgb(62, 35, 112));
+            bg.setCornerRadius(Ui.dp(a, 18));
+            bg.setStroke(Ui.dp(a, 1), Color.rgb(139, 92, 246));
+            r.setBackground(bg);
+            TextView t = Ui.body(a, "💡  Recommended: " + recommended);
+            t.setTextColor(Color.WHITE);
+            r.addView(t);
+            box.group(r);
+        }
+    }
+
+    private static dev.peanuts.ui.Sheet.Body body(Activity a, String[] lines, String recommended) {
+        dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(a);
+        bullets(a, box, lines, recommended);
+        return box;
+    }
+
+    static void toggle(Activity a, String title, String emoji, String headline, boolean on,
+                       BoolConsumer set, String[] lines, String recommended, Runnable done) {
+        dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(a);
+        Ui.Setting row = new Ui.Setting(a, emoji, headline, null)
+                .toggle(a, on, (b, v) -> set.accept(v))
+                .says("On", "Off");
+        LinearLayout top = card(a);
+        top.addView(row.view);
+        box.group(top);
+        bullets(a, box, lines, recommended);
+        Ui.sheet(a, title, box).setPositiveButton("Done", null)
+                .setOnDismissListener(d -> { if (done != null) done.run(); }).show();
+    }
+
+    static void choice(Activity a, String title, String[] labels, String[] descriptions, int selected,
+                       IntConsumer set, String[] lines, String recommended, Runnable done) {
+        dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(a);
+        if (labels.length <= 3 && selected >= 0) {
+            box.group(dev.peanuts.ui.Sheet.tabs(a, labels, Math.max(0, selected), set));
+            if (descriptions != null) {
+                LinearLayout descs = new LinearLayout(a);
+                descs.setOrientation(LinearLayout.HORIZONTAL);
+                for (String d : descriptions) {
+                    TextView t = Ui.small(a, d);
+                    t.setGravity(Gravity.CENTER);
+                    descs.addView(t, Ui.weight());
+                }
+                box.under(descs);
+            }
+        } else {
+            RadioGroup g = new RadioGroup(a);
+            g.setOrientation(LinearLayout.VERTICAL);
+            for (int i = 0; i < labels.length; i++) {
+                RadioButton b = new RadioButton(a);
+                b.setId(7100 + i);
+                b.setText(labels[i] + (descriptions != null && i < descriptions.length ? "
+" + descriptions[i] : ""));
+                b.setTextSize(16);
+                b.setPadding(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12));
+                if (i == selected) b.setChecked(true);
+                LinearLayout.LayoutParams lp = Ui.fill();
+                if (i > 0) lp.topMargin = Ui.dp(a, 8);
+                g.addView(b, lp);
+            }
+            g.setOnCheckedChangeListener((gr, id) -> set.accept(id - 7100));
+            box.group(g);
+        }
+        bullets(a, box, lines, recommended);
+        Ui.sheet(a, title, box).setPositiveButton("Done", null)
+                .setOnDismissListener(d -> { if (done != null) done.run(); }).show();
+    }
+
+    /** Visual scale selector like the mockup: Recommended badge, slider, big value, plain bullets. */
+    static void slider(Activity a, String title, String[] names, int index, String left, String right,
+                       String recommendedBadge, IntConsumer set, String[] lines, String recommended, Runnable done) {
+        dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(a);
+        LinearLayout top = card(a);
+        if (recommendedBadge != null) {
+            TextView badge = Ui.chip(a, recommendedBadge);
+            LinearLayout row = Ui.row(a);
+            row.setGravity(Gravity.CENTER);
+            row.addView(badge);
+            top.addView(row);
+        }
+        TextView big = Ui.text(a, names[index], 34, R.color.bn_text, 700);
+        big.setGravity(Gravity.CENTER);
+        dev.peanuts.ui.Sheet.Slider slider = dev.peanuts.ui.Sheet.slider(a, null, names, index, left, right, v -> {
+            big.setText(names[v]);
+            set.accept(v);
+        });
+        top.addView(slider);
+        LinearLayout.LayoutParams lp = Ui.fill();
+        lp.topMargin = Ui.dp(a, 10);
+        top.addView(big, lp);
+        box.group(top);
+        bullets(a, box, lines, recommended);
+        Ui.sheet(a, title, box).setPositiveButton("Done", null)
+                .setOnDismissListener(d -> { if (done != null) done.run(); }).show();
+    }
+
+    /** Detail page whose control is built by the caller (Frame generation, GPU driver). */
+    static void custom(Activity a, String title, View control, String[] lines, String recommended, Runnable done) {
+        dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(a);
+        if (control != null) box.group(control);
+        bullets(a, box, lines, recommended);
+        Ui.sheet(a, title, box).setPositiveButton("Done", null)
+                .setOnDismissListener(d -> { if (done != null) done.run(); }).show();
+    }
+}

@@ -1,4 +1,4 @@
-"""Cold adaptativo Phase 2: reversible guardrail levers, rollback, no fps/power/driver."""
+"""Adaptive Cold Phase 2: reversible guardrail levers, rollback, no fps/power/driver."""
 import shutil
 import subprocess
 import tempfile

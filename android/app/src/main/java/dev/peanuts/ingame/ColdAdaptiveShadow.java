@@ -3,7 +3,7 @@ package dev.peanuts.ingame;
 import java.util.Arrays;
 
 /**
- * Cold adaptativo Phase 0 state machine: shadow only. It receives one sample every two seconds and decides the state and
+ * Adaptive Cold Phase 0 state machine: shadow only. It receives one sample every two seconds and decides the state and
  * lever it would have used; it has no Android, env, ctl, cap or preference access and therefore cannot act.
  *
  * Anti-flapping rules from the 2026-12-19 BOTW log (50 changes in 55 readings): a 120 s gameplay grace, sustained

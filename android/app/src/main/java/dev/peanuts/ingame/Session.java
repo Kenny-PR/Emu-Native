@@ -57,7 +57,7 @@ public final class Session {
     private static volatile int level = -1, minutesLeft = -1, socNow = dev.peanuts.overlay.SocTemp.NONE, socPeak = Integer.MIN_VALUE;
     private static volatile boolean charging;
     private static volatile double whLeft = Double.NaN;
-    // Schema 2 / Cold adaptativo: conditions, the Phase 0 state machine and Phase 2 temporary levers.
+    // Schema 2 / Adaptive Cold: conditions, the Phase 0 state machine and Phase 2 temporary levers.
     private static int batteryStart = -1, socStart = dev.peanuts.overlay.SocTemp.NONE, thermalStart = -1, thermalMax = -1, thermalNow = -1;
     private static float headroomStart = Float.NaN, headroomMax = Float.NaN, headroomNow = Float.NaN, headroomSum = 0f;
     private static int headroomCount, chargingSamples, playedSamples;
@@ -176,7 +176,7 @@ public final class Session {
         } catch (RuntimeException e) { /* no thermal signal on this OEM: schema records -1/NaN, shadow stays conservative */ }
     }
 
-    /** Cold adaptativo Phase 2: the Phase 0 machine decides; the guardrail stages temporary levers only. */
+    /** Adaptive Cold Phase 2: the Phase 0 machine decides; the guardrail stages temporary levers only. */
     private static void shadow(int fresh) {
         if (!shadowOn()) { restoreAdaptive("switch_off"); return; }
         long now = SystemClock.elapsedRealtime();
@@ -357,7 +357,7 @@ public final class Session {
         s.append(String.format(Locale.ROOT, "Schema: 2, battery %d%% -> %d%%, charging %.0f%%, thermal max %d, headroom max %s, end %s%n",
                 batteryStart, level, playedSamples > 0 ? 100.0 * chargingSamples / playedSamples : 0, thermalMax,
                 Float.isNaN(headroomMax) ? "nan" : String.format(Locale.ROOT, "%.2f", headroomMax), endState));
-        if (shadowOn()) s.append("Cold adaptativo: ").append(shadowMachine.state()).append(", lever ").append(shadowMachine.lever())
+        if (shadowOn()) s.append("Adaptive Cold: ").append(shadowMachine.state()).append(", lever ").append(shadowMachine.lever())
                 .append(" (").append(shadowMachine.reason()).append("), changes ").append(shadowMachine.changes())
                 .append(", applied ").append(guardrail.applied()).append(", actions ").append(guardrail.actions()).append('\n');
         if (settings != null && !settings.isEmpty()) s.append("Settings: ").append(settings).append('\n');

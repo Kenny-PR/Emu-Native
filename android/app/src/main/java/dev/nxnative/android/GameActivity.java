@@ -643,7 +643,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     // The native run survives Activity recreation (attach); keep its launch timing mode too.
     private static boolean gameOwnedAtStart;
     boolean gameOwnedAtStart() { return gameOwnedAtStart; }
-    /** Cold adaptativo Phase 2 rollback/eligibility from the user's own lines (env.txt, Extra environment, env-<id>.txt; last wins). */
+    /** Adaptive Cold Phase 2 rollback/eligibility from the user's own lines (env.txt, Extra environment, env-<id>.txt; last wins). */
     String coldAdaptUserValue(String id, String key) {
         File files = getExternalFilesDir(null);
         String value = null;
@@ -783,7 +783,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         }
         env.add("DM_FG_QUALITY=" + (Prefs.fgQuality(this) ? 1 : 0));   // EmuFlow Quality MAX (in-game menu): half-res flow, exhaustive + refine + median + subpixel, most GPU, least ghosting; off is Cold (env.txt wins)   // EmuFlow ghosting package in the own chain's generate (Settings > Graphics > Performance, on by default; env.txt wins)
         if (cold || Prefs.gentlePrewarm(this)) env.add("DM_PREWARM_THROTTLE=1");
-        if (Prefs.coldAdaptiveShadow(this)) env.add("DM_COLD_ADAPT=1");   // Cold adaptativo Phase 2 guardrail (test); DM_COLD_ADAPT=off in env.txt/Extra environment wins and disables every lever
+        if (Prefs.coldAdaptiveShadow(this)) env.add("DM_COLD_ADAPT=1");   // Adaptive Cold Phase 2 guardrail (test); DM_COLD_ADAPT=off in env.txt/Extra environment wins and disables every lever
         if (cold) env.add("DM_ADAPTIVE_EARLY=1");   // adaptive resolution steps down on the headroom forecast, before severe (hle_nvn.c thermal_hot_state; env.txt wins)   // gentle shader preparation: ahead-of-time compiles rest while hot (Settings › Graphics › Performance, on by default; env.txt wins)
         {   // GPU clock floor (EMU NATIVE, no Settings row): Auto lets the floor follow the frame at a cap of 30 or below, with Cold phone mode or a Power budget. Auto at a 60 start writes nothing, so a device whose floor already follows by default keeps it; env.txt wins
             int gpuClock = Prefs.gpuClockMode(this);

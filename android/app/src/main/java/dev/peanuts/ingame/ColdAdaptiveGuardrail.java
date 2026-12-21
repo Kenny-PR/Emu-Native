@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Cold adaptativo Phase 2 lever staging: pure decisions, no Android/env/ctl access.
+ * Adaptive Cold Phase 2 lever staging: pure decisions, no Android/env/ctl access.
  * Session executes the returned "lever:on/off" actions. Levers are temporary session state only:
  * resolution quarter-step, EmuFlow MAX to Cold, prewarm pause, and RECOVER's GPU floor auto.
  * It never decides frame rate, power budget or driver.

@@ -256,7 +256,7 @@ final class Prefs {
      *  as before (GameActivity settingsEnv). On by default in this test; off is today, for comparing */
     static boolean coldPhone(Context c) { return of(c).getBoolean("cold_phone", true); }
     static void coldPhone(Context c, boolean on) { of(c).edit().putBoolean("cold_phone", on).commit(); }
-    /** Cold adaptativo Phase 2 (Settings > Graphics > Performance, global only, EMU NATIVE test): guardrail.
+    /** Adaptive Cold Phase 2 (Settings > Graphics > Performance, global only, EMU NATIVE test): guardrail.
      *  On (with Cold phone mode): Session stages temporary, reversible levers only (resolution quarter-step,
      *  EmuFlow MAX to Cold, prewarm pause; RECOVER undoes them, then GPU floor auto). It never changes fps cap,
      *  power budget or driver, and restores the chosen config on pause/exit. Off by default; off is candidate

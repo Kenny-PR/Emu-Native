@@ -1,6 +1,6 @@
 package dev.peanuts.ingame;
 
-/** Cold adaptativo Phase 0 anti-flapping sequences, including the shape of the 2026-12-19 BOTW log. */
+/** Adaptive Cold Phase 0 anti-flapping sequences, including the shape of the 2026-12-19 BOTW log. */
 public final class ColdAdaptiveShadowJvmTest {
     private static int checks;
     private static long now;

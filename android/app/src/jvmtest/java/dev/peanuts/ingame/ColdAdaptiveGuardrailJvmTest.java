@@ -2,7 +2,7 @@ package dev.peanuts.ingame;
 
 import java.util.List;
 
-/** Cold adaptativo Phase 2 staging: SHED order, RECOVER undo/floor, HOT_HOLD, restore. */
+/** Adaptive Cold Phase 2 staging: SHED order, RECOVER undo/floor, HOT_HOLD, restore. */
 public final class ColdAdaptiveGuardrailJvmTest {
     private static int checks;
     private static void check(boolean ok, String what) { checks++; if (!ok) throw new AssertionError(what); }

@@ -17,7 +17,7 @@ final class ResScale {
     private static final String[] NAMES = {"0.5x", "0.75x", "1x (the game's own)", "1.25x", "1.5x", "2x"};
     private static final String[] SHORT = {"0.5x", "0.75x", "1x", "1.25x", "1.5x", "2x"};
     private static final String[] VALUE = {"0.5", "0.75", "1", "1.25", "1.5", "2"};   // DM_RES_SCALE's values
-    static final String NOTE = "The size the game's picture is drawn at. Above 1x is sharper and heavier, below 1x is lighter. From the next start.";
+    static final String NOTE = "1.0x recommended · Above sharper/warmer · Below lighter/cooler";
 
     private static int index(int quarters) {
         for (int i = 0; i < QUARTERS.length; i++) if (QUARTERS[i] == quarters) return i;
@@ -53,13 +53,12 @@ final class ResScale {
         String id = g.titleId;
         Ui.Setting s = new Ui.Setting(a, "🔍", "Resolution scale", v -> {
             String[] labels = new String[NAMES.length + 1];
-            labels[0] = "Default (Settings: " + SHORT[index(global(a))] + ")";
-            System.arraycopy(NAMES, 0, labels, 1, NAMES.length);
-            new dev.peanuts.ui.Sheet(a).setTitle("Resolution scale \u00b7 " + g.name).setSingleChoiceItems(labels, own(a, id) ? index(quarters(a, id)) + 1 : 0, (x, w) -> {
-                set(a, id, w == 0 ? null : QUARTERS[w - 1]);
-                x.dismiss();
-                done.run();
-            }).setNegativeButton("Cancel", null).show();
+            labels[0] = "Default";
+            System.arraycopy(SHORT, 0, labels, 1, SHORT.length);
+            NoviceDetail.slider(a, "Resolution scale · " + g.name, labels, own(a, id) ? index(quarters(a, id)) + 1 : 0,
+                    "Default", "2.0x", "Recommended: 1.0x", w -> set(a, id, w == 0 ? null : QUARTERS[w - 1]),
+                    new String[]{"Above 1.0x looks sharper but runs warmer.", "Below 1.0x is lighter and cooler, with a softer image.", "Start at 1.0x. Raise it only if your phone stays cool.", "Applies from the next game start."},
+                    "1.0x to start", done);
         }).value(SHORT[index(quarters(a, id))] + (own(a, id) ? "" : " (default)")).chevron(a);
         return s.note(NOTE);
     }
@@ -67,12 +66,10 @@ final class ResScale {
     /** Settings › Performance and picture */
     static Ui.Setting defaultRow(MainActivity a) {
         Ui.Setting[] s = new Ui.Setting[1];
-        s[0] = new Ui.Setting(a, "🔍", "Resolution scale", v -> new dev.peanuts.ui.Sheet(a).setTitle("Resolution scale")
-                .setSingleChoiceItems(NAMES, index(global(a)), (d, w) -> {
-                    global(a, QUARTERS[w]);
-                    s[0].value(NAMES[index(global(a))]);
-                    d.dismiss();
-                }).setNegativeButton("Cancel", null).show()).chevron(a);
+        s[0] = new Ui.Setting(a, "🔍", "Resolution scale", v -> NoviceDetail.slider(a, "Resolution scale", SHORT,
+                index(global(a)), "0.5x", "2.0x", "Recommended", w -> global(a, QUARTERS[w]),
+                new String[]{"Above 1.0x looks sharper but runs warmer.", "Below 1.0x is lighter and cooler, with a softer image.", "Start at 1.0x. Raise it only if your phone stays cool.", "Applies from the next game start."},
+                "1.0x to start", () -> s[0].value(NAMES[index(global(a))]))).chevron(a);
         return s[0].value(NAMES[index(global(a))]).note(NOTE);
     }
 }

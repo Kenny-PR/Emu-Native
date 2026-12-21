@@ -1,4 +1,4 @@
-"""Cold adaptativo Phase 0: schema 2 + shadow log only, no behaviour change."""
+"""Adaptive Cold Phase 0: schema 2 + shadow log only, no behaviour change."""
 import shutil
 import subprocess
 import tempfile
@@ -15,10 +15,10 @@ class ColdAdaptivePhase0(unittest.TestCase):
     def test_switch_registries_default_off(self):
         prefs = (NX / 'Prefs.java').read_text(encoding='utf-8')
         self.assertIn('getBoolean("cold_adaptive_shadow", false)', prefs)
-        self.assertIn('"Cold adaptativo (test)"', (NX / 'MainActivity.java').read_text(encoding='utf-8'))
-        self.assertIn('r("Cold adaptativo (test)", "temp")',
+        self.assertIn('"Adaptive Cold"', (NX / 'MainActivity.java').read_text(encoding='utf-8'))
+        self.assertIn('r("Adaptive Cold", "temp")',
                       (PEANUTS / 'ui/SettingsSections.java').read_text(encoding='utf-8'))
-        self.assertIn('put(m, "Cold adaptativo (test)"',
+        self.assertIn('put(m, "Adaptive Cold"',
                       (PEANUTS / 'ui/SettingsHelp.java').read_text(encoding='utf-8'))
 
     def test_schema2_fields_and_files(self):
