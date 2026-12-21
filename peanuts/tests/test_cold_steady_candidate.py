@@ -44,5 +44,5 @@ class ColdSteadyCandidate(unittest.TestCase):
         self.assertIn('DM_STEADY_CLOCKS', env)
         self.assertIn('Cold phone mode sends 0', env)
         self.assertIn('DM_STEADY_CLOCKS', read(REPO/'peanuts-docs/reference/advanced_settings.tsv'))
-        self.assertIn('steady lower-clock hints', read(UI/'SettingsHelp.java'))
+        self.assertIn('Heat protections turn on automatically', read(UI/'SettingsHelp.java'))
 if __name__ == '__main__': unittest.main()
