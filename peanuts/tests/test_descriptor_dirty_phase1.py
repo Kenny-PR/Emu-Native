@@ -50,9 +50,14 @@ class DescriptorDirtyPhase1(unittest.TestCase):
         self.assertIn('"DM_DESC_DIRTY"', read(VK / 'vka_ctl.c'))   # live rollback/A-B
 
     def test_named_test_artifact(self):
+        # The workflow cannot be pushed through the connector, so this branch is built by
+        # workflow_dispatch; the naming step already names any non-official branch's
+        # artifact/APK after the branch (emunative-descriptor-dirty-phase1-test).
         wf = read(REPO / '.github/workflows/emunative-apk.yml')
-        self.assertIn('branches: [emunative-rebrand, descriptor-dirty-phase1-test]', wf)
-        self.assertIn('emunative-${{ github.ref_name }}.apk', wf)   # artifact/APK: emunative-descriptor-dirty-phase1-test
+        self.assertIn('workflow_dispatch:', wf)
+        self.assertIn('if [ "${{ github.ref_name }}" = "emunative-rebrand" ]', wf)
+        self.assertIn('emunative-${{ github.ref_name }}.apk', wf)
+        self.assertIn('name=emunative-${{ github.ref_name }}', wf)
 
     def test_unit_test_registered(self):
         self.assertTrue((REPO / 'dm/host/tests/t_android_descdirty.c').exists())
