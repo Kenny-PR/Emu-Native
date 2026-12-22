@@ -264,6 +264,13 @@ final class Prefs {
      *  Phase 0 name so the test switch stays as the player left it. */
     static boolean coldAdaptiveShadow(Context c) { return of(c).getBoolean("cold_adaptive_shadow", false); }
     static void coldAdaptiveShadow(Context c, boolean on) { of(c).edit().putBoolean("cold_adaptive_shadow", on).commit(); }
+    /** Descriptor dirty Phase 1 (Settings > Graphics > Performance, global only, EMU NATIVE test): reuse the previous
+     *  draw's resolved descriptor for pure bindings only (c1, static support, combined/sampled/sampler whose memo
+     *  still validates), push path only, same context; everything else resolves fresh and push_same still compares
+     *  every write (DM_DESC_DIRTY=1, vka_descdirty.h). Off by default; off is exactly as before. A DM_DESC_DIRTY=0
+     *  line in env.txt/Extra environment comes later and wins (the rollback). */
+    static boolean descriptorDirty(Context c) { return of(c).getBoolean("descriptor_dirty", false); }
+    static void descriptorDirty(Context c, boolean on) { of(c).edit().putBoolean("descriptor_dirty", on).commit(); }
     /** Gentle shader preparation (DM_PREWARM_THROTTLE, Settings › Graphics › Performance, global only): while the phone is hot, the ahead-of-time
      *  shader threads rest between compiles (longer at critical, a shorter rest while charging and warm), so preparing a game
      *  does not push a hot phone hotter; a pipeline a draw waits for is never rested (vka_pso.c pw_throttle_rest). On by default */

@@ -5092,10 +5092,10 @@ int vka_tex_id_pending(int id) {
 // FILTER_LINEAR for ordinary non-comparison sampling (04553/04770), or FILTER_MINMAX for min/max reduction (09598/09599). Comparison filtering is independent.
 // Unpaired samplers, including the separate bindless pool, retain their guest state. One sampler ID can still filter other views in the very same draw.
 _Static_assert(VKSF_LINEAR == VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT && VKSF_MINMAX == VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_MINMAX_BIT, "vka_sampfilter.h feature bits");
+static struct { int id; uint32_t ver; VkFormat fmt; VkSampler s; } g_samp_memo[2048];   // PEANUTS(upstream-candidate); at file scope for vka_samp_memo_valid below (EMU NATIVE descriptor dirty test)
 VkSampler vka_samp_id_rec(int id, VkFormat fmt) {
     if (id <= 0 || id >= 4096 * 8) return VK_NULL_HANDLE;   // PEANUTS(upstream-candidate): 32,768 sampler IDs, every pool's span (bindless_init_once)
-    static struct { int id; uint32_t ver; VkFormat fmt; VkSampler s; } memo[2048];   // PEANUTS(upstream-candidate)
-    typeof(memo[0]) *m = &memo[((unsigned)id + 31u * (unsigned)fmt) & 2047];   // PEANUTS(upstream-candidate)
+    typeof(g_samp_memo[0]) *m = &g_samp_memo[((unsigned)id + 31u * (unsigned)fmt) & 2047];   // PEANUTS(upstream-candidate)
     int use_memo = g_sver && VKA_ENV("DM_VK_TEX_MEMO", 1);
     uint32_t ver = use_memo ? atomic_load_explicit(&g_sver[id], memory_order_acquire) : 0;
     if (use_memo && m->id == id && m->ver == ver && m->fmt == fmt && m->s) return m->s;
@@ -5150,6 +5150,37 @@ int vka_tex_img_samp_rec(int tid, int sid, VkCommandBuffer cb, uint8_t dim, uint
     }
     *out_v = v; *out_s = s;
     return 1;
+}
+// EMU NATIVE descriptor dirty Phase 1 test (DM_DESC_DIRTY, vka_descdirty.h): whether the recording thread's memo
+// still holds exactly this descriptor, by the same checks a memo hit makes above (registration versions, image
+// epoch, mapping stamp, not a target of the open pass), without resolving anything fresh. 1 = a fresh resolution
+// would take the memo hit and give the same view/sampler, so the previous draw's descriptor may be reused; the
+// image's last frame/fence are stamped as a hit stamps them. 0 = resolve fresh, as today.
+int vka_tex_img_samp_memo_valid(int tid, int sid, uint8_t dim, VkImageView v, VkSampler s, uint64_t frame, uint64_t fence) {
+    if (!v || !s || tid <= 0 || tid >= (1 << 20) || sid < 0 || sid >= 4096 * 8) return 0;
+    if (g_tisbuf && atomic_load_explicit(&g_tisbuf[tid], memory_order_acquire)) return 0;
+    if (!g_tver || !g_sver || !VKA_ENV("DM_VK_TEX_MEMO", 1)) return 0;
+    const ismemo *m = &g_ism[(((unsigned)tid * 131u) ^ ((unsigned)sid * 17u) ^ (unsigned)dim) & 4095];
+    if (m->tid != tid || m->sid != sid || m->dim != dim || m->v != v || m->s != s || !m->im) return 0;
+    if (m->tver != atomic_load_explicit(&g_tver[tid], memory_order_acquire)) return 0;
+    if (sid && m->sver != atomic_load_explicit(&g_sver[sid], memory_order_acquire)) return 0;
+    if (m->gen != atomic_load_explicit(&g_tgen, memory_order_acquire)) return 0;
+    if (!vksm_stamp_valid(g_tmap_gen, m->stamp) || in_fb(m->im)) return 0;
+    if (m->im->last_frame != frame) m->im->last_frame = frame;
+    if (m->im->last_fence != fence) m->im->last_fence = fence;
+    return 1;
+}
+int vka_tex_view_memo_valid(int tid, uint8_t dim, VkImageView v, uint64_t frame, uint64_t fence) {
+    if (!v || tid <= 0 || tid >= (1 << 20) || !VKA_ENV("DM_VK_TEX_MEMO", 1)) return 0;
+    const vmemo *m = vm_slot(tid, dim);
+    if (m->v != v || !vm_hit(m, tid, dim)) return 0;
+    if (m->im) { if (m->im->last_frame != frame) m->im->last_frame = frame; if (m->im->last_fence != fence) m->im->last_fence = fence; }
+    return 1;
+}
+int vka_samp_memo_valid(int sid, VkSampler s) {   // a separate sampler's memo (view format UNDEFINED, as stage_writes resolves it)
+    if (!s || sid <= 0 || sid >= 4096 * 8 || !g_sver || !VKA_ENV("DM_VK_TEX_MEMO", 1)) return 0;
+    const typeof(g_samp_memo[0]) *m = &g_samp_memo[((unsigned)sid + 31u * (unsigned)VK_FORMAT_UNDEFINED) & 2047];
+    return m->id == sid && m->fmt == VK_FORMAT_UNDEFINED && m->s == s && m->ver == atomic_load_explicit(&g_sver[sid], memory_order_acquire);
 }
 // PEANUTS end
 // PEANUTS: DM_VK_TEX_PEEK: the registered sampler's wrap modes (NVN enums: 0 clamp 1 repeat 2 mirror clamp 3 mirror clamp to edge 4 mirror clamp to border 5 clamp to border 6 mirrored repeat

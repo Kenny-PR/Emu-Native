@@ -65,6 +65,7 @@ public final class SettingsHelp {
         put(m, "EmuFlow ghosting", "Reduces the double image around moving objects when frame generation is on. Recommended: On.", "On");
         put(m, "Gentle shader preparation", "While a game prepares its graphics, this takes short rests if the phone is hot. Preparation may take a little longer; playing is never slowed. Recommended: On.", "On");
         put(m, "Frame pacing", "Shows generated frames evenly, so motion looks steady instead of jerky. Cold phone mode turns this on automatically.", "Off");
+        put(m, "Descriptor dirty (test)", "Test only. Reuses unchanged graphics bindings from the previous draw to save a little CPU work. If you see wrong textures or crashes, turn it Off. Recommended: Off.", "Off");
         put(m, "Frame generation", "Creates extra frames between the game's own frames, so motion looks smoother. Controls may feel a little slower. EmuFlow is built in; Lossless needs Lossless.dll. Quality MAX is cleaner with less ghosting, but warmer.", "Off");
         put(m, "Use fast cores", "Runs the game's heaviest work on the processor's fast cores. It can help speed, but the phone can get warmer. Recommended: Off for cooler play.", "Off");
         put(m, "Overlay", "Shows the frame rate and other values over the game. Tap the row to pick what it shows.", "On");

@@ -578,6 +578,9 @@ int vka_tex_id_class_rec(int id);                   // the same, memoized for th
 VkSampler vka_samp_id_rec(int id, VkFormat view_fmt);   // PEANUTS: direct combined sampler for this view; UNDEFINED = separate sampler; NULL = not registered
 VkSampler vka_samp_default(void);                   // the sampler an unbound sampler slot reads with (nearest, clamp to edge)
 int vka_tex_img_samp_rec(int tid, int sid, VkCommandBuffer cb, uint8_t dim, uint64_t frame, uint64_t fence, VkImageView *out_v, VkSampler *out_s);   // PEANUTS: combined image+sampler descriptor memo for recording thread
+int vka_tex_img_samp_memo_valid(int tid, int sid, uint8_t dim, VkImageView v, VkSampler s, uint64_t frame, uint64_t fence);   // EMU NATIVE descriptor dirty test: the memo still holds exactly this combined descriptor (vka_tex.c)
+int vka_tex_view_memo_valid(int tid, uint8_t dim, VkImageView v, uint64_t frame, uint64_t fence);   // EMU NATIVE descriptor dirty test: the view memo still holds exactly this view
+int vka_samp_memo_valid(int sid, VkSampler s);   // EMU NATIVE descriptor dirty test: the separate-sampler memo still holds exactly this sampler
 
 // ---------- Shaders (vka_shader.c) ----------
 // The game's Vulkan shader library, <pack>/shaders/v-<DMSH_VK_CHAIN>/dmsh_vk.lib (DM_VK_SHLIB overrides the path), loaded at the first program the replay resolves.

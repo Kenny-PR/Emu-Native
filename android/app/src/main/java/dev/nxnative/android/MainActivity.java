@@ -54,7 +54,7 @@ public final class MainActivity extends Activity {
     private LinearLayout gameBox;   // the game cards (refresh)
     private BananaBackgroundView bananas;   // the drifting bananas behind the screen
     private TextView poppedText;   // Settings › About: "Bananas Popped: n" (null when Settings is not shown)
-    private Ui.Setting overlayRow, resRow, capRow, modeRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow, budgetRow, thermalRow, adaptiveRow, pacingRow, coldRow, adaptiveColdRow, ghostRow, gentleRow, fastRow, consoleRow, scaleRow;
+    private Ui.Setting overlayRow, resRow, capRow, modeRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow, budgetRow, thermalRow, adaptiveRow, pacingRow, coldRow, adaptiveColdRow, descDirtyRow, ghostRow, gentleRow, fastRow, consoleRow, scaleRow;
     private boolean resumed, settingsPage;
     private boolean advancedOpen;   // the Advanced page (AdvancedPage) is open over Settings or a game's page
     private String advancedTitleId, advancedName;   // its game (null: Settings' page for every game)
@@ -460,6 +460,9 @@ public final class MainActivity extends Activity {
         adaptiveColdRow = noviceToggle("🧊", "Adaptive Cold", "Extra heat protection with Cold", Prefs.coldAdaptiveShadow(this),
                 on -> Prefs.coldAdaptiveShadow(this, on), new String[]{"If your phone stays hot, it lowers resolution a little.", "If heat continues, it switches EmuFlow Quality MAX back to Cold.", "If the game starts stuttering, it undoes those changes.", "It never changes your frame-rate cap, Power budget, or GPU driver.", "Your settings are restored when you pause or leave the game."}, "try it On if your phone still gets hot with Cold");
         perf.addView(adaptiveColdRow.view);
+        descDirtyRow = noviceToggle("🧪", "Descriptor dirty (test)", "Test: reuse unchanged graphics bindings", Prefs.descriptorDirty(this),
+                on -> Prefs.descriptorDirty(this, on), new String[]{"Test only. It reuses unchanged graphics bindings from the previous draw.", "That saves a little CPU work each draw.", "If you see wrong textures or crashes, turn it Off.", "Changes apply on the next game start."}, "Off");
+        perf.addView(descDirtyRow.view);
         budgetRow = new Ui.Setting(this, "⚡", "Power budget", v -> PowerBudgetSlider.dialog(this, "", Prefs.powerBudget(this), null, true,
                 w -> Prefs.powerBudget(this, w), this::refreshSettings)).chevron(this);
         perf.addView(budgetRow.view);
@@ -597,7 +600,7 @@ public final class MainActivity extends Activity {
                 title.equals("Adaptive Cold") ? "Extra heat protection with Cold phone mode" : title,
                 title.equals("Thermal cap") ? Prefs.thermalCap(this) : title.equals("Adaptive resolution") ? Prefs.adaptiveRes(this)
                 : title.equals("Frame pacing") ? Prefs.framePacing(this) : title.equals("Cold phone mode") ? Prefs.coldPhone(this)
-                : title.equals("Adaptive Cold") ? Prefs.coldAdaptiveShadow(this) : title.equals("EmuFlow ghosting") ? Prefs.fgGhost(this)
+                : title.equals("Adaptive Cold") ? Prefs.coldAdaptiveShadow(this) : title.equals("Descriptor dirty (test)") ? Prefs.descriptorDirty(this) : title.equals("EmuFlow ghosting") ? Prefs.fgGhost(this)
                 : title.equals("Gentle shader preparation") ? Prefs.gentlePrewarm(this) : Prefs.pinThreads(this),
                 set, lines, recommended, this::refreshSettings)).chevron(this);
         row[0].value((on ? "On" : "Off") + " · " + shortText);
@@ -626,6 +629,7 @@ public final class MainActivity extends Activity {
         pacingRow.value((Prefs.framePacing(this) ? "On" : "Off") + " · Shows generated frames evenly for steady motion");
         coldRow.value((Prefs.coldPhone(this) ? "On" : "Off") + " · 30 fps + frame generation. Cooler, smoother");
         adaptiveColdRow.value((Prefs.coldAdaptiveShadow(this) ? "On" : "Off") + " · Extra heat protection with Cold");
+        descDirtyRow.value((Prefs.descriptorDirty(this) ? "On" : "Off") + " · Test: reuse unchanged graphics bindings");
         ghostRow.value((Prefs.fgGhost(this) ? "On" : "Off") + " · Reduces double image around moving objects");
         gentleRow.value((Prefs.gentlePrewarm(this) ? "On" : "Off") + " · Rests while preparing graphics if hot");
         fastRow.value((Prefs.pinThreads(this) ? "On" : "Off") + " · Faster work on fast cores. Can get warmer");

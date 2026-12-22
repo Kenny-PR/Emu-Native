@@ -56,6 +56,7 @@ public final class SettingsSearchJvmTest {
         eq("[]", find("nothing like this"));
         eq("[Controllers]", find("RUMBLE controller"));   // rumble lives on the Controllers page
         eq("[Controllers]", find("button mapping"));
+        eq("[Descriptor dirty (test)]", find("descriptor"));   // EMU NATIVE descriptor dirty test row (Graphics > Performance)
 
         System.out.println("ok " + n);
     }

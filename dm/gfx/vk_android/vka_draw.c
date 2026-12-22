@@ -22,6 +22,7 @@ static void fbl_pass_begin(void);   // PEANUTS: feedback loops (below, beside DY
 #include "vka_tbuf.h"   // PEANUTS: how a texel buffer is read: in place, through the CPU's copy or through a copy the GPU makes (tbuf_view)
 #include "../nvn/nvn_dirty.h"   // PEANUTS: static texel buffers (tbuf_static): the CPU's writes as the dirty tracker sees them
 #include "vka_wbfollow.h"
+#include "vka_descdirty.h"   // EMU NATIVE: descriptor dirty Phase 1 test (DM_DESC_DIRTY, off by default)
 #include "vka_bindprog.h"   // PEANUTS: the stages a BindProgram record replaces (vka_state_op)
 #include "vka_csalias.h"   // PEANUTS: cross-format compute storage image aliasing
 #include "vka_dloop.h"   // PEANUTS: depth feedback loop keep-pass decision
@@ -38,6 +39,7 @@ static void fbl_pass_begin(void);   // PEANUTS: feedback loops (below, beside DY
 
 static VkCommandBuffer g_cb; static unsigned g_slot; static int g_prof, g_dyn_filter = 1, g_pass_keep = 1, g_vb_filter = 1;   // g_prof: this draw is timed (vka_draw)
 static int g_prof_all, g_prof_every;   // DM_VK_PROF: every draw timed; the pace line's sample (DM_VK_PACE_PROF): one draw in g_prof_every
+static int g_desc_dirty;   // EMU NATIVE: DM_DESC_DIRTY (Settings > Graphics > Performance "Descriptor dirty (test)"), read each submission; off = exactly as before
 static int g_vin_skip = 1;             // DM_VK_VIN_SKIP (vin_build_kept)
 static int g_inst_on;   // DM_VK_INSTANCE (the instanced runs below)
 static int g_vattr_clear = 1;   // DM_VK_VATTR_CLEAR: a BindVertexAttribState replaces the whole attribute state, as the Metal backend does (S.nattr = b->n);
@@ -209,6 +211,7 @@ void vka_draw_sub_begin(VkCommandBuffer cb, unsigned slot) {
     if ((g_tbs_on = VKA_ENV("DM_VK_TBUF_STATIC", 1) != 0)) g_tbs_sub++;   // PEANUTS: static texel buffers look at each range once a submission (tbuf_static); live, from this submission
     g_prof_all = VKA_ENV("DM_VK_PROF", 0) != 0; g_prof = g_prof_all; g_prof_every = VKA_ENV("DM_VK_PACE_LOG", 5000) > 0 ? VKA_ENV("DM_VK_PACE_PROF", 16) : 0; g_dyn_filter = VKA_ENV("DM_VK_DYN_FILTER", !V.qcom_old); g_pass_keep = VKA_ENV("DM_VK_PASS_KEEP", 1); g_vb_filter = VKA_ENV("DM_VK_VB_FILTER", 1); g_inst_on = VKA_ENV("DM_VK_INSTANCE", 0);   // live: from this submission; PEANUTS(upstream-candidate): !V.qcom_old
     g_vin_skip = VKA_ENV("DM_VK_VIN_SKIP", 1);
+    g_desc_dirty = VKA_ENV("DM_DESC_DIRTY", 0) != 0;   // EMU NATIVE descriptor dirty test: live from this submission (env.txt DM_DESC_DIRTY=0 is the rollback)
     g_vattr_clear = VKA_ENV("DM_VK_VATTR_CLEAR", 1);
     for (int i = 0; i < g_ndp[g_slot]; i++) vk.vkResetDescriptorPool(V.dev, g_dp[g_slot][i], 0);   // the slot's last submission is done (mtl_sub_begin waited for it)
     g_cur_dp[g_slot] = 0;
@@ -1951,6 +1954,52 @@ static int csa_find(uint16_t binding, uint16_t elem, VkImageView *v, VkFormat *f
     return 0;
 }
 // PEANUTS end
+// EMU NATIVE descriptor dirty Phase 1 test (DM_DESC_DIRTY, vka_descdirty.h): the previous successful bind_sets of
+// each bind point, snapshotted in stage_writes' own walk (no extra walk) and reused write by write at the same
+// index only when the whole context matches and the binding is pure (c1, static support, combined/sampled/sampler
+// with its memo still valid). Everything else resolves fresh in the same order; sets_push/push_same then compare
+// every write as today (double protection). Off, dry, non-push or past VKDD_MAX: no snapshot is kept or read.
+typedef struct { int valid; vkdd_ctx ctx; vkdd_tuple t[VKDD_MAX]; VkDescriptorBufferInfo bi[VKDD_MAX]; VkDescriptorImageInfo ii[VKDD_MAX]; } dd_snap;
+static dd_snap g_dd_prev[2], g_dd_next;
+static vkdd_counters g_dd_cnt;
+static int g_dd_active, g_dd_reuse, g_dd_bp;   // this bind_sets snapshots (and may reuse), its context matched, its bind point index
+static void dd_invalidate(int bp) { g_dd_prev[bp].valid = 0; }
+static void dd_invalidate_all(void) { g_dd_prev[0].valid = g_dd_prev[1].valid = 0; }
+static void dd_tuple(vkdd_tuple *t, int st, const vka_res *r, int pure) {
+    *t = (vkdd_tuple){r->what, r->desc, r->flags, r->dim, (uint8_t)st, (uint8_t)pure, r->binding, r->elem, r->bank, r->tid, r->sid, r->addr, r->size};
+}
+// Stage write k of this draw for the next snapshot. A pure verdict is dropped for a write/store or dynamic-array
+// binding and for a null descriptor, whatever the resolving branch said.
+static void dd_stage(uint32_t k, int st, const vka_res *r, int pure, const VkDescriptorBufferInfo *bi, const VkDescriptorImageInfo *ii) {
+    if (k >= VKDD_MAX) return;
+    if (r->flags & (DMSH_VK_BF_RW | DMSH_VK_BF_ATOMIC | VKA_RF_DYN)) pure = VKDD_NONE;
+    if ((pure == VKDD_C1 || pure == VKDD_SUPPORT) && !bi->buffer) pure = VKDD_NONE;
+    if ((pure == VKDD_COMBINED || pure == VKDD_SAMPLED || pure == VKDD_SAMPLER) && (!ii->imageView && pure != VKDD_SAMPLER)) pure = VKDD_NONE;
+    if ((pure == VKDD_COMBINED || pure == VKDD_SAMPLER) && !ii->sampler) pure = VKDD_NONE;
+    dd_tuple(&g_dd_next.t[k], st, r, pure);
+    if (pure == VKDD_C1 || pure == VKDD_SUPPORT) g_dd_next.bi[k] = *bi;
+    else if (pure != VKDD_NONE) g_dd_next.ii[k] = *ii;
+}
+// Whether the snapshot's pure descriptor is still exactly what resolving this binding now would give
+static int dd_reuse_ok(const vka_dstate *d, int st, const vka_shader *sh, const vka_res *r, int pure,
+                       const VkDescriptorBufferInfo *bi, const VkDescriptorImageInfo *ii) {
+    switch (pure) {
+    case VKDD_C1:   // the same shader (context): its own c1 span, unchanged
+        return sh->c1_len && bi->buffer == sh->c1.buf && bi->offset == sh->c1.off && bi->range == ((sh->c1_len + 15) & ~(VkDeviceSize)15);
+    case VKDD_SUPPORT:   // the static support buffer only: no resolution scale, and no alpha test now either
+        return !vka_rs_on() && bi->buffer == g_support.buf && bi->offset == g_support.off && bi->range == VKA_SUPPORT_SIZE
+            && !(st == 1 && (sh->e->flags & DMSH_VK_F_ALPHA_TEST) && d->color.alpha_func && d->color.alpha_func != NVN_ALPHA_FUNC_ALWAYS);
+    case VKDD_COMBINED:
+        return ii->imageLayout == VK_IMAGE_LAYOUT_GENERAL && !g_rtl_pass && !tex_peek_any()
+            && vka_tex_img_samp_memo_valid(r->tid, r->sid, r->dim, ii->imageView, ii->sampler, g_bs_frame, g_bs_fence);
+    case VKDD_SAMPLED:
+        return ii->imageLayout == VK_IMAGE_LAYOUT_GENERAL && !g_rtl_pass && !tex_peek_any()
+            && vka_tex_view_memo_valid(r->tid, r->dim, ii->imageView, g_bs_frame, g_bs_fence);
+    case VKDD_SAMPLER:
+        return vka_samp_memo_valid(r->sid, ii->sampler);
+    default: return 0;
+    }
+}
 static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const vka_res *r, int n, int pool, c0_at *c0) {
     int tbuf_gw = vka_tex_gw_tbuf_pending(0, UINT64_MAX);   // PEANUTS(upstream-candidate)
     for (int i = 0; i < n; i++) {
@@ -1959,7 +2008,25 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
         VkWriteDescriptorSet *w = &g_w.w[k]; VkDescriptorBufferInfo *bi = &g_w.bi[k]; VkDescriptorImageInfo *ii = &g_w.ii[k];
         g_w.ad[k] = r[i].what == VKA_R_BUF ? r[i].addr : 0; g_w.dim[k] = r[i].dim;
         *w = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = r[i].binding, .dstArrayElement = r[i].elem, .descriptorCount = 1, .descriptorType = (VkDescriptorType)r[i].desc};
-        int ok = 1;
+        int ok = 1, dd_pure = VKDD_NONE;   // EMU NATIVE descriptor dirty test: how pure this write's resolution was (dd_stage)
+        if (g_dd_active) {   // reuse the previous draw's descriptor at this index when it is pure, the same tuple, and still valid
+            vkdd_tuple cur; dd_tuple(&cur, st, &r[i], VKDD_NONE);
+            int cls = VKDD_EXCLUDED;
+            if (g_dd_reuse && k < (uint32_t)g_dd_prev[g_dd_bp].ctx.total) {
+                const vkdd_tuple *p = &g_dd_prev[g_dd_bp].t[k];
+                if (p->pure != VKDD_NONE && vkdd_tuple_eq(p, &cur))
+                    cls = vkdd_classify(p->pure, 1, dd_reuse_ok(d, st, sh, &r[i], p->pure, &g_dd_prev[g_dd_bp].bi[k], &g_dd_prev[g_dd_bp].ii[k]));
+            }
+            vkdd_count(&g_dd_cnt, cls);
+            if (cls == VKDD_REUSED) {
+                int pure = g_dd_prev[g_dd_bp].t[k].pure;
+                if (pure == VKDD_C1 || pure == VKDD_SUPPORT) { *bi = g_dd_prev[g_dd_bp].bi[k]; w->pBufferInfo = bi; }
+                else { *ii = g_dd_prev[g_dd_bp].ii[k]; w->pImageInfo = ii; }
+                dd_stage(k, st, &r[i], pure, bi, ii);
+                g_w.n++;
+                continue;
+            }
+        }
         switch (r[i].desc) {
         case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER: case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER: {
             int storage = r[i].desc == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
@@ -1986,7 +2053,7 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
                 if (ok && !storage) ub_peek_note(sh->key, st, &r[i]);
                 if (ok) sb_watch_use(sh->key, st, &r[i], storage, bi);
                 break;
-            case VKA_R_C1: if (sh->c1_len) *bi = (VkDescriptorBufferInfo){sh->c1.buf, sh->c1.off, (sh->c1_len + 15) & ~(VkDeviceSize)15}; else ok = 0; break;
+            case VKA_R_C1: if (sh->c1_len) { *bi = (VkDescriptorBufferInfo){sh->c1.buf, sh->c1.off, (sh->c1_len + 15) & ~(VkDeviceSize)15}; dd_pure = VKDD_C1; } else ok = 0; break;   // EMU NATIVE descriptor dirty test: pure
             case VKA_R_SUPPORT:
                 if (vka_rs_on() && rs_support(d, st, sh, bi)) break;   // PEANUTS: with the resolution scale in it (above)
                 if (st == 1 && (sh->e->flags & DMSH_VK_F_ALPHA_TEST) && d->color.alpha_func && d->color.alpha_func != NVN_ALPHA_FUNC_ALWAYS) {   // word 0: the alpha test's reference
@@ -1996,7 +2063,7 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
                            memcpy(s.ptr, g_support.ptr, VKA_SUPPORT_SIZE); memcpy(s.ptr, &d->alpha_ref, 4);
                            g_sm_ref.valid = 1; memcpy(&g_sm_ref.ref, &d->alpha_ref, 4); g_sm_ref.s = s; }
                     *bi = (VkDescriptorBufferInfo){s.buf, s.off, VKA_SUPPORT_SIZE};
-                } else *bi = (VkDescriptorBufferInfo){g_support.buf, g_support.off, VKA_SUPPORT_SIZE};
+                } else { *bi = (VkDescriptorBufferInfo){g_support.buf, g_support.off, VKA_SUPPORT_SIZE}; if (!vka_rs_on()) dd_pure = VKDD_SUPPORT; }   // EMU NATIVE descriptor dirty test: the static support buffer is pure only with no alpha test (this branch) and no resolution scale
                 break;
             case VKA_R_DRV: { uint64_t td_ = g_prof ? cntvct() : 0;
                 if (!drv_seg(d, st, r[i].bank, pool, bi, c0)) return 0;
@@ -2017,12 +2084,13 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
             if (r[i].desc == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER && (r[i].what == VKA_R_TEX || r[i].what == VKA_R_IMG) && r[i].tid > 0 && !g_rtl_pass && !tex_peek_any()
                 && vka_tex_img_samp_rec(r[i].tid, r[i].sid, g_cb, r[i].dim, g_bs_frame, g_bs_fence, &v, &s)) {
                 if (g_class_nlog < 64) class_note(sh, st, &r[i], r[i].tid, 0);
+                dd_pure = VKDD_COMBINED;   // EMU NATIVE descriptor dirty test: a memo hit with a view and a sampler is pure (dd_stage drops nulls)
                 *ii = (VkDescriptorImageInfo){s, v, lay};
                 w->pImageInfo = ii; if (g_prof) { g_ps[4] += cntvct() - ti_; g_ps[5]++; }
                 break;
             }
             // PEANUTS end
-            VkFormat fmt = VK_FORMAT_UNDEFINED; int sid = r[i].sid;   // PEANUTS: choose the sampler for the final view (including class retypes), not the texture ID's format
+            VkFormat fmt = VK_FORMAT_UNDEFINED; int sid = r[i].sid, dd_plain = 0;   // PEANUTS: choose the sampler for the final view (including class retypes), not the texture ID's format; EMU NATIVE descriptor dirty test: dd_plain, a sampled image's plain view below
             if (r[i].desc != VK_DESCRIPTOR_TYPE_SAMPLER) {
                 int tid = r[i].what == VKA_R_TEX || r[i].what == VKA_R_IMG ? r[i].tid : 0;
                 // PEANUTS begin: a buffer texture read as an image is this fork's row image, by the texture's ID as any other texture's (below), and upstream's copy on the
@@ -2039,7 +2107,8 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
                 // PEANUTS end
                 else if (tid && storage && sh->idecl_views && vkid_find(&sh->idecl, r[i].binding) && !idecl_floatized(&r[i], vkid_find(&sh->idecl, r[i].binding)) && ((v = vka_tex_id_view_decl(tid, g_cb, r[i].dim, wbf_view_of_binding(storage, r[i].flags, DMSH_VK_BF_RW), (VkFormat)vkid_find(&sh->idecl, r[i].binding), &fmt))
                          || (idecl_fallback(sh, r[i].binding, tid, (VkFormat)vkid_find(&sh->idecl, r[i].binding)), 0))) {}   // PEANUTS: in the format the shader declares (vka_imgdecl.h); no such view: the texture's own view below
-                else if (tid) v = vka_tex_id_view_samp_rec(tid, storage ? 0 : r[i].sid, g_cb, r[i].dim, wbf_view_of_binding(storage, r[i].flags, DMSH_VK_BF_RW), &fmt);   // (a shader image only read: not a GPU write)   // PEANUTS(upstream-candidate): with the binding's sampler (vka_tex.c fb_view_levels); PEANUTS: report the final view format
+                else if (tid) { v = vka_tex_id_view_samp_rec(tid, storage ? 0 : r[i].sid, g_cb, r[i].dim, wbf_view_of_binding(storage, r[i].flags, DMSH_VK_BF_RW), &fmt);   // (a shader image only read: not a GPU write)   // PEANUTS(upstream-candidate): with the binding's sampler (vka_tex.c fb_view_levels); PEANUTS: report the final view format
+                    if (r[i].desc == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE && v) dd_plain = 1; }   // EMU NATIVE descriptor dirty test: not the buffer-texture copy, cross-format alias or declared-format view above
                 if (tid && v) class_note(sh, st, &r[i], tid, storage);
                 if (tid) tex_peek(sh->key, st, &r[i], v, storage);
                 if (tid && g_rtl_pass && rtl_room()) {   // PEANUTS: DM_VK_RT_LOG: each draw's textures, in order with its draw lines (the tex peek line is logged once per texture)
@@ -2058,9 +2127,11 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
                 if (!v) sid = 0;   // PEANUTS: a zero placeholder (here or in set_no_nulls) uses nearest/clamp, not the guest's filters or border color
                 if (!v && !V.null_desc) v = placeholder(r[i].dim, storage);
                 if (!v && !V.null_desc) { VRED_ONCE("an unbound image of shape %#x and no null descriptors: the draw is skipped", r[i].dim); g_skip_dev[VKS_FEATURE]++; return 0; }
+                if (dd_plain && !g_rtl_pass && !tex_peek_any()) dd_pure = VKDD_SAMPLED;   // EMU NATIVE descriptor dirty test: pure while its view memo validates
             }
             if (r[i].desc == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER || r[i].desc == VK_DESCRIPTOR_TYPE_SAMPLER) {
                 s = sid ? vka_samp_id_rec(sid, fmt) : VK_NULL_HANDLE;   // PEANUTS: a separate sampler has no associated view (fmt remains UNDEFINED)
+                if (r[i].desc == VK_DESCRIPTOR_TYPE_SAMPLER && sid && s) dd_pure = VKDD_SAMPLER;   // EMU NATIVE descriptor dirty test: a registered sampler, not the default
                 if (!s) s = vka_samp_default();
             }
             *ii = (VkDescriptorImageInfo){s, v, lay};
@@ -2079,6 +2150,7 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
             break; }
         default: VRED_ONCE("descriptor type %u in a binding record", r[i].desc); return 0;
         }
+        if (g_dd_active) dd_stage(k, st, &r[i], dd_pure, bi, ii);   // EMU NATIVE descriptor dirty test: snapshot in the same walk
         g_w.n++;
     }
     return 1;
@@ -2277,6 +2349,7 @@ static int sets_push(const vka_layout *lay, VkPipelineBindPoint bp, int any_pool
                      else if (ps == 2) vk.vkCmdPushDescriptorSetKHR(g_cb, bp, lay->layout, 0, g_dwn, g_dw); }
     else {
         g_pd[bp == VK_PIPELINE_BIND_POINT_COMPUTE].n = 0;   // set 0 bound as a set: the last push is no longer what the draws see
+        dd_invalidate(bp == VK_PIPELINE_BIND_POINT_COMPUTE);   // EMU NATIVE descriptor dirty test: a non-push set breaks the previous-draw chain
         VkDescriptorSet set = set_alloc(lay->set0); if (!set) return 0;
         for (uint32_t i = 0; i < g_w.n; i++) g_w.w[i].dstSet = set;
         set_no_nulls();
@@ -2296,20 +2369,46 @@ static int bind_sets(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], cons
     uint64_t vka_frame(void);   // PEANUTS
     g_w.n = 0; g_bs_frame = vka_frame(); g_bs_fence = vka_fence_last();   // PEANUTS
     int any_pool = 0;
+    // EMU NATIVE descriptor dirty test: snapshot/reuse only on the push path of a non-dry draw, in the same context
+    // as the previous successful bind_sets of this bind point (vka_descdirty.h vkdd_ctx). Off: none of this runs.
+    int bp_i = bp == VK_PIPELINE_BIND_POINT_COMPUTE;
+    g_dd_active = 0; g_dd_reuse = 0; g_dd_bp = bp_i;
+    if (g_desc_dirty) {
+        vkdd_ctx ctx; memset(&ctx, 0, sizeof ctx);
+        ctx.cb = (uint64_t)(uintptr_t)g_cb; ctx.layout = (uint64_t)(uintptr_t)lay->layout;
+        ctx.frame = g_bs_frame; ctx.fence = g_bs_fence; ctx.bp = bp_i; ctx.slot = (int32_t)g_slot;
+        ctx.rast_discard = d->rast_discard; ctx.tex_base = d->b.tex_base; ctx.samp_base = d->b.samp_base;
+        ctx.tex_first = d->b.tex_first; ctx.samp_first = d->b.samp_first; ctx.samples = (int32_t)d->b.samples;
+        ctx.alpha_func = d->color.alpha_func; memcpy(&ctx.alpha_ref, &d->alpha_ref, 4);
+        ctx.rs_on = vka_rs_on(); ctx.rtl = g_rtl_pass; ctx.peek = tex_peek_any();
+        ctx.tbuf_gw = vka_tex_gw_tbuf_pending(0, UINT64_MAX); ctx.csa_n = g_csa_n;
+        for (int st = 0; st < VKA_NSTAGE; st++) {
+            ctx.sh[st] = (uint64_t)(uintptr_t)sh[st]; ctx.n[st] = g_wk.n[st]; ctx.pool[st] = g_wk.pool[st];
+            if (sh[st] && !(st == 1 && d->rast_discard)) { if (g_wk.n[st] < 0) ctx.total = -1; else if (ctx.total >= 0) ctx.total += g_wk.n[st]; }
+        }
+        if (g_sets_dry || !lay->push || ctx.total < 0 || ctx.total > VKDD_MAX) {
+            if (ctx.total > 0) g_dd_cnt.excluded += (uint64_t)ctx.total;
+            dd_invalidate(bp_i);
+        } else {
+            g_dd_active = 1; g_dd_next.ctx = ctx;
+            g_dd_reuse = g_dd_prev[bp_i].valid && vkdd_ctx_eq(&g_dd_prev[bp_i].ctx, &ctx);
+            if (!g_dd_reuse && g_dd_prev[bp_i].valid) g_dd_cnt.ctx_miss++;
+        }
+    }
     uint64_t t1_ = g_prof ? cntvct() : 0;
     for (int st = 0; st < VKA_NSTAGE; st++) {
         vka_shader *s = sh[st]; if (!s) continue;
         if (st == 1 && d->rast_discard) continue;   // no fragments: its stage's records are not read (the layout keeps them unwritten: partially bound is not needed for push descriptors)
         int n = g_wk.n[st];
-        if (n < 0) { static _Atomic int k; if (atomic_fetch_add(&k, 1) < 16) VRED("shader %016llx: %s; skipped", (unsigned long long)s->key, g_wk.why[st]); return 0; }
+        if (n < 0) { static _Atomic int k; if (atomic_fetch_add(&k, 1) < 16) VRED("shader %016llx: %s; skipped", (unsigned long long)s->key, g_wk.why[st]); if (g_desc_dirty) dd_invalidate(bp_i); g_dd_active = 0; return 0; }
         any_pool |= g_wk.pool[st] & VKA_POOL_READS;   // PEANUTS: not the dynamic handle arrays' bit
-        if (!stage_writes(d, st, s, g_wk.r[st], n, g_wk.pool[st], st == 5 ? c0 : NULL)) return 0;
+        if (!stage_writes(d, st, s, g_wk.r[st], n, g_wk.pool[st], st == 5 ? c0 : NULL)) { if (g_desc_dirty) dd_invalidate(bp_i); g_dd_active = 0; return 0; }
     }
     if (g_prof) g_ps[1] += cntvct() - t1_;
     if (sh[2] && sh[2]->gs_fx > 0 && bp == VK_PIPELINE_BIND_POINT_GRAPHICS) {   // the claim words, zeroed (vka_spv_gs_claim); bound also when the draw takes no claim (the layout has them)
-        if (g_w.n == VKA_DESC_MAX) { VRED_ONCE("more than %d descriptors in one draw", (int)VKA_DESC_MAX); return 0; }   // PEANUTS: VKA_DESC_MAX
+        if (g_w.n == VKA_DESC_MAX) { VRED_ONCE("more than %d descriptors in one draw", (int)VKA_DESC_MAX); if (g_desc_dirty) dd_invalidate(bp_i); g_dd_active = 0; return 0; }   // PEANUTS: VKA_DESC_MAX
         VkDeviceSize n = 4 * (VkDeviceSize)(g_claim_words ? g_claim_words : 1); vka_span cs;
-        if (!vka_scratch(n, V.sb_align, &cs)) return 0;
+        if (!vka_scratch(n, V.sb_align, &cs)) { if (g_desc_dirty) dd_invalidate(bp_i); g_dd_active = 0; return 0; }
         memset(cs.ptr, 0, (size_t)n);
         uint32_t k = g_w.n++;
         g_w.bi[k] = (VkDescriptorBufferInfo){cs.buf, cs.off, n};
@@ -2317,7 +2416,19 @@ static int bind_sets(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], cons
     }
     if (sh[0] && sh[0]->memu == 2 && bp == VK_PIPELINE_BIND_POINT_GRAPHICS) memu_bind_arena();   // a mesh draw through compute: the arena it draws (vka_memu_draw.inc)
     if (g_sets_dry) { g_dry_pool = any_pool; return 1; }   // DM_VK_INSTANCE: the writes only (sets_push binds them)
-    return sets_push(lay, bp, any_pool);
+    int ok = sets_push(lay, bp, any_pool);   // push_same compares every write, reused or fresh (double protection)
+    if (g_dd_active) {   // the snapshot becomes the previous draw only once its set was pushed
+        if (ok) {
+            int n = g_dd_next.ctx.total;
+            g_dd_prev[bp_i].ctx = g_dd_next.ctx;
+            memcpy(g_dd_prev[bp_i].t, g_dd_next.t, (size_t)n * sizeof *g_dd_next.t);
+            memcpy(g_dd_prev[bp_i].bi, g_dd_next.bi, (size_t)n * sizeof *g_dd_next.bi);
+            memcpy(g_dd_prev[bp_i].ii, g_dd_next.ii, (size_t)n * sizeof *g_dd_next.ii);
+            g_dd_prev[bp_i].valid = 1;
+        } else dd_invalidate(bp_i);
+        g_dd_active = 0; g_dd_reuse = 0;
+    }
+    return ok;
 }
 // PEANUTS begin: resolution scale: the stages of this draw or dispatch whose shader fetches by pixel (vka_shader.rs_fetch): their plain 2D textures (not arrays, not
 // multisampled) that it fetches from or sizes by pixel (vka_shader.rs_fb; one it only samples reads right at any scale, #703) are all scaled images or none is, for
@@ -2718,7 +2829,7 @@ static void ds_forget(void) {
     DY.dt = DY.dw = DY.dc = DY.dbt = DY.stt = 0xffffffffu;
     memset(DY.sop, 0xff, sizeof DY.sop); memset(DY.smask, 0xff, sizeof DY.smask);
 }
-void vka_dyn_invalidate(void) { DY.valid = 0; VB.valid = 0; VBC.valid = 0; IB.valid = 0; g_pd[0].n = g_pd[1].n = 0; inst_reset(); }
+void vka_dyn_invalidate(void) { DY.valid = 0; VB.valid = 0; VBC.valid = 0; IB.valid = 0; g_pd[0].n = g_pd[1].n = 0; dd_invalidate_all(); inst_reset(); }   // EMU NATIVE descriptor dirty test: a new command buffer/submission/part forgets the snapshots too
 #define PT(i) do { if (g_prof) { uint64_t t_ = cntvct(); if ((i) > 0 && g_pt_ph == (i) - 1) g_pt[(i) > 0 ? (i) - 1 : 0] += t_ - g_pt_last; g_pt_last = t_; g_pt_ph = (i); } } while (0)
 // ---------- Instanced runs (DM_VK_INSTANCE) ----------
 // Donkey Kong Bananza draws many objects as runs of draws that repeat one mesh (the same pipeline, index range, base vertex and vertex streams) and differ only in where one
@@ -2899,6 +3010,12 @@ void vka_draw_pace(char *b, size_t n, double *draw_us) {
     }
     if (o < n) o += (size_t)snprintf(b + o, n - o, "%svertex input kept %.0f %% (DM_VK_VIN_SKIP), vertex buffers kept %.0f %%, driver segments %.0f %% by their inputs (DM_VK_DRV_STAMP) of %.0f %% bound again",
                                       o ? "; " : "", vk + vb ? 100.0 * vk / (double)(vk + vb) : 0.0, bk + bb ? 100.0 * bk / (double)(bk + bb) : 0.0, dh ? 100.0 * ds / (double)dh : 0.0, dh + dm ? 100.0 * dh / (double)(dh + dm) : 0.0);
+    {   // EMU NATIVE descriptor dirty test: its counters since the last pace line (nothing while off)
+        static vkdd_counters dd0; vkdd_counters dd = {g_dd_cnt.eligible - dd0.eligible, g_dd_cnt.reused - dd0.reused, g_dd_cnt.excluded - dd0.excluded, g_dd_cnt.invalid - dd0.invalid, g_dd_cnt.ctx_miss - dd0.ctx_miss};
+        dd0 = g_dd_cnt;
+        char ddb[160]; vkdd_pace(ddb, sizeof ddb, &dd);
+        if (ddb[0] && o < n) o += (size_t)snprintf(b + o, n - o, "%s%s", o ? "; " : "", ddb);
+    }
 }
 #include "vka_memu_draw.inc"
 static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_scissor *sc, int has_sc, const p_draw *dw, const p_draw_idx *di);
