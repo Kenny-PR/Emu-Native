@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.hardware.display.DeviceProductInfo;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Display;
@@ -23,30 +24,36 @@ import dev.peanuts.companion.Companion;
 /**
  * Which display is which, and where a game starts.
  * <p>
- * Every display is one of the device's own screens, a TV or monitor, or one to leave alone (ScreenRole, GitHub issue #358). A TV never gets Peanuts' pages.
+ * Every display is one of the device's own screens, a TV or monitor, or one to leave alone (ScreenRole, GitHub issue #358). The bottom screen, the companion
+ * and Swap screens only ever use the device's own screens; a TV never gets Peanuts' pages.
  * <p>
  * Where a game starts: on a TV or monitor when one is connected and Settings › TV and monitors says Play on the TV (by default the system decides what a TV
- * shows: Android mirrors the screen, a handheld's firmware may turn its own screens off). Otherwise where the launcher is.
+ * shows: Android mirrors the screen, a handheld's firmware may turn its own screens off); else, with Settings › Screens ›
+ * Swap screens (GitHub issue #131) on, on the other screen of the device (the Retroid Pocket 5's clip-on top screen, which Android lists as an external display
+ * while its own screen is the default one), and its companion takes the built-in one (Companion.secondDisplay). Otherwise where the launcher is.
  */
 public final class Screens {
-    static final String TAG = "peanuts";
-
     /** The game's intent: Play on the TV started it on a TV or monitor (Companion makes the screen it left black) */
     public static final String TV = "peanuts_tv";
 
     private Screens() {}
 
     /**
-     * Start on the TV, when there is one and Android allows it. If it disappears or Android rejects the launch, retry on the launcher's
-     * display with the original intent. A launcher that is on a TV itself (Samsung DeX) starts the game there.
+     * Start on the TV, or on the other screen with Swap screens, when there is one and Android allows it. If it disappears or Android
+     * rejects the launch, retry on the launcher's display with the original intent. A launcher that is on a TV itself (Samsung DeX) starts the game there.
      */
     public static void startGame(Activity launcher, Intent intent) {
         if (dev.peanuts.users.WhoPlaysActivity.ask(launcher, intent)) return;   // Who's playing? first, with two or more users (Settings › Users); it starts the game
         int own = displayOf(launcher);
         Display tv = PeanutsPrefs.tvPlay(launcher) && role(launcher, launcher.getDisplay()) != ScreenRole.TV ? tv(launcher, own) : null;
         if (tv != null && startOn(launcher, new Intent(intent).putExtra(TV, true), tv.getDisplayId())) {
-            Log.i(TAG, "the game starts on the TV or monitor: display " + tv.getDisplayId());
+            Log.i(Companion.TAG, "the game starts on the TV or monitor: " + describe(launcher, tv));
             GameReturn.startedOn(launcher, tv.getDisplayId());
+            return;
+        }
+        Display d = PeanutsPrefs.swapScreens(launcher) ? otherScreen(launcher) : null;
+        if (d != null && startOn(launcher, intent, d.getDisplayId())) {
+            GameReturn.startedOn(launcher, d.getDisplayId());
             return;
         }
         GameReturn.startedOn(launcher, Display.INVALID_DISPLAY);
@@ -71,19 +78,34 @@ public final class Screens {
                 return true;
             }
         } catch (SecurityException | IllegalArgumentException e) {
-            Log.w(TAG, "display " + id + " refused the game", e);
+            Log.w(Companion.TAG, "display " + id + " refused the game", e);
         }
         return false;
     }
 
+    /** Swap screens: the first of the device's own screens besides the default one */
+    static Display otherScreen(Context c) {
+        DisplayManager dm = (DisplayManager) c.getSystemService(Context.DISPLAY_SERVICE);
+        return dm == null ? null : deviceScreen(c, dm, Display.DEFAULT_DISPLAY);
+    }
+
     // ---- Which display is which ----
 
-    /** Every display Android lists: the presentation ones first, then the plain list */
+    /** Every display Android lists: the presentation ones first (the AYN Thor lists its Screen-2 only there), then the plain list (an emulator's extra one only there) */
     static List<Display> all(DisplayManager dm) {
         Map<Integer, Display> all = new LinkedHashMap<>();
         for (Display d : dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)) all.put(d.getDisplayId(), d);
         for (Display d : dm.getDisplays()) all.put(d.getDisplayId(), d);
         return new ArrayList<>(all.values());
+    }
+
+    /** The first valid screen of the device besides the default display and {@code not} (the AYN Thor's Screen-2); null when there is none */
+    public static Display deviceScreen(Context c, DisplayManager dm, int not) {
+        for (Display d : all(dm)) {
+            int id = d.getDisplayId();
+            if (id != Display.DEFAULT_DISPLAY && id != not && d.isValid() && role(c, d) == ScreenRole.DEVICE) return d;
+        }
+        return null;
     }
 
     /** The first valid TV or monitor besides display {@code not}; null when there is none */
@@ -99,6 +121,12 @@ public final class Screens {
     /** Whether a TV or monitor is connected besides the activity's own display (Settings › Screens' picture of the device) */
     public static boolean tvConnected(Activity a) { return tv(a, displayOf(a)) != null; }
 
+    /** Whether the device's second screen is a clip-on one, above the built-in screen (#131): Android lists it as a display on a cable, the Thor's as built in */
+    public static boolean clipOn(Context c) {
+        Display d = otherScreen(c);
+        return d != null && type(d) == ScreenRole.EXTERNAL;
+    }
+
     /** Whether the activity is on a TV or monitor (a game Play on the TV started there) */
     public static boolean onTv(Activity a) { return role(a, a.getDisplay()) == ScreenRole.TV; }
 
@@ -111,7 +139,8 @@ public final class Screens {
         if (d.getDisplayId() == Display.DEFAULT_DISPLAY) return ScreenRole.DEVICE;
         int type = type(d);
         if (copyOfDefault(c, d, type)) return ScreenRole.NONE;
-        return ScreenRole.of(type, (d.getFlags() & Display.FLAG_PRIVATE) != 0, productInfo(d) != null, inches(d));
+        return ScreenRole.of(type, (d.getFlags() & Display.FLAG_PRIVATE) != 0, productInfo(d) != null, inches(d),
+                PeanutsPrefs.swapScreens(c), type == ScreenRole.VIRTUAL || type == ScreenRole.UNKNOWN ? emulatorScreen(d) : false);
     }
 
     private static Method getType;
@@ -129,7 +158,7 @@ public final class Screens {
                 return t >= ScreenRole.INTERNAL && t <= ScreenRole.VIRTUAL ? t : ScreenRole.UNKNOWN;
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            if (getType != null) Log.w(TAG, "display type not readable: " + e);
+            if (getType != null) Log.w(Companion.TAG, "display type not readable: " + e);
             getType = null;
         }
         return ScreenRole.UNKNOWN;

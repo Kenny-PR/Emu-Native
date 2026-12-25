@@ -42,7 +42,7 @@ final class ScreensCard {
         @Override public void onDisplayChanged(int id) {}
     };
 
-    /** The kind of this device (DeviceScreens.kind): a hinge, a gamepad built in, the screen's sides */
+    /** The kind of this device (DeviceScreens.kind): a second screen, a hinge, a gamepad built in, the screen's sides */
     static DeviceScreens.Kind kind(Activity a) {
         boolean hinge = a.getPackageManager().hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE);
         boolean pad = false;
@@ -134,6 +134,12 @@ final class ScreensCard {
         picture.show(DeviceScreens.picture(kind, s));
         line.setText(DeviceScreens.line(kind, s));
         tvChip.setVisibility(s.tv ? View.VISIBLE : View.GONE);
+    }
+
+    /** The line at the end of Screens about the rows this device does not show; null on a device with a second screen */
+    static View missing(Activity a, DeviceScreens.Kind kind) {
+        String m = DeviceScreens.missing(kind);
+        return m == null ? null : PUi.small(a, m);
     }
 
     /** The boxes of DeviceScreens.picture, each laid out at its fractions of a picture twice as wide as high */

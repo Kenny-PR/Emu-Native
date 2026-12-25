@@ -3,13 +3,13 @@ package dev.peanuts.screens;
 /**
  * What a display is to Peanuts (GitHub issue #358): one of the device's own screens, a TV or monitor, or one to leave alone.
  * <p>
- * Before, a TV that a phone mirrored to (Samsung Smart View, a Wi-Fi display) was treated like a device screen, and on the AYN Thor a TV on USB-C
- * would have been taken for its Screen-2: Android lists both as presentation displays, and the presentation list names external and Wi-Fi displays
- * before built-in ones.
+ * Before, every display besides the default one counted as the second screen, so a TV that a phone mirrored to (Samsung Smart View, a Wi-Fi display) got
+ * the launcher's bottom-screen page, and on the AYN Thor a TV on USB-C would have been taken for its Screen-2: Android lists both as presentation displays,
+ * and the presentation list names external and Wi-Fi displays before built-in ones.
  * <ul>
- * <li>{@link #DEVICE}: a screen of the device: the built-in ones, and a small screen on a cable (the Retroid Pocket 5's clip-on top screen).
- *     The game and the launcher run on the default one; another device screen is simply not a TV.</li>
- * <li>{@link #TV}: a TV or monitor, on a cable or wireless (Miracast, Smart View). A game plays there when Settings say so.</li>
+ * <li>{@link #DEVICE}: a screen of the device: the built-in ones (the Thor's two), and a small screen on a cable (the Retroid Pocket 5's clip-on top screen).
+ *     The bottom screen, the companion and Swap screens use these.</li>
+ * <li>{@link #TV}: a TV or monitor, on a cable or wireless (Miracast, Smart View). Never the bottom screen; a game plays there when Settings say so.</li>
  * <li>{@link #NONE}: a private display (screen recording, an app's own) or another app's virtual display (a cast, a remote desktop): nothing of Peanuts goes
  *     there, and no game starts there.</li>
  * </ul>
@@ -27,36 +27,39 @@ public final class ScreenRole {
     private ScreenRole() {}
 
     /**
-     * @param type        the display's type, UNKNOWN when it could not be read
-     * @param isPrivate   Display.FLAG_PRIVATE
-     * @param productInfo Display.getDeviceProductInfo() is there: a physical display that tells its maker (EDID). Wi-Fi, overlay and virtual displays have none
-     * @param inches      the diagonal from the display's size and dots per inch, 0 or less when not known (a monitor without a size in its EDID)
+     * @param type          the display's type, UNKNOWN when it could not be read
+     * @param isPrivate     Display.FLAG_PRIVATE
+     * @param productInfo   Display.getDeviceProductInfo() is there: a physical display that tells its maker (EDID). Wi-Fi, overlay and virtual displays have none
+     * @param inches        the diagonal from the display's size and dots per inch, 0 or less when not known (a monitor without a size in its EDID)
+     * @param clipOnSetup   Swap screens is on: the player has a clip-on screen, so a screen on a cable is that one
+     * @param emulatorScreen the Android emulator's extra display, which stands in for a second built-in screen in development
      */
-    static int of(int type, boolean isPrivate, boolean productInfo, double inches) {
+    static int of(int type, boolean isPrivate, boolean productInfo, double inches, boolean clipOnSetup, boolean emulatorScreen) {
         if (isPrivate) return NONE;
         switch (type) {
             case INTERNAL: return DEVICE;
-            case EXTERNAL: return byCable(inches);
+            case EXTERNAL: return byCable(inches, clipOnSetup);
             case WIFI: case OVERLAY: return TV;   // Miracast and Smart View; an overlay is a simulated one (Developer options)
-            case VIRTUAL: return NONE;   // another app's virtual display: not ours
+            case VIRTUAL: return emulatorScreen ? DEVICE : NONE;
             default:   // the type could not be read: what a public reading tells
-                if (!productInfo) return NONE;   // a Wi-Fi TV or another app's display: not ours to fill
-                return byCable(inches);
+                if (!productInfo) return emulatorScreen ? DEVICE : NONE;   // a Wi-Fi TV or another app's display: not ours to fill
+                return byCable(inches, clipOnSetup);
         }
     }
 
     /**
      * A second built-in display that copies the default one: the same name and the same size, in either orientation. The AYN Odin 2's firmware lists such a
-     * display (display 4, "Built-in Screen", a presentation display at the default one's 1080 x 1920) with nothing attached, and nobody can see it: a
-     * page opened there would be invisible (#774, #1049). It is left alone (NONE). A real second screen differs in size (the Thor's Screen-2)
+     * display (display 4, "Built-in Screen", a presentation display at the default one's 1080 x 1920) with nothing attached, and nobody can see it: the
+     * companion and the bottom-screen page went there (#774, #1049). It is left alone (NONE). A real second screen differs in size (the Thor's Screen-2)
      */
     static boolean copyOfDefault(int type, String name, int w, int h, String defaultName, int dw, int dh) {
         if (type != INTERNAL && type != UNKNOWN || name == null || !name.equals(defaultName) || w <= 0 || h <= 0) return false;
         return w == dw && h == dh || w == dh && h == dw;
     }
 
-    /** A screen on a cable: a small one is a device's own (a clip-on screen), a larger one a TV or monitor (a missing EDID size reads as Android's fallback density) */
-    private static int byCable(double inches) {
+    /** A screen on a cable: with Swap screens on it is the clip-on screen whatever size it reports (a missing EDID size reads as Android's fallback density) */
+    private static int byCable(double inches, boolean clipOnSetup) {
+        if (clipOnSetup) return DEVICE;
         return inches > 0 && inches <= CLIP_ON_MAX_INCHES ? DEVICE : TV;
     }
 

@@ -635,6 +635,8 @@ public final class SettingsPage {
         if (screens) PUi.add(col, ScreensCard.card(a, kind, paneDp(a) >= 520), 14);
         boolean first = cards(a, s, groups, col, !screens, java.util.Collections.emptyList());
         for (Item it : loose) PUi.add(col, it.view, first ? 14 : 18);
+        View missing = screens ? ScreensCard.missing(a, kind) : null;   // the second screen's rows a device without one leaves out, named
+        if (missing != null) PUi.add(col, missing, 18);
         return col;
     }
 

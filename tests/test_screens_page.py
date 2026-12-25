@@ -38,13 +38,13 @@ class Picture(unittest.TestCase):
     def test_groups_are_screens_groups(self):
         src = read('SettingsSections.java')
         groups = re.findall(r'new Group\("([^"]+)"', src[src.index('new Section("screens"'):src.index('new Section("users"')])
-        self.assertEqual(groups, ['TV', 'Display'])
-        named = re.search(r'TV = "([^"]+)", DISPLAY = "([^"]+)"', read('DeviceScreens.java'))
+        self.assertEqual(groups, ['Second screen', 'Companion', 'TV', 'Display'])
+        named = re.search(r'SECOND = "([^"]+)", COMPANION = "([^"]+)", TV = "([^"]+)", DISPLAY = "([^"]+)"', read('DeviceScreens.java'))
         self.assertEqual(list(named.groups()), groups, 'a screen of the picture leads to a group Screens has')
 
 
 class Page(unittest.TestCase):
-    def test_card_first_and_the_groups_after_it(self):
+    def test_card_first_and_the_missing_rows_last(self):
         col = body(read('SettingsPage.java'), 'private static LinearLayout column(')
         self.assertIn('if (screens) PUi.add(col, ScreensCard.card(a, kind, paneDp(a) >= 520), 14);', col)
         self.assertLess(col.index('ScreensCard.card('), col.index('cards(a, s, groups, col, !screens'))   # the groups after the card (cards())

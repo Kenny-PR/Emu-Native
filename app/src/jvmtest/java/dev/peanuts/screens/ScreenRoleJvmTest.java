@@ -23,24 +23,27 @@ public final class ScreenRoleJvmTest {
     public static void main(String[] args) {
         final int D = ScreenRole.DEVICE, T = ScreenRole.TV, N = ScreenRole.NONE;
         // The AYN Thor's Screen-2: built in, whatever else it tells
-        check(ScreenRole.of(ScreenRole.INTERNAL, false, true, 4.5), D, "Thor Screen-2");
-        check(ScreenRole.of(ScreenRole.INTERNAL, false, false, 0), D, "a built-in screen without a maker or size");
+        check(ScreenRole.of(ScreenRole.INTERNAL, false, true, 4.5, false, false), D, "Thor Screen-2");
+        check(ScreenRole.of(ScreenRole.INTERNAL, false, false, 0, false, false), D, "a built-in screen without a maker or size");
         // A TV or monitor on USB-C or HDMI
-        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 55), T, "a 55 inch TV");
-        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 13.8), T, "a monitor that reports no size (Android's 160 dpi fallback for 1080p)");
-        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 0), T, "no size at all");
-        check(ScreenRole.of(ScreenRole.EXTERNAL, false, false, 0), T, "no maker, no size");
+        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 55, false, false), T, "a 55 inch TV");
+        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 13.8, false, false), T, "a monitor that reports no size (Android's 160 dpi fallback for 1080p)");
+        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 0, false, false), T, "no size at all");
+        check(ScreenRole.of(ScreenRole.EXTERNAL, false, false, 0, false, false), T, "no maker, no size");
         // A clip-on screen on a cable (the Retroid Pocket 5's Dual Screen Add-On)
-        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 3.9), D, "a small screen on a cable");
-        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 9.0), D, "up to 9 inches");
-        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 9.2), T, "above 9 inches");
+        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 3.9, false, false), D, "a small screen on a cable");
+        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 9.0, false, false), D, "up to 9 inches");
+        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 9.2, false, false), T, "above 9 inches");
+        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 0, true, false), D, "Swap screens on: a cable screen of unknown size is the clip-on one");
+        check(ScreenRole.of(ScreenRole.EXTERNAL, false, true, 10.3, true, false), D, "Swap screens on: also when the fallback density makes it look large");
         // Wireless, simulated and virtual displays
-        check(ScreenRole.of(ScreenRole.WIFI, false, false, 6), T, "Smart View or Miracast (the report in #358)");
-        check(ScreenRole.of(ScreenRole.OVERLAY, false, false, 6), T, "a simulated display (Developer options)");
-        check(ScreenRole.of(ScreenRole.VIRTUAL, false, false, 0), N, "another app's virtual display: no game, no page there");
-        check(ScreenRole.of(ScreenRole.VIRTUAL, true, false, 0), N, "private comes first");
-        check(ScreenRole.of(ScreenRole.EXTERNAL, true, true, 55), N, "a private display (screen recording) is never used");
-        check(ScreenRole.of(ScreenRole.INTERNAL, true, true, 4), N, "private, even built in");
+        check(ScreenRole.of(ScreenRole.WIFI, false, false, 6, false, false), T, "Smart View or Miracast (the report in #358)");
+        check(ScreenRole.of(ScreenRole.OVERLAY, false, false, 6, false, false), T, "a simulated display (Developer options)");
+        check(ScreenRole.of(ScreenRole.VIRTUAL, false, false, 0, false, false), N, "another app's virtual display: no game, no page there");
+        check(ScreenRole.of(ScreenRole.VIRTUAL, false, false, 0, false, true), D, "the emulator's extra display stands in for Screen-2");
+        check(ScreenRole.of(ScreenRole.VIRTUAL, true, false, 0, false, true), N, "private comes first");
+        check(ScreenRole.of(ScreenRole.EXTERNAL, true, true, 55, false, false), N, "a private display (screen recording) is never used");
+        check(ScreenRole.of(ScreenRole.INTERNAL, true, true, 4, false, false), N, "private, even built in");
         // The type not readable: the public facts decide
         check(ScreenRole.of(ScreenRole.UNKNOWN, false, false, 6, false, false), N, "no maker: a Wi-Fi TV or a cast, left alone");
         check(ScreenRole.of(ScreenRole.UNKNOWN, false, false, 0, false, true), D, "the emulator's extra display");
