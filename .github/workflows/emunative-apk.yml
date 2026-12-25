@@ -50,6 +50,11 @@ jobs:
       - name: Install the packages the tools import
         run: python -m pip install -r .github/requirements/lint.txt
 
+      # the large tables of the games that kits/tables names (scripts/tables.py, peanuts-docs/development/tables.md), fetched by blob id
+      # from this full clone's own objects; the APK build reads them while configuring, so they must be filled before it
+      - name: The large tables
+        run: if [ -f scripts/tables.py ]; then python scripts/tables.py get; fi
+
       # PEANUTS: the tests, before the build (upstream deleted tests.yml in v0.2.0; the fork's checks live here and in peanuts.yml, which runs
       # only on pull requests and pushes to main). Same loop as peanuts.yml; the JDK above means the JVM tests run here instead of skipping.
       - name: Tests (tests)
