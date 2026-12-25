@@ -174,7 +174,7 @@ final class SessionCard {
         save.setOnClickListener(x -> {
             MenuFeel.select(x);
             save.setText("Saving");
-            host.savePicture(card[0], Emu Native session " + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new java.util.Date()), ok -> save.setText(ok ? "Saved" : "Not saved"));
+            host.savePicture(card[0], "Emu Native session " + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new java.util.Date()), ok -> save.setText(ok ? "Saved" : "Not saved"));
         });
         share.setOnClickListener(x -> {
             MenuFeel.select(x);
