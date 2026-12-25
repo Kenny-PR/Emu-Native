@@ -373,7 +373,7 @@ public final class MainActivity extends Activity {
         bar.addView(dev.peanuts.ui.HomeBar.item(this, R.drawable.ic_wiki, "FAQ",
                 "Questions and answers", null, v -> openLink(WIKI_URL)));
         bar.addView(dev.peanuts.ui.HomeBar.item(this, R.drawable.ic_settings, "Settings",
-                "Settings (X)", null, v -> page(true)));   // EMU NATIVE: no second-screen glyph (companion removed)
+                "Settings (X)", dev.peanuts.ui.BottomScreen.settingsGlyph(this, 14), v -> page(true)));
         bar.addView(dev.peanuts.users.ProfileButton.make(this, () -> page(true)));   // the user playing now, with two users or more: Profile and switching (dev.peanuts.users)
     }
 

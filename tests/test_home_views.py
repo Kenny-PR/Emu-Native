@@ -87,7 +87,6 @@ class Library(unittest.TestCase):
         main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
         self.assertIn('LinearLayout trailing = dev.peanuts.ui.Library.headerTools(this, this::addGame);', main, 'the hook in buildHome, with the Add game flow for the bar and the dock')
         main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
-        self.assertIn('LinearLayout trailing = dev.peanuts.ui.Library.headerTools(this);', main, 'the hook in buildHome')
         self.assertIn('headerButtons(trailing);', main, 'FAQ, Settings and the user playing now in the same bar')
 
     def test_one_bar(self):
@@ -106,9 +105,6 @@ class Library(unittest.TestCase):
         lib = method(self.src, 'public static LinearLayout headerTools(Activity a, Runnable addGame) {')
         self.assertIn('HomeBar bar = new HomeBar(a);', lib)
         self.assertLess(lib.index('headerTools.find, headerTools.sort, headerTools.view, headerTools.buildAll, headerTools.add'), lib.index('bar.addView(UpdateHint.button(a));'))
-        main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
-        buttons = main[main.index('private void headerButtons(LinearLayout bar) {'):main.index('// PEANUTS end', main.index('private void headerButtons(LinearLayout bar) {'))]
-        self.assertLess(lib.index('headerTools.find, headerTools.sort, headerTools.view, headerTools.buildAll'), lib.index('bar.addView(UpdateHint.button(a));'))
         main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
         buttons = main[main.index('private void headerButtons(LinearLayout bar) {'):main.index('private void buildHome(LinearLayout content) {')]
         order = [buttons.index(w) for w in ('"FAQ"', '"Settings"', 'ProfileButton.make(this')]

@@ -46,7 +46,8 @@ class Wiring(unittest.TestCase):
         self.assertIn('choose(a, "Frame generation \\u00B7 " + g.name, FrameGenChoice.labels(BuildConfig.NX_ZEROFG)', page, "the game's own choice, Default first")
         self.assertIn('if (Lsfg.needsDll(a, g.titleId)) a.pickLosslessDll();', page)
         lsfg = read(SRC / 'Lsfg.java')
-        self.assertNotIn('CheckBox', lsfg, 'no on / off box: a list')
+        self.assertEqual(lsfg.count('CheckBox'), 2, 'only EmuFlow Quality MAX is a box: the generator is a list')
+        self.assertIn('CheckBox quality = new CheckBox(c);', lsfg)
         self.assertIn('lsfgOnly.setVisibility(v == FrameGenChoice.LSFG ? View.VISIBLE : View.GONE);', lsfg, 'motion estimation for LSFG only')
 
     def test_in_game_switches_live(self):

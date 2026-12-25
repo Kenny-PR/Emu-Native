@@ -180,13 +180,14 @@ final class Lsfg {
         if (!BuildConfig.NX_LSFG) { TextView t = new TextView(c); t.setText(dev.peanuts.smooth.DevView.panel(c, "Not in this build (built with -PnxLsfg=false)."));   /* Developer view off: player words */ box.addView(t); return null; }
         // The options only where they apply: everything below the choice only with a generator chosen; the frames per game frame only with a fixed rate (with a
         // target the multiplier follows the target); motion estimation and the shader set only for LSFG (ZeroFG has neither)
-        LinearLayout opts = new LinearLayout(c), fixed = new LinearLayout(c), lsfgOnly = new LinearLayout(c);
-        opts.setOrientation(LinearLayout.VERTICAL); fixed.setOrientation(LinearLayout.VERTICAL); lsfgOnly.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout opts = new LinearLayout(c), fixed = new LinearLayout(c), lsfgOnly = new LinearLayout(c), emuflowOnly = new LinearLayout(c);
+        opts.setOrientation(LinearLayout.VERTICAL); fixed.setOrientation(LinearLayout.VERTICAL); lsfgOnly.setOrientation(LinearLayout.VERTICAL); emuflowOnly.setOrientation(LinearLayout.VERTICAL);
         Runnable vis = () -> {
             int v = choice(c, titleId);
             opts.setVisibility(!withChoice || v != FrameGenChoice.OFF ? View.VISIBLE : View.GONE);
             fixed.setVisibility(target(c) == 0 ? View.VISIBLE : View.GONE);
             lsfgOnly.setVisibility(v == FrameGenChoice.LSFG ? View.VISIBLE : View.GONE);
+            emuflowOnly.setVisibility(v == FrameGenChoice.EMUFLOW ? View.VISIBLE : View.GONE);
         };
         if (withChoice) {   // a list as the Upscaler's in Settings, applied at once
             int[] o = FrameGenChoice.offered(BuildConfig.NX_ZEROFG);
@@ -196,15 +197,10 @@ final class Lsfg {
             box.addView(g);
             if (titleId != null) { TextView own = new TextView(c); own.setText("The generator is kept for this game. The other choices count for every game."); own.setTextSize(12); box.addView(own); }
         }
-        LinearLayout opts = new LinearLayout(c), fixed = new LinearLayout(c), lsfgOnly = new LinearLayout(c), emuflowOnly = new LinearLayout(c);
-        opts.setOrientation(LinearLayout.VERTICAL); fixed.setOrientation(LinearLayout.VERTICAL); lsfgOnly.setOrientation(LinearLayout.VERTICAL); emuflowOnly.setOrientation(LinearLayout.VERTICAL);
-        Runnable vis = () -> { opts.setVisibility(on(c, titleId) ? View.VISIBLE : View.GONE); fixed.setVisibility(target(c) == 0 ? View.VISIBLE : View.GONE); lsfgOnly.setVisibility(on(c, titleId) && engine(c) == 0 ? View.VISIBLE : View.GONE); emuflowOnly.setVisibility(on(c, titleId) && engine(c) == 1 ? View.VISIBLE : View.GONE); };
         TextView st = new TextView(c);
         st.setText(status);
         st.setTextSize(12);
         box.addView(st);
-        TextView l0 = new TextView(c); l0.setText("Engine"); opts.addView(l0);
-        opts.addView(choice(c, ENGINES, engine(c), new String[]{"EmuFlow", "Lossless"}, v -> { prefs(c).edit().putInt("lsfg_engine", v).commit(); vis.run(); apply.run(); }));
         // EmuFlow Quality MAX (EMU NATIVE test), with the other EmuFlow choices: Cold by default, Quality MAX for the least ghosting at the most GPU cost; live, kept for next starts
         CheckBox quality = new CheckBox(c);
         quality.setText("Quality MAX");
