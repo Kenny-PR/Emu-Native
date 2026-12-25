@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="android/app/src/emunative/res/mipmap-xxxhdpi/ic_launcher.png" width="128" height="128" alt="Emu Native logo">
+  <img src="app/src/emunative/res/mipmap-xxxhdpi/ic_launcher.png" width="128" height="128" alt="Emu Native logo">
 </p>
 
 <h1 align="center">Emu Native</h1>
@@ -42,7 +42,7 @@ What Emu Native has beyond running a game, and who made it. Everyone's work is u
 <details> <!-- PEANUTS: folded -->
 <summary><b>All features and who made them</b></summary>
 
-<!-- PEANUTS begin: the features, written by peanuts/scripts/credits.py from peanuts/contributors.tsv. Edit that file, not this part -->
+<!-- PEANUTS begin: the features, written by scripts/credits.py from peanuts/contributors.tsv. Edit that file, not this part -->
 
 | Feature | What it is | Made by | Pull requests |
 |---|---|---|---|
@@ -185,7 +185,7 @@ More questions and troubleshooting: [FAQ.md](peanuts/docs/FAQ.md).
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for adding a game, fixing a bug and testing on a device. Run
-`sh peanuts/scripts/install-hooks.sh` once after cloning.
+`sh scripts/install-hooks.sh` once after cloning.
 
 ## Credits and license
 
@@ -204,7 +204,7 @@ Horizons' 60 fps choice uses [ACNH 60 FPS + SpeedFix](https://github.com/tmouh/a
 
 Everyone who brought code, games and tools to Emu Native, with what they made. The pull requests are named for the larger contributions. Thank you all. <!-- PEANUTS: the credits by person -->
 
-<!-- PEANUTS begin: the contributors, written by peanuts/scripts/credits.py from peanuts/contributors.tsv. Edit that file, not this part -->
+<!-- PEANUTS begin: the contributors, written by scripts/credits.py from peanuts/contributors.tsv. Edit that file, not this part -->
 
 #### [@intermission88](https://github.com/intermission88) | Core team & community manager
 

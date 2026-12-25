@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- EMU NATIVE: the Classic theme's colours in Emu Native's blue-to-purple, so the default look matches the brand instead of the banana
+         yellow. These override the Peanuts flavor's pn_classic_* colours by name (a build type's res overrides the flavor's); the flavor's files
+         stay untouched, and tests/test_themes.py still checks the upstream set. Ready stays green: it is a state, not the brand. -->
+    <color name="pn_classic_bg">#FFF7F8FD</color>
+    <color name="pn_classic_card">#FFFFFFFF</color>
+    <color name="pn_classic_card_stroke">#FFE2E0F2</color>
+    <color name="pn_classic_tint">#FFECE9FB</color>
+    <color name="pn_classic_banana">#FF6A5CFF</color>
+    <color name="pn_classic_banana_deep">#FF4E3FD9</color>
+    <color name="pn_classic_on_banana">#FFFFFFFF</color>
+    <color name="pn_classic_text">#FF1B1E28</color>
+    <color name="pn_classic_text_2">#FF5A6172</color>
+    <color name="pn_classic_accent">#FF6A5CFF</color>
+    <color name="pn_classic_leaf">#FF2E7A4E</color>
+    <color name="pn_classic_on_leaf">#FFFFFFFF</color>
+    <color name="pn_classic_danger">#FFB3261E</color>
+    <color name="pn_classic_danger_tint">#FFF8DEDB</color>
+    <color name="pn_classic_warn_tint">#FFEDE8FB</color>
+</resources>

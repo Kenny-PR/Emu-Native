@@ -32,7 +32,7 @@ too.
 
 ## Supported games
 
-<!-- PEANUTS begin: the Supported games table, written by peanuts/scripts/games_catalog.py from peanuts/games.tsv, peanuts/release-titles.txt and the profiles. Edit peanuts/games.tsv, not this table -->
+<!-- PEANUTS begin: the Supported games table, written by scripts/games_catalog.py from peanuts/games.tsv, peanuts/release-titles.txt and the profiles. Edit peanuts/games.tsv, not this table -->
 
 Emu Native 0.2.2 includes 198 games. Brought by lists the community members who brought a game to Emu Native. Updates are shown as version numbers or numeric update IDs.
 
@@ -248,7 +248,7 @@ What Peanuts Native has beyond running a game, and who made it. Everyone's work 
 <details> <!-- PEANUTS: folded -->
 <summary><b>All features and who made them</b></summary>
 
-<!-- PEANUTS begin: the features, written by peanuts/scripts/credits.py from peanuts/contributors.tsv. Edit that file, not this part -->
+<!-- PEANUTS begin: the features, written by scripts/credits.py from peanuts/contributors.tsv. Edit that file, not this part -->
 
 | Feature | What it is | Made by | Pull requests |
 |---|---|---|---|
@@ -396,7 +396,7 @@ More questions and troubleshooting: [Questions and answers](../players/faq/READM
 ## Contributing
 
 See [CONTRIBUTING.md](../../CONTRIBUTING.md) for adding a game, fixing a bug and testing on a device. Run
-`sh peanuts/scripts/install-hooks.sh` once after cloning.
+`sh scripts/install-hooks.sh` once after cloning.
 
 ## Credits and license
 
@@ -415,7 +415,7 @@ Horizons' 60 fps choice uses [ACNH 60 FPS + SpeedFix](https://github.com/tmouh/a
 
 Everyone who brought code, games and tools to Peanuts Native, with what they made. The pull requests are named for the larger contributions. Thank you all. <!-- PEANUTS: the credits by person -->
 
-<!-- PEANUTS begin: the contributors, written by peanuts/scripts/credits.py from peanuts/contributors.tsv. Edit that file, not this part -->
+<!-- PEANUTS begin: the contributors, written by scripts/credits.py from peanuts/contributors.tsv. Edit that file, not this part -->
 
 #### [@intermission88](https://github.com/intermission88) | Core team & community manager
 
@@ -1320,3 +1320,4 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 
 The project is licensed GPL-3.0-or-later. Bundled components keep their own licenses: see `android/NOTICE.md` and
 `dm/third_party/README.md`.
+This page was a copy of the front page, which is [README.md](../../README.md).

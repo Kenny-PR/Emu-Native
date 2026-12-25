@@ -1,7 +1,7 @@
 # EMU NATIVE: builds the Emu Native APK of this fork on GitHub-hosted runners, so it can be installed on a phone without a
 # local Android SDK. By default it is the full app: every game the repository has a profile for (gradle.properties' nxGames,
 # so none shows NO SUPPORT), the generic host, the importer, and the real on-device packer (Prepare), whose native stage is
-# made here by peanuts/scripts/ondevice-stage.sh (the Linux wrapper of android/ondevice/build.sh) and cached between runs.
+# made here by scripts/ondevice-stage.sh (the Linux wrapper of packer/ondevice/build.sh) and cached between runs.
 # Run it by hand with "games" to build fewer titles, or with engine "fake" for a quick build whose Prepare is simulated.
 # The runner's preinstalled Android SDK is used (ANDROID_HOME); there is no setup-android step, because that action asks
 # sdkmanager for the "tools" package Google removed, which fails the run before the build starts.
@@ -52,10 +52,10 @@ jobs:
 
       # PEANUTS: the tests, before the build (upstream deleted tests.yml in v0.2.0; the fork's checks live here and in peanuts.yml, which runs
       # only on pull requests and pushes to main). Same loop as peanuts.yml; the JDK above means the JVM tests run here instead of skipping.
-      - name: Tests (peanuts/tests)
+      - name: Tests (tests)
         run: |
           fail=0
-          for t in peanuts/tests/test_*.py; do
+          for t in tests/test_*.py; do
             echo "::group::$t"
             python "$t" || fail=1
             echo "::endgroup::"
@@ -79,7 +79,7 @@ jobs:
           [ -x "$SDKMANAGER" ] || SDKMANAGER=sdkmanager
           yes | "$SDKMANAGER" --licenses > /dev/null
           "$SDKMANAGER" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0"
-          echo "sdk.dir=$ANDROID_HOME" > android/app/local.properties
+          echo "sdk.dir=$ANDROID_HOME" > app/local.properties
 
       - name: Restore the packer stage
         if: ${{ (inputs.engine || 'native') == 'native' }}
@@ -87,13 +87,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/ondevice/stage
-          key: ondevice-stage-${{ hashFiles('android/ondevice/**', 'peanuts/scripts/ondevice-stage.sh', 'dm/peanuts/pack_worker/**', 'dm/gfx/tools/dmsh_xlate_android/**', 'dm/third_party/zstd-zbic/**', 'dm/gfx/tools/build_spirv_tools.sh') }}
+          key: ondevice-stage-${{ hashFiles('packer/ondevice/**', 'scripts/ondevice-stage.sh', 'engine/peanuts/pack_worker/**', 'packer/tools/dmsh_xlate_android/**', 'third_party/zstd-zbic/**', 'packer/tools/build_spirv_tools.sh') }}
 
       - name: Build the packer stage (on-device Prepare engine)
         if: ${{ (inputs.engine || 'native') == 'native' && steps.stage.outputs.cache-hit != 'true' }}
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-          zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/ondevice" all
+          zsh scripts/ondevice-stage.sh "$RUNNER_TEMP/ondevice" all
           ls -la "$RUNNER_TEMP/ondevice/stage/lib"
 
       # EMU NATIVE: cache Gradle's dependency downloads between runs: a cold runner re-downloads every
@@ -105,12 +105,12 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('android/app/build.gradle', 'android/app/settings.gradle', 'android/app/gradle.properties', 'android/app/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-${{ hashFiles('app/build.gradle', 'app/settings.gradle', 'app/gradle.properties', 'app/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-
 
       - name: Build the APK
         run: |
-          cd android/app
+          cd app
           ARGS=(-PnxApp=emunative -PnxLabel="Emu Native" -PnxTestLabel="${{ github.ref_name }}")
           [ -n "${{ inputs.games }}" ] && ARGS+=(-PnxGames="${{ inputs.games }}")
           if [ "${{ inputs.engine || 'native' }}" = "native" ]; then ARGS+=(-PnxPackStage="$RUNNER_TEMP/ondevice/stage"); else ARGS+=(-PnxPackEngine=fake); fi
@@ -123,11 +123,11 @@ jobs:
         run: |
           if [ "${{ github.ref_name }}" = "emunative-rebrand" ]; then
             echo "name=emunative-apk" >> "$GITHUB_OUTPUT"
-            echo "path=android/app/out/nxnative-android-emunative.apk" >> "$GITHUB_OUTPUT"
+            echo "path=app/out/nxnative-android-emunative.apk" >> "$GITHUB_OUTPUT"
           else
-            mv android/app/out/nxnative-android-emunative.apk "android/app/out/emunative-${{ github.ref_name }}.apk"
+            mv app/out/nxnative-android-emunative.apk "app/out/emunative-${{ github.ref_name }}.apk"
             echo "name=emunative-${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-            echo "path=android/app/out/emunative-${{ github.ref_name }}.apk" >> "$GITHUB_OUTPUT"
+            echo "path=app/out/emunative-${{ github.ref_name }}.apk" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload the APK
