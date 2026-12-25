@@ -141,7 +141,7 @@ public final class KitImportUi {
         if ("tier_gate".equals(code)) return "This kit is not signed.";
         if ("needs_newer_app".equals(code)) {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("newer app, (\\d[\\w.-]*) or later").matcher(message == null ? "" : message);   // (pnk-crates' sentence)
-            return "This kit needs " + (m.find() ? "Peanuts Native " + m.group(1) + " or newer" : "a newer app") + ". Update the app, then try again.";
+            return "This kit needs " + (m.find() ? "a newer app (version " + m.group(1) + " or newer)" : "a newer app") + ". Update the app, then try again.";
         }
         if (message != null && !message.trim().isEmpty()) return "This kit was not used: " + message.trim();
         if (error instanceof SecurityException) return "The app could not read the selected file.";

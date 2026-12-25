@@ -278,7 +278,7 @@ final class SiteLink {
         if (r.code == 403) return "Linking is not available yet.";
         if (r.code == 429) return "Too many tries from this network. Try again in an hour.";
         if (r.code == 503) return "Linking is not available right now. Try again later.";
-        if (r.code == 422 || "attestation_required".equals(r.word())) return "This copy of the app cannot link. Only the official release of Peanuts Native can.";
+        if (r.code == 422 || "attestation_required".equals(r.word())) return "This copy of the app cannot link. Only the official release can.";
         if ("expired_token".equals(r.error()) || "invalid_grant".equals(r.error())) return "The code ran out. Tap Link to get a new one.";
         return "The site said no (" + r.code + "). Try again later.";
     }

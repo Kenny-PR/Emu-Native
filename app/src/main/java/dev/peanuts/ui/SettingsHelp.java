@@ -68,7 +68,7 @@ public final class SettingsHelp {
         put(m, "Frame pacing", "Shows generated frames evenly, so motion looks steady instead of jerky. Cold phone mode turns this on automatically.", "Off");
         put(m, "Frame generation", "Creates extra frames between the game's own frames, so motion looks smoother. Controls may feel a little slower. EmuFlow and ZeroFG are built in; LSFG needs Lossless.dll. Quality MAX is cleaner with less ghosting, but warmer.", "Off");
         put(m, "Frame generation options", "The target frame rate, the frames added for each game frame and, for LSFG, the motion estimation size. Pick Lossless.dll is here too.", "Fixed, 2x");
-        put(m, "Learn shaders while playing", "Remembers the effects a game uses while you play and makes them ready before its next start. From the second start on, objects no longer show up late because of them. A game can have its own choice: the Peanuts tab of the in-game menu.", "On");
+        put(m, "Learn shaders while playing", "Remembers the effects a game uses while you play and makes them ready before its next start. From the second start on, objects no longer show up late because of them. A game can have its own choice: the Emu Native tab of the in-game menu.", "On");
         put(m, "Use fast cores", "Runs the game's heaviest work on the processor's fast cores. It can help speed, but the phone can get warmer. Recommended: Off for cooler play.", "Off");
         put(m, "Overlay", "Shows the frame rate and other values over the game. Tap the row to pick what it shows.", "On");
         // Controls

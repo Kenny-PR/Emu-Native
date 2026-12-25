@@ -72,7 +72,7 @@ public final class ModCatalogUi {
         Game g = new Game(titleId, gameName, gameVersion, gameDir, packDir, modsDir);
         List<ModCatalog.Entry> all = catalog(a, titleId);
         for (ModCatalog.Entry e : all) if (e.id.equals(entryId)) { entry(a, content, g, e); return; }
-        PUi.add(content, note(a, "Each mod comes from its makers' own site. Peanuts Native hosts none of them, and tried each on a device with the versions it names."), 12);
+        PUi.add(content, note(a, "Each mod comes from its makers' own site. Emu Native hosts none of them, and tried each on a device with the versions it names."), 12);
         boolean wide = a.getResources().getConfiguration().screenWidthDp >= 720;
         LinearLayout pair = null;
         for (int i = 0; i < all.size(); i++) {
@@ -136,7 +136,7 @@ public final class ModCatalogUi {
         tests.sort((x, y) -> dev.peanuts.build.KitNotes.compare(y.mod, x.mod));
         LinearLayout box = PUi.add(content, PUi.card(a), 8);
         for (ModCatalog.Status s : tests) PUi.add(box, PUi.body(a, said(s)), box.getChildCount() == 0 ? 0 : 10);
-        PUi.add(content, note(a, "Peanuts Native hosts none of these files. Get opens the makers' site in your browser."), 12);
+        PUi.add(content, note(a, "Emu Native hosts none of these files. Get opens the makers' site in your browser."), 12);
     }
 
     private static void fact(Activity a, LinearLayout box, String icon, String label, String value, View.OnClickListener tap) {
@@ -229,7 +229,7 @@ public final class ModCatalogUi {
     private static void get(Activity a, Game g, ModCatalog.Entry e) {
         ModSource src = e.source();
         LinearLayout box = column(a);
-        PUi.add(box, PUi.body(a, e.name + " comes from its makers' site, " + host(src.link()) + ". Download it there, then open the download with Add mod, or share it with Peanuts Native."), 0);
+        PUi.add(box, PUi.body(a, e.name + " comes from its makers' site, " + host(src.link()) + ". Download it there, then open the download with Add mod, or share it with Emu Native."), 0);
         if (e.kit != null) PUi.add(box, PUi.small(a, "It was made for another version of " + g.name + ". Its mod kit converts it for yours when you add it."), 6);
         PUi.sheet(a, "Get " + e.name, box).setPositiveButton("Open the download page", (x, w) -> open(a, src.link())).setNegativeButton("Cancel", null).show();
     }

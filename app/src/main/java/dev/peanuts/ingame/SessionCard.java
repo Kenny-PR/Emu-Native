@@ -87,7 +87,7 @@ final class SessionCard {
         c.drawRect(52, 592, right, 594, p);
         Drawable nut = Look.icon(a, "peanut", Look.Ink.SELECTED);
         if (nut != null) { nut.setBounds(50, 616, 90, 656); nut.draw(c); }
-        c.drawText("Peanuts Native", 100, 646, words(28, 0xFFFFF1D2, true));
+        c.drawText("Emu Native", 100, 646, words(28, 0xFFFFF1D2, true));
         TextPaint d = words(26, 0xFFD8CBAE, false);
         String who = device ? f.device + (f.how.isEmpty() ? "" : ", " + f.how) : f.how;
         who = TextUtils.ellipsize(who, d, right - 340, TextUtils.TruncateAt.END).toString();
@@ -174,7 +174,7 @@ final class SessionCard {
         save.setOnClickListener(x -> {
             MenuFeel.select(x);
             save.setText("Saving");
-            host.savePicture(card[0], "Peanuts session " + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new java.util.Date()), ok -> save.setText(ok ? "Saved" : "Not saved"));
+            host.savePicture(card[0], Emu Native session " + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new java.util.Date()), ok -> save.setText(ok ? "Saved" : "Not saved"));
         });
         share.setOnClickListener(x -> {
             MenuFeel.select(x);

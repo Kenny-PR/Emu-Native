@@ -1370,7 +1370,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     /** A picture of the game alone into Pictures/Peanuts (the on-screen Capture, the in-game menu's Peanuts tab); told (or null): whether it was saved, on the UI thread */
     void capture(java.util.function.Consumer<Boolean> told) {
         GameCapture.take(this, gameSurface, controls.pictureRect(),
-                "Peanuts " + titleId() + " " + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date()), told);
+                "Emu Native " + titleId() + " " + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date()), told);
     }
 
     /** The game's picture as it shows now, small, for the in-game menu's dialogs (dev.peanuts.ingame.Pop.picture); null when it cannot be read */

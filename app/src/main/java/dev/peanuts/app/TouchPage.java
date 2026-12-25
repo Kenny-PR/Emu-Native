@@ -696,7 +696,7 @@ public final class TouchPage extends Activity {
                 List<Pnc.Input> in = new ArrayList<>();
                 in.add(new Pnc.Input(f.getName(), java.nio.file.Files.readAllBytes(f.toPath())));
                 Pnc.Bundle read = Pnc.read(in, "", 0f, 0f);
-                if (read.screensOnly) { notes.add(f.getName() + " is a converted layout, not a Peanuts .pnc"); continue; }
+                if (read.screensOnly) { notes.add(f.getName() + " is a converted layout, not a .pnc layout file"); continue; }
                 games.add(Pnc.forGame(read, id));
             } catch (IOException | RuntimeException e) {
                 android.util.Log.w("nxnative", "on-screen controls: kit layout " + f.getName() + " not read: " + e);
