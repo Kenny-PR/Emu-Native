@@ -3000,7 +3000,7 @@ public final class Library {
     /** The hero's frame: rounded 16 dp, the art clipped to it; the game is named by the strip, so it says nothing to a screen reader */
     private FrameLayout heroBox() {
         FrameLayout f = new FrameLayout(a);
-        f.setBackground(PUi.round(PUi.col(a, R.color.bn_card), PUi.dp(a, 16), 0, 0));
+        f.setBackground(PUi.round(PUi.col(a, R.color.pn_card), PUi.dp(a, 16), 0, 0));
         f.setClipToOutline(true);
         f.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return f;
@@ -3119,12 +3119,12 @@ public final class Library {
         int hp = PUi.dp(a, 10), vp = PUi.dp(a, 6);
         p.setPadding(hp, vp, hp, vp);
         if (check) {
-            ImageView ok = round(16, R.color.bn_leaf, 0, "check", R.color.bn_on_leaf);
+            ImageView ok = round(16, R.color.pn_leaf, 0, "check", R.color.pn_on_leaf);
             LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(PUi.dp(a, 16), PUi.dp(a, 16));
             olp.rightMargin = PUi.dp(a, 6);
             p.addView(ok, olp);
         }
-        TextView t = PUi.text(a, text, 12, R.color.bn_text, 600);
+        TextView t = PUi.text(a, text, 12, R.color.pn_text, 600);
         t.setSingleLine(true);
         p.addView(t, PUi.wrap());
         return p;
@@ -3140,7 +3140,7 @@ public final class Library {
      * as a grid cell's focus ring. The halos are the accent in bands outside the cover; the ring is the banana ring of a focused cover.
      */
     private Drawable glowRing() {
-        int accent = PUi.col(a, R.color.bn_accent);
+        int accent = PUi.col(a, R.color.pn_accent);
         GradientDrawable outer = new GradientDrawable();
         outer.setColor(Color.TRANSPARENT);
         outer.setStroke(PUi.dp(a, 16), (Math.round(0.18f * 255) << 24) | (accent & 0x00FFFFFF));
@@ -3149,7 +3149,7 @@ public final class Library {
         halo.setColor(Color.TRANSPARENT);
         halo.setStroke(PUi.dp(a, 10), (Math.round(0.55f * 255) << 24) | (accent & 0x00FFFFFF));
         halo.setCornerRadius(PUi.dp(a, 24));
-        GradientDrawable ring = PUi.round(Color.TRANSPARENT, PUi.dp(a, 20), PUi.col(a, R.color.bn_banana), PUi.dp(a, 3));
+        GradientDrawable ring = PUi.round(Color.TRANSPARENT, PUi.dp(a, 20), PUi.col(a, R.color.pn_primary), PUi.dp(a, 3));
         LayerDrawable d = new LayerDrawable(new Drawable[] {outer, halo, ring});
         d.setLayerInset(0, -PUi.dp(a, 8), -PUi.dp(a, 8), -PUi.dp(a, 8), -PUi.dp(a, 8));
         d.setLayerInset(1, -PUi.dp(a, 4), -PUi.dp(a, 4), -PUi.dp(a, 4), -PUi.dp(a, 4));
@@ -3288,7 +3288,7 @@ public final class Library {
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(PUi.dp(a, 10), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
         ImageView g = new ImageView(a);
-        g.setImageDrawable(new KeyGlyph(a, key, PUi.col(a, R.color.bn_accent), PUi.col(a, R.color.bn_bg), 22));
+        g.setImageDrawable(new KeyGlyph(a, key, PUi.col(a, R.color.pn_accent), PUi.col(a, R.color.pn_bg), 22));
         h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 22), PUi.dp(a, 22)));
         TextView t = PUi.text(a, word, 15, R.color.pn_text, 600);
         t.setSingleLine(true);
@@ -3474,7 +3474,7 @@ public final class Library {
             b = PUi.button(a, label, PUi.Kind.QUIET, l);
             b.setTextColor(PUi.col(a, R.color.pn_text));
             b.setTextSize(17);
-            b.setCompoundDrawablesRelativeWithIntrinsicBounds(new KeyGlyph(a, key, PUi.col(a, R.color.bn_accent), PUi.col(a, R.color.bn_bg), 26), null, null, null);
+            b.setCompoundDrawablesRelativeWithIntrinsicBounds(new KeyGlyph(a, key, PUi.col(a, R.color.pn_accent), PUi.col(a, R.color.pn_bg), 26), null, null, null);
             b.setCompoundDrawablePadding(PUi.dp(a, 8));
         } else {
             PUi.Kind kind = first ? PUi.Kind.PRIMARY : PUi.Kind.GLASS;

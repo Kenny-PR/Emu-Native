@@ -8,9 +8,9 @@
     <color name="pn_classic_card">#FF1B1830</color>
     <color name="pn_classic_card_stroke">#FF38315C</color>
     <color name="pn_classic_tint">#FF232038</color>
-    <color name="pn_classic_banana">#FF8B7CFF</color>
-    <color name="pn_classic_banana_deep">#FF6A5CFF</color>
-    <color name="pn_classic_on_banana">#FF17102E</color>
+    <color name="pn_classic_primary">#FF8B7CFF</color>
+    <color name="pn_classic_primary_deep">#FF6A5CFF</color>
+    <color name="pn_classic_on_primary">#FF17102E</color>
     <color name="pn_classic_text">#FFF2F0FA</color>
     <color name="pn_classic_text_2">#FFA9A3C8</color>
     <color name="pn_classic_accent">#FF8B7CFF</color>

@@ -71,7 +71,7 @@ public final class PUi {
 
     /** The same glass with the danger colour in it, for the Stop the game pill */
     public static GradientDrawable glassDanger(Context c, float radiusDp) {
-        return round((col(c, R.color.bn_danger) & 0x00FFFFFF) | 0x33000000, dp(c, radiusDp), 0x66FFFFFF, dp(c, 1));
+        return round((col(c, R.color.pn_danger) & 0x00FFFFFF) | 0x33000000, dp(c, radiusDp), 0x66FFFFFF, dp(c, 1));
     }
 
     /** A sheet over the live game: the sheet's own dark fill at 90 % with the glass hairline, so the game and its touch controls do not show through (a plain drawable cannot blur what is behind it, so the strong fill is the frost; Home and Settings keep the light glass, they sit over the dark gradient, not the game) */

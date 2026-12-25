@@ -29,7 +29,7 @@ final class DrsSlider {
         for (int v = 0; v < steps.length; v++) steps[v] = Prefs.DRS_NAMES[pos(v)];
         int[] cur = {index};
         AlertDialog[] dlg = new AlertDialog[1];
-        TextView big = Ui.text(c, Prefs.DRS_NAMES[index], 34, R.color.bn_text, 700);
+        TextView big = Ui.text(c, Prefs.DRS_NAMES[index], 34, R.color.pn_text, 700);
         big.setGravity(Gravity.CENTER);
         LinearLayout slider = dev.peanuts.ui.Sheet.slider(c, null, steps, pos(index), "20%", "Off", v -> {
             cur[0] = pos(v);

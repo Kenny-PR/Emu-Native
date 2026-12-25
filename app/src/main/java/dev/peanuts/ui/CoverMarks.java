@@ -171,11 +171,11 @@ final class CoverMarks {
             inset = PUi.dp(c, 2.5f);
             track.setStyle(Paint.Style.STROKE);
             track.setStrokeWidth(PUi.dp(c, 3));
-            track.setColor((PUi.col(c, R.color.bn_banana) & 0x00FFFFFF) | 0x40000000);
+            track.setColor((PUi.col(c, R.color.pn_primary) & 0x00FFFFFF) | 0x40000000);
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeWidth(PUi.dp(c, 3));
             line.setStrokeCap(Paint.Cap.ROUND);
-            line.setColor(PUi.col(c, R.color.bn_banana));
+            line.setColor(PUi.col(c, R.color.pn_primary));
             this.percent = Math.max(0, Math.min(100, percent));
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }

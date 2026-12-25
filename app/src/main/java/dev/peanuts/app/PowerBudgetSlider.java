@@ -35,7 +35,7 @@ final class PowerBudgetSlider {
         for (int i = 0; i < steps.length; i++) steps[i] = Prefs.powerBudgetLabel(STEPS[i]);
         int[] cur = {deci};
         AlertDialog[] dlg = new AlertDialog[1];
-        TextView big = Ui.text(c, Prefs.powerBudgetLabel(deci), 34, R.color.bn_text, 700);
+        TextView big = Ui.text(c, Prefs.powerBudgetLabel(deci), 34, R.color.pn_text, 700);
         big.setGravity(Gravity.CENTER);
         LinearLayout slider = dev.peanuts.ui.Sheet.slider(c, null, steps, index(deci), "Off", "10.0 W", v -> {
             cur[0] = STEPS[v];

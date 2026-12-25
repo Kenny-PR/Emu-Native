@@ -121,7 +121,7 @@ final class NoviceDetail {
             row.addView(badge);
             top.addView(row);
         }
-        TextView big = Ui.text(a, names[index], 34, R.color.bn_text, 700);
+        TextView big = Ui.text(a, names[index], 34, R.color.pn_text, 700);
         big.setGravity(Gravity.CENTER);
         dev.peanuts.ui.Sheet.Slider slider = dev.peanuts.ui.Sheet.slider(a, null, names, index, left, right, v -> {
             big.setText(names[v]);

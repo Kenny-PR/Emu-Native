@@ -401,7 +401,7 @@ public final class UsersPage {
         LinearLayout text = new LinearLayout(c);
         text.setOrientation(LinearLayout.VERTICAL);
         text.setPadding(PUi.dp(c, 14), 0, 0, 0);
-        TextView name = PUi.text(c, u.name, 24, R.color.bn_text, 800);
+        TextView name = PUi.text(c, u.name, 24, R.color.pn_text, 800);
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         text.addView(name);

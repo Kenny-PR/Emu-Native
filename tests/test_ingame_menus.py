@@ -164,7 +164,7 @@ class Premium(unittest.TestCase):
         self.assertIn('ring(dp, ACCENT, true)', pp, 'the chosen one: a yellow ring with its dot')
         pui = (APP / 'main/java/dev/peanuts/ui/PUi.java').read_text(encoding='utf-8')
         self.assertIn('public static GradientDrawable glassDanger(Context c, float radiusDp)', pui, 'the red glass, next to the purple one')
-        self.assertIn('R.color.bn_danger', pui, "the danger colour is the palette's own, no new colour")
+        self.assertIn('R.color.pn_danger', pui, "the danger colour is the palette's own, no new colour")
         self.assertIn('public static GradientDrawable glassSheet(Context c, float radiusDp)', pui, 'the sheets over the game: their own strong glass')
         self.assertIn('0xE6202124', pui, 'the sheet fill: the sheet dark at 90 %, so the game behind does not show through')
         self.assertIn('0x47FFFFFF', pui, 'the sheet keeps the glass hairline')
