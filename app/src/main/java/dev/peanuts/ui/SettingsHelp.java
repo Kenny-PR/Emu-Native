@@ -55,6 +55,7 @@ public final class SettingsHelp {
         put(m, "Upscaler", "How the picture is stretched to fill your screen. SGSR 1 is the recommended balance of sharpness and heat. FSR is sharper; plain filters are lightest.", "SGSR 1");
         put(m, "FSR sharpness", "How strongly FSR sharpens the picture. Higher is crisper and can show hard edges.", "Default");
         put(m, "CRT filter", "Draws the picture as a CRT shows it: scanlines, and for the CRT looks an aperture-grille mask and a vignette, curved as well. A game can have its own, and the quick menu changes it live.", "Off");
+        put(m, "CRT filter on the bottom screen", "Draws the companion page on the second screen as a CRT shows it, with scanlines. It only changes that page, not the game.", "Off");
         put(m, "Dynamic resolution", "The game lowers its own resolution in heavy scenes so frame rate holds. The percentage is the lowest it can go. Recommended: leave it as it is unless a game stutters.", "40%");
         put(m, "Frame rate cap", "The highest frame rate games run at. A lower cap saves battery and keeps the device cooler.", "60 fps");
         put(m, "Thermal cap", "If the phone gets hot, games above 30 fps are held at 30 fps until it cools down. Automatic protection. Recommended: On.", "On");

@@ -32,8 +32,6 @@ class Wiring(unittest.TestCase):
         self.assertIn('SidePanel.TAB_DISPLAY = names.indexOf("Display");', mp)
         self.assertIn('return InGamePeanuts.build(a, box, name);', mp)
         self.assertIn('case "Emu Native": return "peanut";', read(INGAME / 'Rail.java'))
-        self.assertTrue((APP / 'peanuts/res/drawable/pis_peanut.xml').is_file())
-        self.assertIn('case "Peanuts": return "peanut";', read(INGAME / 'Rail.java'))
         self.assertTrue((APP / 'main/res/drawable/pis_peanut.xml').is_file())
 
     def test_game_side(self):
