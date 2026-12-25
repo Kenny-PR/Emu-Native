@@ -3091,7 +3091,7 @@ public final class Library {
         }
         if (e != null && e.ms > 0) {
             String[] pl = HomeViews.playLine(e.ms, e.lastRun);
-            View p = heroPill(pl[0] + pl[1] + (pl[2].isEmpty() ? "" : " · " + pl[2] + pl[3]), false);
+            View p = heroPill(PUi.joined(pl[0] + pl[1], pl[2].isEmpty() ? null : pl[2] + pl[3]), false);
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (any) plp.leftMargin = PUi.dp(a, 8);
             pills.addView(p, plp);

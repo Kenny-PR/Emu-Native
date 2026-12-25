@@ -30,7 +30,7 @@ class EmuFlowQuality(unittest.TestCase):
         self.assertIn("Prefs.fgQuality(c, v)", rows)
         self.assertIn("Native.frameGenQualitySet(v)", rows)
         # With the other EmuFlow choices: only shown for the EmuFlow engine, and gone from the Emu Native tab
-        self.assertIn("emuflowOnly.setVisibility(on(c, titleId) && engine(c) == 1", rows)
+        self.assertIn("emuflowOnly.setVisibility(v == FrameGenChoice.EMUFLOW ? View.VISIBLE : View.GONE)", rows)
         tab = (JAVA / "dev/peanuts/ingame/PeanutsTab.java").read_text()
         self.assertNotIn("Quality MAX", tab)
 
