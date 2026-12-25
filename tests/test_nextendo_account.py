@@ -89,9 +89,6 @@ class Sources(unittest.TestCase):
         self.assertIn('fpsLockOf(g), drsFloorOf(g), onlinePlayOf(g),', g)   # fg_grid follows online_play as column 57
         self.assertIn('p.onlinePlay = c.length > 56 ? c[56] : "";', src(APP / 'main/java/dev/peanuts/app/Profile.java'))
         self.assertIn('| `online_play` |', src(ROOT / 'games/README.md'))
-        self.assertIn('fpsLockOf(g), drsFloorOf(g), onlinePlayOf(g)]', g)
-        self.assertIn('p.onlinePlay = c.length > 56 ? c[56] : "";', src(APP / 'main/java/dev/peanuts/app/Profile.java'))
-        self.assertIn('| `online_play` |', src(ROOT / 'games/README.md'))
 
     def test_keys_and_log(self):
         self.assertIn('if (PROTECTED.contains(k) || dev.peanuts.online.OnlineEnv.launcherOnly(k))', src(APP / 'main/java/dev/peanuts/app/GameActivity.java'))

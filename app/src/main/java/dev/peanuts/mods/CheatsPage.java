@@ -52,7 +52,7 @@ import dev.peanuts.ui.Sheet;
 public final class CheatsPage {
     private CheatsPage() {}
 
-    static final String CHEATS = "cheats", MODS = "mods";
+    static final String CHEATS = "cheats", MODS = "mods", GET = "get";   // GET: Get mods, the store (dev.peanuts.ui.ModCatalogUi), a page of its own in place of the tabs
 
     /** The game the page is open for, null: the game's own page shows */
     private static Game openFor;
@@ -62,6 +62,7 @@ public final class CheatsPage {
     private static int gameScroll;      // where the game's page was when the page opened, for Back
     private static boolean toTop;       // the page shows anew (opened, another tab): at its top
     private static boolean inArea;      // the page is an area of the game's page in areas (dev.peanuts.ui.GamePage): no top of its own, Back and L1 / R1 are the area's
+    private static String getEntry;     // Get mods: the entry whose page shows, null: the store's cards
 
     /** A game as the game's page has it */
     static final class Game {
@@ -103,6 +104,12 @@ public final class CheatsPage {
 
     /** MainActivity.onBackPressed (through SettingsPage.onBack): Mods & Cheats closes to the game's page; true when it did */
     public static boolean onBack(Activity a) {
+        if (GET.equals(tab) && openFor != null && a == owner) {   // Get mods, in the page or in the area: an entry back to the cards, the cards back to Mods
+            if (getEntry != null) getEntry = null; else tab = MODS;
+            toTop = true;
+            rebuild();
+            return true;
+        }
         if (inArea) return false;   // the game's page in areas: Back goes to its tiles (GamePage.onBack)
         if (openFor == null || a != owner) return false;
         close();
@@ -114,12 +121,26 @@ public final class CheatsPage {
         if (inArea) return false;   // the game's page in areas: L1 / R1 step its areas
         if (openFor == null || !openFor.titleId.equals(titleId)) return false;
         tab = tab.equals(CHEATS) ? MODS : CHEATS;
+        getEntry = null;
         toTop = true;
         return true;
     }
 
+    /** Get mods (dev.peanuts.ui.ModCatalogUi.row, in the Mods tab): the store shows in place of the tabs; false when the page does not show */
+    public static boolean getMods() {
+        if (openFor == null || again == null) return false;
+        tab = GET;
+        getEntry = null;
+        toTop = true;
+        again.run();
+        return true;
+    }
+
+    /** Leaving the page leaves Get mods: it opens on its tabs again */
+    private static void leaveGet() { if (GET.equals(tab)) tab = MODS; getEntry = null; }
+
     /** Home or Settings shows (BottomScreen.home, SettingsPage.lay): the page is closed */
-    public static void left() { openFor = null; inArea = false; dev.peanuts.settings.ModsSection.listChanged = null; }
+    public static void left() { openFor = null; inArea = false; leaveGet(); dev.peanuts.settings.ModsSection.listChanged = null; }
 
     /**
      * The game's page in areas (dev.peanuts.ui.GamePage): the page's content in the area Mods &amp; Cheats (pane: the area's column under its title):
@@ -140,6 +161,7 @@ public final class CheatsPage {
         if (!inArea) return;
         inArea = false;
         openFor = null;
+        leaveGet();
         dev.peanuts.settings.ModsSection.listChanged = null;
     }
 
@@ -161,6 +183,7 @@ public final class CheatsPage {
 
     private static void close() {
         openFor = null;
+        leaveGet();
         dev.peanuts.settings.ModsSection.listChanged = null;
         if (again == null) return;
         again.run();
@@ -296,6 +319,7 @@ public final class CheatsPage {
 
     /** The page; own: with its top (Back, the titles) kept at the top (its own page), else the bar alone (an area of the game's page) */
     private static void page(Activity a, LinearLayout content, Game g, boolean own) {
+        if (GET.equals(tab)) { store(a, content, g, own); return; }
         Model m = new Model(a, g);
         boolean wide = a.getResources().getConfiguration().screenWidthDp >= 600;
         int mods = modsCount(a, g);

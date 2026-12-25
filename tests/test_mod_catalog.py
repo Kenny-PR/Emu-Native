@@ -178,6 +178,8 @@ class ReleasedApps(unittest.TestCase):
             for f in ('build/Kits', 'build/ModKits', 'build/KitNotes', 'build/BuildListener', 'build/BuildLogBundle', 'build/BuildLog', 'build/ProfilePairs',
                       'mods/ModPort', 'mods/PortInstall', 'mods/ModStore', 'mods/Bflan', 'mods/Bflyt', 'mods/Bntx', 'mods/Msbt', 'mods/Sarc'):
                 r = subprocess.run(['git', 'show', f'{name}:app/src/main/java/dev/peanuts/{f}.java'], cwd=REPO, capture_output=True)
+                if r.returncode != 0:   # the released tags predate the restructure to app/
+                    r = subprocess.run(['git', 'show', f'{name}:android/app/src/main/java/dev/peanuts/{f}.java'], cwd=REPO, capture_output=True)
                 if r.returncode == 0:
                     (src / f'{f}.java').parent.mkdir(parents=True, exist_ok=True)
                     (src / f'{f}.java').write_bytes(r.stdout)

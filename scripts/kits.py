@@ -1703,6 +1703,7 @@ def mod_make(repo, only=()):
         out[name] = data
         mods += [({'name': 'mod'}.get(c[0], c[0]), title, port, c[1]) for c in sorted((c for c in mod_rows(text) if c[0] in ('name', 'match')), key=lambda c: c[0] != 'name')]
         notes += [(title, port, x['version'], *n) for x in (v, *older) for n in x['notes']]
+    notes += [(line,) for line in catalog_rows(repo, only)]   # the catalogue's entry rows: a kind an earlier app passes over
     return out, mod_list_text(kits, mods, notes)
 
 
@@ -1741,7 +1742,8 @@ def mod_merge(published, new):
     kits, mods, notes = mod_read_list(new)
     kits = [r for r in kits if version_key(r['version']) >= (1, 0, 0)]
     ports = {(r['title'], r['port']) for r in kits}
-    mods, notes = [r for r in mods if r[1:3] in ports], [n for n in notes if n[:2] in ports and version_key(n[2]) >= (1, 0, 0)]
+    later = [n for n in notes if len(n) == 1]   # later kinds of rows as the tree has them: its catalogue is the one published, entries taken out go
+    mods, notes = [r for r in mods if r[1:3] in ports], [n for n in notes if len(n) > 1 and n[:2] in ports and version_key(n[2]) >= (1, 0, 0)] + later
     if not published:
         return mod_list_text(kits, mods, notes)
     old, old_mods, old_notes = mod_read_list(published)
@@ -1753,7 +1755,7 @@ def mod_merge(published, new):
         if k not in have:
             kits.append(r)
     mods += [r for r in old_mods if not any(x[1:3] == r[1:3] for x in mods)]
-    notes += [n for n in old_notes if len(n) == 1 or not any(x[:3] == n[:3] for x in notes)]
+    notes += [n for n in old_notes if len(n) == 1 and not n[0].startswith('entry\t') and n not in notes or len(n) > 1 and not any(x[:3] == n[:3] for x in notes)]
     return mod_list_text(kits, mods, notes)
 
 

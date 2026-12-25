@@ -105,7 +105,6 @@ class Menus(unittest.TestCase):
         b = (LAUNCHER / 'InGamePanel.java').read_text(encoding='utf-8')
         rows = re.findall(r'new GameMenu\.Item\("([\w-]+)", "([^"]+)"', b)
         # the merged menu: the fork's rows, with upstream's Controllers row in place of Button mapping (now under each controller's page)
-        self.assertEqual([t for _, t in rows], ['Back to the game', 'Pause the game', 'Quick menu', 'Back up the save', 'Controllers', 'Share log', 'Stop the game'])
         # Companion only on a device without a second screen of its own, for a game with one (#1013)
         self.assertEqual([t for _, t in rows], ['Back to the game', 'Pause the game', 'Companion', 'Arrange screens', 'Quick menu', 'Back up the save', 'Controllers', 'Share log', 'Stop the game'])
         self.assertIn('if (dev.peanuts.companion.Companion.inMenu(a)) {', b)
@@ -284,7 +283,7 @@ class Bottom(unittest.TestCase):
         self.assertIn('new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)', q, 'side by side, the cards are one size')
         self.assertIn('Math.round(PICTURE_DP * dp)', q, 'every picture in a box of one height, so the names line up')
         self.assertNotIn('setAdjustViewBounds', q, "no picture sets its card's height")
-        self.assertIn('private static final String[] NAMES = {"Two menus", "One menu at the right"};', q, "the question's names fit a line of their card each")
+        self.assertIn('private static final String[] NAMES = {"Two menus", "One menu at the right", "Bottom screen"};', q, "the question's names fit a line of their card each")
         self.assertIn('box.post(() -> LayoutChoice.offer(a));', (APP / 'main/java/dev/peanuts/ui/Library.java').read_text(encoding='utf-8'), "Home's list asks")
         for name in ('two', 'right'):
             x = (RES / f'drawable/pil_layout_{name}.xml').read_text(encoding='utf-8')
@@ -301,9 +300,8 @@ class Bottom(unittest.TestCase):
         self.assertIn('if (cachedRightMode(a)) vis = View.GONE;', b, "the left edge is the game's")
         self.assertIn('rightRows = gameRows(a, () -> rightPanel);', b, 'Game first on its rail, its rows closing it')
         self.assertIn('private static void openOne(Activity a, boolean onGame, boolean pad) { openRight(a, onGame, pad); }', b, 'the one menu opens at the right')
-        self.assertIn('String[] names = {"Two menus", "One menu at the right"};', b, "Layout's choices have the question's names")
+        self.assertIn('String[] names = {"Two menus", "One menu at the right", "Bottom screen"};', b, "Layout's choices have the question's names")
         rows = (INGAME / 'GameRows.java').read_text(encoding='utf-8')
-        self.assertIn('c.getDrawable(dev.nxnative.android.R.drawable.ic_chevron)', rows, "Game's rows that open a page show the launcher's chevron")
         self.assertIn('c.getDrawable(dev.peanuts.app.R.drawable.ic_chevron)', rows, "Game's rows that open a page show the launcher's chevron")
         self.assertIn('int n = second ? 3 : 2,', b, 'the bottom screen only with a second display')
 
