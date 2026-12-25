@@ -140,6 +140,11 @@ public final class LocalPage {
 
     /** Shows the page: the focus frame in its window, the first focus on first (its main button) or the page's first stop, and the column enters */
     public void show(View first) {
+        if (second) {
+            BottomScreen.pageFocus(a, true);   // before the owner loses the focus to the page: no dimming between the two
+            d.setOnDismissListener(x -> BottomScreen.pageClosed(a));
+            d.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(f -> { if (d.isShowing()) BottomScreen.pageFocus(a, f); });
+        }
         d.show();
         Window w = d.getWindow();
         if (w != null) padFocus(w);

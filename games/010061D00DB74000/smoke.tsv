@@ -1,5 +1,5 @@
 # Fresh save: the title, Start Game, the first slot and Normal into the prologue's night storm ("We shall always remember the night").
-# Frame steps halved by peanuts/scripts/smoke_halve.py: written on a phone against the doubled frame count before GitHub issue #2462 was fixed.
+# Frame steps halved by scripts/smoke_halve.py: written on a phone against the doubled frame count before GitHub issue #2462 was fixed.
 android_save	new
 android_keys	f2250:A,f2550:A,f2850:A,f3150:A
 android_secs	160

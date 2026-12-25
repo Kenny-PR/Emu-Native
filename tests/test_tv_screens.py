@@ -34,13 +34,13 @@ class ScreenRoleJvm(unittest.TestCase):
 class OnlyTheDevicesScreens(unittest.TestCase):
     def test_no_first_other_display_rule_left(self):
         # the old rule (any valid display besides the default one) took a TV for the second screen
-        src = read('dev/peanuts/Screens.java')
-        self.assertNotRegex(src, r'if \(d\.getDisplayId\(\) != own && d\.getDisplayId\(\) != Display\.DEFAULT_DISPLAY && d\.isValid\(\)\) return d;', 'dev/peanuts/Screens.java')
+        src = read('dev/peanuts/screens/Screens.java')
+        self.assertNotRegex(src, r'if \(d\.getDisplayId\(\) != own && d\.getDisplayId\(\) != Display\.DEFAULT_DISPLAY && d\.isValid\(\)\) return d;', 'dev/peanuts/screens/Screens.java')
 
     def test_users_bottom_uses_device_screens(self):
         pages = read('dev/peanuts/users/Bottom.java')   # the second half of Users, the Mii editor, Picture and Who's playing
         pages = pages[pages.index('private static Display second(Activity a, DisplayManager dm)'):]
-        self.assertIn('d.isValid() && dev.peanuts.Screens.ownScreen(a, d)) return d;', pages[:pages.index('\n    }')])
+        self.assertIn('d.isValid() && dev.peanuts.screens.Screens.ownScreen(a, d)) return d;', pages[:pages.index('\n    }')])
         for rel in ('dev/peanuts/companion/Companion.java', 'dev/peanuts/ui/BottomScreen.java', 'dev/peanuts/screens/Screens.java'):
             src = read(rel)
             self.assertNotRegex(src, r'if \(d\.getDisplayId\(\) != own && d\.getDisplayId\(\) != Display\.DEFAULT_DISPLAY && d\.isValid\(\)\) return d;', rel)
@@ -48,7 +48,6 @@ class OnlyTheDevicesScreens(unittest.TestCase):
         bottom = read('dev/peanuts/ui/BottomScreen.java')
         second = bottom[bottom.index('static Display secondDisplay(Activity a)'):]
         self.assertIn('dev.peanuts.screens.Screens.deviceScreen(a, m, own)', second[:second.index('\n    }')])
-        self.assertIn('d.isValid() && dev.peanuts.screens.Screens.ownScreen(a, d)) return d;', pages[:pages.index('\n    }')])
         comp = read('dev/peanuts/companion/Companion.java')
         has = comp[comp.index('public static boolean hasSecondDisplay'):comp.index('public static void env(')]
         self.assertIn('Screens.deviceScreen(c, dm, Display.DEFAULT_DISPLAY) != null', has)
@@ -69,8 +68,6 @@ class OnlyTheDevicesScreens(unittest.TestCase):
 
 
 class PlayOnTheTv(unittest.TestCase):
-    def test_tv_first_then_plain(self):
-        src = read('dev/peanuts/Screens.java')
     def test_tv_first_then_swap_then_plain(self):
         src = read('dev/peanuts/screens/Screens.java')
         start = src[src.index('public static void startGame'):src.index('static boolean startOn')]

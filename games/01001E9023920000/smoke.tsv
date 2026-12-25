@@ -1,5 +1,5 @@
 # Fresh save, start New Game on the default difficulty and advance the prologue.
-# Frame steps halved by peanuts/scripts/smoke_halve.py: written on a phone against the doubled frame count before GitHub issue #2462 was fixed.
+# Frame steps halved by scripts/smoke_halve.py: written on a phone against the doubled frame count before GitHub issue #2462 was fixed.
 android_save	new
 android_keys	f420:Plus,f525:A*68/30
 android_secs	95

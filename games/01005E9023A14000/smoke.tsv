@@ -1,5 +1,5 @@
 # Fresh save, confirm the title screen, start New Game and advance the opening story.
-# Frame steps halved by peanuts/scripts/smoke_halve.py: written on a phone against the doubled frame count before GitHub issue #2462 was fixed.
+# Frame steps halved by scripts/smoke_halve.py: written on a phone against the doubled frame count before GitHub issue #2462 was fixed.
 android_save	new
 android_keys	f600:A*64/30
 android_secs	95
