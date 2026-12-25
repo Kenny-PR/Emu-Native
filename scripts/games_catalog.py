@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""The game catalog, peanuts/games.json, and the Supported games table (peanuts/docs/README.github.md): every game
 """The game catalog, release/games.json, and the Supported games page (peanuts-docs/players/supported-games.md): every game
 this app version ships, from the sources the repository keeps:
 
@@ -10,14 +9,12 @@ this app version ships, from the sources the repository keeps:
   whether a companion exists, the GitHub accounts of the game's contributors (the Brought by column), and the other names players find it
   by (the app's game search: dev.peanuts.ui.GameSearch).
 
-    python3 scripts/games_catalog.py            # write peanuts/games.json and the table
     python3 scripts/games_catalog.py --refresh  # first: add a row to games.tsv for a game that ships without one, and set the
     python3 scripts/games_catalog.py            # write release/games.json, the app's copy of it and the page
     python3 scripts/games_catalog.py --refresh  # first: add a row to games.tsv for a game that ships without one, and set the
                                                         # companion column from eden-duo-companions' releases (network; GITHUB_TOKEN if set)
     python3 scripts/games_catalog.py --check    # exit 1 if a written file differs from what this script writes
 
-The table is written between the markers TABLE_BEGIN and TABLE_END; the rest of the README is left as it is. On main,
 The page (TABLE_PAGE) is written whole: the count sentence and the table. The README links it under "Supported games". On main,
 .github/workflows/catalog.yml runs this with --refresh (and issue_forms.py) when an input changes and once a day, and commits what changed, so
 adding or removing a game needs no step by hand. Warnings (printed, never fatal): a shipped game without a profile or a games.tsv row, a
@@ -33,14 +30,6 @@ import unicodedata
 import urllib.parse
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[2]
-APP_COPY = 'app/src/peanuts/res/raw/peanuts_games.json'
-GAMES = 'peanuts/games.tsv'
-READMES = ('peanuts-docs/project/README.github.md',)   # the Supported games table lives in the GitHub README, not the app's README
-TABLE_BEGIN = ('<!-- PEANUTS begin: the Supported games table, written by scripts/games_catalog.py from peanuts/games.tsv, '
-               'peanuts/release-titles.txt and the profiles. Edit peanuts/games.tsv, not this table -->')
-TABLE_END = '<!-- PEANUTS end: the Supported games table -->'
-# The app's companion catalog (app/src/main/java/dev/peanuts/Catalog.java): the releases and their asset names
 ROOT = Path(__file__).resolve().parents[1]
 APP_COPY = 'app/src/main/res/raw/peanuts_games.json'
 GAMES = 'release/games.tsv'

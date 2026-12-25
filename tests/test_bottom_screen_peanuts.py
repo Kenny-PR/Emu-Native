@@ -1,9 +1,4 @@
-"""The launcher's background peanuts pop when tapped, and count.
-
-Upstream's BananaBackgroundView draws the peanuts under the launcher's pages; a tap pops the peanut under it. The tap test (dev.peanuts.ui.BackgroundTap: a press on the background that moves no more than the slop and
-lifts before a long press, as MainActivity.bananaTaps) runs on the JVM; javac compiles it with app/src/jvmtest's BackgroundTapJvmTest. Skipped
-without a JDK. The pop is counted through MainActivity's own counter (Prefs.addBananaPopped and Settings' line), with upstream's pop animation and counter left as they are. The second display's panel (dev.peanuts.ui.BottomPanel) is gone, so the counting lives only in MainActivity's setOnPop lambda."""
-The launcher's page on the second display (dev.peanuts.ui.BottomPanel) draws upstream's PeanutBackgroundView under its pages, but nothing routed a tap to
+"""The launcher's page on the second display (dev.peanuts.ui.BottomPanel) draws upstream's PeanutBackgroundView under its pages, but nothing routed a tap to
 its popAt: tapping the peanuts there did nothing. The tap test (dev.peanuts.ui.BackgroundTap: a press on the background that moves no more than the slop and
 lifts before a long press, as MainActivity.peanutTaps) runs on the JVM; javac compiles it with app/src/jvmtest's BackgroundTapJvmTest. Skipped
 without a JDK. The rest reads the sources: the panel feeds every touch to it without taking any, pops the peanut under a tap, and the pop is counted through

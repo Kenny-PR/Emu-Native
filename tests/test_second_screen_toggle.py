@@ -1,7 +1,5 @@
 """The bottom screen's page for games without one, and the game's threads while it is out of the top-app group (measured on the AYN Thor, 2026-11-24): a tap on another app's window there made that app
 Android's top one, the game's process went from top-app to foreground and its threads to the small cores. So Peanuts' page is on by default for games without a
-companion (its window is the game's process), and the game's threads go to the fast cores while Android has it out of top-app. The companion and its
-four-finger toggle are gone with it."""
 companion (its window is the game's process), the game's threads go to the fast cores while Android has it out of top-app, and a four-finger tap on the game
 hides or shows the companion or the page (dev.peanuts.companion.Companion.toggleScreen)."""
 import re
@@ -67,7 +65,7 @@ class FastCoresAway(unittest.TestCase):
         self.assertIn('!group.equals("top-app")', tick)
         self.assertIn('Native.pinThreads(separateMain)', tick)   # #969 passes separateMain
         self.assertIn('Native.unpinThreads()', tick)   # Android's move back to top-app left the threads placed (Thor, 2026-11-24)
-        self.assertRegex(g, re.compile(r'onTopResumedActivityChanged\(boolean top\).*topResumed = top;.*if \(!top && started\) pinStart\(\);'))
+        self.assertRegex(g, re.compile(r'onTopResumedActivityChanged\(boolean top\).*topResumed = top;.*else if \(started\) pinStart\(\);'))
         self.assertIn('indexOf(":cpu:/")', body(g, 'static String cpuGroup()', '\n    }\n'))
 
 

@@ -1,7 +1,5 @@
 """Home, part 2 (on top of the six views): the key glyphs follow the controller (dev.peanuts.ui.PadGlyphs, Pads), "New" and the jump by letter
 (HomeOrder; on the JVM with app/src/jvmtest's HomeOrderJvmTest and PadGlyphsJvmTest, skipped without a JDK), Home's colours from the
-"""Home, part 2 (on top of the five views): the key glyphs follow the controller (dev.peanuts.ui.PadGlyphs, Pads), "New" and the jump by letter
-(HomeOrder; on the JVM with app/src/jvmtest's HomeOrderJvmTest and PadGlyphsJvmTest, skipped without a JDK), Home's colours from the
 chosen cover in every view, Continue, the strip's tick per game, the covers' glide and their flight into a game's page (FlipCovers), a pinch
 (HomePinch), the split for a tablet, the layout report for scripts/home_layout.py, and long lists (LazyGrid builds and draws only the
 rows near the screen). Y and a long press open the game's page at once,

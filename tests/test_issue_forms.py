@@ -1,5 +1,3 @@
-"""The game catalog (peanuts/games.json and the Supported games table, scripts/games_catalog.py) and the GitHub issue forms
-(.github/ISSUE_TEMPLATE, written by scripts/issue_forms.py).
 """The game catalog (release/games.json and the Supported games page, scripts/games_catalog.py) and the GitHub issue forms
 (.github/ISSUE_TEMPLATE, written by scripts/issue_forms.py).
 

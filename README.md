@@ -21,7 +21,7 @@
 
 ## Contents <!-- PEANUTS -->
 
-[Features](#features) | [What you need](#what-you-need) | [Getting started](#getting-started) | [Settings](#settings-worth-knowing) | [FAQ](#faq) | [Contributing](#contributing) | [Credits](#credits-and-license) <!-- PEANUTS -->
+[Supported games](#supported-games) | [Features](#features) | [What you need](#what-you-need) | [Getting started](#getting-started) | [Settings](#settings-worth-knowing) | [FAQ](#faq) | [Contributing](#contributing) | [Credits](#credits-and-license) <!-- PEANUTS -->
 
 ## What it is
 
@@ -34,6 +34,10 @@ What we focus on is simple: more of your games working, and working well. The ap
 supported — if you see it there, you can build it and play it.
 
 0.2.2 was checked on an AYN Thor (Adreno 740): the update from 0.2.1 kept every build kit and the games' history. Super Mario Odyssey and Mario Kart 8 Deluxe were played at 60 fps along their whole test route, in turns with 0.2.1, with no new errors in their logs.
+
+## Supported games
+
+The full list of supported games, with title IDs and supported updates, is in [peanuts-docs/players/supported-games.md](peanuts-docs/players/supported-games.md).
 
 ## Features
 

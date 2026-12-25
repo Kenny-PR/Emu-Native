@@ -227,7 +227,8 @@ class Gallery(unittest.TestCase):
             git('switch', '-c', 'theirs', 'base')
             write(games[:3] + games[4:])
             self.assertEqual(git('merge', '--no-commit', '--no-ff', 'ours', check=False).returncode, 1)
-            self.assertIn('            self.assertEqual(git('diff', '--name-only', '--diff-filter=U').stdout.strip(), 'README.md')
+            self.assertIn('<<<<<<<', out.read_text(encoding='utf-8'))
+            self.assertEqual(git('diff', '--name-only', '--diff-filter=U').stdout.strip(), 'README.md')
             with patch.object(docs_gallery, 'TABLE', table), patch.object(docs_gallery, 'OUT', out):
                 self.assertCountEqual(docs_gallery.rows(), games)
                 text = docs_gallery.readme()
