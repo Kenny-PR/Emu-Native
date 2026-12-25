@@ -7,6 +7,7 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -32,7 +33,10 @@ import java.util.function.Consumer;
  */
 final class HomeDock extends FrameLayout {
     private static final String TAG = "peanuts.home.dock";
-    private final LinearLayout bar, field;
+    private final FrameLayout bar;   // EMU NATIVE clean glass: the capsule, the gliding pill behind the tools, the tools' row
+    private final LinearLayout row, field;
+    private final View pill;
+    private int picked;   // the tool the pill rests on (Find first)
     private final EditText edit;
     private ScrollView watched;
     private boolean away, finding;
@@ -72,13 +76,20 @@ final class HomeDock extends FrameLayout {
         setClipChildren(false);
         setClipToPadding(false);
         int p16 = PUi.dp(c, 16);
-        bar = new LinearLayout(c);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER);
-        bar.setPadding(PUi.dp(c, 12), PUi.dp(c, 8), PUi.dp(c, 12), PUi.dp(c, 6));   // EMU NATIVE: five buttons now (Add in the dock): a slimmer capsule
-        bar.setBackground(PUi.glass(c, 26));   // frosted glass, as the header's buttons
+        bar = new FrameLayout(c);
+        bar.setBackground(PUi.glass(c, 26));   // frosted glass, as the header's buttons; a plain shape, nothing behind it is read or blurred (heat)
         bar.setElevation(PUi.dp(c, 8));
-        HomeBar.lines(bar, 14);   // as Home's bar at the top: one capsule, a thin line between two buttons
+        bar.setClipChildren(false);
+        pill = new View(c);   // the selected tool's glass pill: it glides between tools, stretching a little as it travels, never jumping
+        pill.setBackground(PUi.glassTint(c, 999));
+        pill.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        bar.addView(pill, new FrameLayout.LayoutParams(PUi.dp(c, 56), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL));
+        row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+        row.setPadding(PUi.dp(c, 12), PUi.dp(c, 8), PUi.dp(c, 12), PUi.dp(c, 6));   // EMU NATIVE: five buttons now (Add in the dock): a slimmer capsule, no divider lines (clean glass)
+        bar.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, orr, ob) -> placePill(false));
         addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
 
         field = new LinearLayout(c);
@@ -142,12 +153,73 @@ final class HomeDock extends FrameLayout {
 
     /** The dock's buttons (Library makes them: the same actions as the header's) */
     void buttons(View... tools) {
-        bar.removeAllViews();
+        row.removeAllViews();
         for (View t : tools) {
             if (t == null) continue;
             if (t.getParent() instanceof ViewGroup) ((ViewGroup) t.getParent()).removeView(t);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(PUi.dp(getContext(), 60), ViewGroup.LayoutParams.WRAP_CONTENT);   // EMU NATIVE: five cells fit a narrow phone
-            bar.addView(t, lp);
+            row.addView(t, lp);
+        }
+        paintPicked();
+        row.post(() -> placePill(false));
+    }
+
+    /** A finger down on a tool: the pill glides there (the tool's own press still runs: nothing is intercepted) */
+    @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && !finding && bar.getVisibility() == VISIBLE) {
+            float x = e.getX() - bar.getLeft(), y = e.getY() - bar.getTop();
+            if (x >= 0 && x < bar.getWidth() && y >= 0 && y < bar.getHeight()) {
+                for (int i = 0; i < row.getChildCount(); i++) {
+                    View t = row.getChildAt(i);
+                    if (t.getVisibility() == VISIBLE && x >= t.getLeft() && x < t.getRight()) { glide(i); break; }
+                }
+            }
+        }
+        return super.onInterceptTouchEvent(e);
+    }
+
+    /** The pill to tool i: one calm glide with a slight stretch, or at once under reduced motion */
+    private void glide(int i) {
+        if (i == picked) { placePill(false); return; }
+        picked = i;
+        paintPicked();
+        if (!Motion.on()) { placePill(false); return; }
+        View t = row.getChildAt(i);
+        if (t == null) return;
+        pill.animate().cancel();
+        float to = t.getLeft() + PUi.dp(getContext(), 2);
+        pill.animate().translationX(to).setDuration(420).setInterpolator(Motion.OUT);
+        android.animation.ObjectAnimator stretch = android.animation.ObjectAnimator.ofFloat(pill, View.SCALE_X, 1f, 1.22f, 1f);
+        stretch.setDuration(420);
+        stretch.setInterpolator(Motion.OUT);
+        stretch.start();
+    }
+
+    /** The pill rests on the picked tool (after a layout, a rebuild, reduced motion) */
+    private void placePill(boolean animate) {
+        if (picked >= row.getChildCount()) picked = 0;
+        View t = row.getChildCount() == 0 ? null : row.getChildAt(picked);
+        if (t == null || t.getWidth() == 0) { pill.setVisibility(INVISIBLE); return; }
+        pill.setVisibility(VISIBLE);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) pill.getLayoutParams();
+        lp.width = t.getWidth() - PUi.dp(getContext(), 4);
+        lp.height = Math.max(0, bar.getHeight() - PUi.dp(getContext(), 8));
+        lp.topMargin = PUi.dp(getContext(), 4);
+        pill.setLayoutParams(lp);
+        pill.setPivotX(lp.width / 2f);
+        if (!animate) { pill.animate().cancel(); pill.setTranslationX(t.getLeft() + PUi.dp(getContext(), 2)); pill.setScaleX(1f); }
+    }
+
+    /** The picked tool in Emu purple, the rest quiet (its icon and caption) */
+    private void paintPicked() {
+        Context c = getContext();
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View t = row.getChildAt(i);
+            if (!(t instanceof ViewGroup) || ((ViewGroup) t).getChildCount() < 2) continue;
+            int ink = PUi.col(c, i == picked ? R.color.pn_accent : R.color.pn_text_2);
+            View icon = ((ViewGroup) t).getChildAt(0), caption = ((ViewGroup) t).getChildAt(1);
+            if (icon instanceof ImageView) ((ImageView) icon).setColorFilter(ink);
+            if (caption instanceof TextView) ((TextView) caption).setTextColor(ink);
         }
     }
 
@@ -240,13 +312,21 @@ final class HomeDock extends FrameLayout {
         this.typed = typed;
         this.closed = closed;
         finding = true;
-        bar.animate().cancel();
         away = false;
+        picked = 0;   // Find is the picked tool: the pill is home when the dock morphs back
+        paintPicked();
+        // the dock morphs into the search field: the capsule fades and settles down as the field grows in its place, one calm motion
+        bar.animate().cancel();
+        field.animate().cancel();
         bar.setTranslationY(0);
         bar.setAlpha(1f);
-        bar.setVisibility(GONE);
         field.setVisibility(VISIBLE);
-        if (Motion.on()) { field.setAlpha(0f); field.setScaleX(0.92f); field.animate().alpha(1f).scaleX(1f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT); }
+        if (Motion.on()) {
+            field.setAlpha(0f); field.setScaleX(0.92f); field.setTranslationY(PUi.dp(getContext(), 6));
+            field.animate().alpha(1f).scaleX(1f).translationY(0).setDuration(360).setInterpolator(Motion.OUT);
+            bar.animate().alpha(0f).scaleX(0.96f).setDuration(200).setInterpolator(Motion.IN)
+                    .withEndAction(() -> { bar.setVisibility(GONE); bar.setAlpha(1f); bar.setScaleX(1f); });
+        } else bar.setVisibility(GONE);
         edit.requestFocus();
         InputMethodManager m = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (m != null) edit.post(() -> m.showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT));
@@ -260,11 +340,18 @@ final class HomeDock extends FrameLayout {
         finding = false;
         hideKeyboard();
         edit.clearFocus();
-        field.setVisibility(GONE);
-        bar.setVisibility(VISIBLE);
-        bar.setAlpha(1f);
-        bar.setTranslationY(0);
         away = false;
+        bar.animate().cancel();
+        field.animate().cancel();
+        bar.setVisibility(VISIBLE);
+        bar.setTranslationY(0);
+        placePill(false);
+        if (Motion.on()) {   // and morphs back: the field fades out as the capsule grows back, the pill already home on Find
+            bar.setAlpha(0f); bar.setScaleX(0.96f);
+            bar.animate().alpha(1f).scaleX(1f).setDuration(360).setInterpolator(Motion.OUT);
+            field.animate().alpha(0f).setDuration(180).setInterpolator(Motion.IN)
+                    .withEndAction(() -> { field.setVisibility(GONE); field.setAlpha(1f); });
+        } else { field.setVisibility(GONE); bar.setAlpha(1f); bar.setScaleX(1f); }
         Runnable r = closed;
         closed = null; typed = null;
         if (r != null) r.run();

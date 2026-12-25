@@ -227,6 +227,13 @@ public final class GamePage {
         bar.setMinimumHeight(PUi.dp(a, 48));
         bar.addView(PUi.back(a, v -> backKey(a)));
         p.addView(bar);
+        // EMU NATIVE clean glass: pressing a game opens this card, the exact information on top (cover, name, facts, play time,
+        // status), then the action, on strong frosted glass with big corners and room to breathe. A plain glass shape: nothing
+        // behind it is read or blurred, so it costs no heat; the words stay readable on any ground
+        LinearLayout card = new LinearLayout(a);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(PUi.glass(a, 30));
+        card.setPadding(PUi.dp(a, 18), PUi.dp(a, 18), PUi.dp(a, 18), PUi.dp(a, 18));
         LinearLayout head = PUi.row(a);
         head.setGravity(Gravity.CENTER_VERTICAL);
         ImageView cover = coverView(a);
@@ -258,22 +265,26 @@ public final class GamePage {
         CharSequence played = dev.peanuts.launch.PlayTime.line(a, f.titleId);
         if (played != null) PUi.add(col, PUi.small(a, played), 6);
         head.addView(col, PUi.weight());
-        PUi.add(p, head, 8);
+        card.addView(head);
+        String status = f.play != null ? (f.cold ? "Ready \u00b7 Cold \u00b7 30 fps" : "Ready") : f.built ? "Ready" : "Build needed";
+        TextView statusLine = PUi.text(a, status, 13, R.color.pn_accent, 700);
+        PUi.add(card, statusLine, 10);
         View whatsNew = newsLine(a, f);
-        if (whatsNew != null) PUi.add(p, whatsNew, 12);
+        if (whatsNew != null) PUi.add(card, whatsNew, 12);
         View pb = f.play == null ? primaryButton(a, f) : null;
         if (f.play != null) {
             Button b = playButton(a, f);
-            PUi.add(p, b, 14, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 48)));
+            PUi.add(card, b, 14, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 48)));
             play = b;
         } else if (pb != null) {
-            PUi.add(p, pb, 14);
+            PUi.add(card, pb, 14);
         } else if (f.missing != null) {
-            PUi.add(p, PUi.small(a, f.missing), 12);
+            PUi.add(card, PUi.small(a, f.missing), 12);
         }
-        if (got != null && got.shader != null) PUi.add(p, shaderLine(a, got.shader), 10);   // the optional shader update: one line under Play
-        PUi.add(p, PcBar.updateButton(a, f.titleId), 10);   // an update the connected PC has for this game
-        PUi.add(p, pnkUpdateButton(a, f), 10);
+        if (got != null && got.shader != null) PUi.add(card, shaderLine(a, got.shader), 10);   // the optional shader update: one line under Play
+        PUi.add(card, PcBar.updateButton(a, f.titleId), 10);   // an update the connected PC has for this game
+        PUi.add(card, pnkUpdateButton(a, f), 10);
+        PUi.add(p, card, 8);
         cover(a, f, cover, version, publisher, facts);
     }
 
@@ -342,6 +353,7 @@ public final class GamePage {
         View scrim = at + 1 < frame.getChildCount() ? frame.getChildAt(at + 1) : null;   // Ui.page's scrim under the status bar, above both
         Panel side = new Panel(a);
         side.setOrientation(LinearLayout.VERTICAL);
+        side.setBackground(PUi.glass(a, 30));   // EMU NATIVE clean glass: the game's information card at the left, as the phone's card on top
         panelView = side;
         ImageView back = PUi.back(a, v -> backKey(a));
         side.addView(back, new LinearLayout.LayoutParams(PUi.dp(a, 40), PUi.dp(a, 40)));
@@ -408,7 +420,7 @@ public final class GamePage {
             int gutter = PUi.dp(a, a.getResources().getConfiguration().screenWidthDp < 360 ? 16 : 20);
             int edge = Math.max(gutter, (w - i.left - i.right - PUi.dp(a, 1040)) / 2);
             v.setPadding(edge + i.left + PUi.dp(a, PANEL_DP + GAP_DP), i.top + PUi.dp(a, 8), edge + i.right, i.bottom + PUi.dp(a, 24));
-            side.setPadding(0, i.top + PUi.dp(a, 8), 0, i.bottom + PUi.dp(a, 16));
+            side.setPadding(PUi.dp(a, 14), i.top + PUi.dp(a, 14), PUi.dp(a, 14), i.bottom + PUi.dp(a, 16));
             if (sp.leftMargin != edge + i.left) { sp.leftMargin = edge + i.left; side.setLayoutParams(sp); }
             if (scrim != null && scrim.getLayoutParams() != null && scrim.getLayoutParams().height != i.top) { scrim.getLayoutParams().height = i.top; scrim.requestLayout(); }
             return in;

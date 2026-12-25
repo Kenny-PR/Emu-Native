@@ -123,13 +123,13 @@ class Wiring(unittest.TestCase):
         page = (UI / 'GamePage.java').read_text(encoding='utf-8')
         self.assertNotIn('detach(got.shader)', page, 'no card of text over the tiles')
         self.assertIn('PUi.add(side, shaderLine(a, got.shader), 12);', page, "wide: one line in the game's panel, under the play time")
-        self.assertIn('PUi.add(p, shaderLine(a, got.shader), 10);', page, 'a phone: one line under Play')
+        self.assertIn('PUi.add(card, shaderLine(a, got.shader), 10);', page, 'a phone: one line under Play')
         self.assertIn('update.performClick()', page, "the sheet's Update shaders is the card's own button (upstream's action)")
 
     def test_whats_new_is_one_line(self):
         page = (UI / 'GamePage.java').read_text(encoding='utf-8')
         self.assertIn('PUi.add(side, whatsNew, 10);', page, "wide: one line in the game's panel, under the facts")
-        self.assertIn('PUi.add(p, whatsNew, 12);', page, 'a phone: one line between the facts and Play')
+        self.assertIn('PUi.add(card, whatsNew, 12);', page, 'a phone: one line between the facts and Play')
         self.assertIn('KitsUi.history(a, f.titleId, f.name, inUse(f))', page, "A or a tap: every version, in the Build area's sheet")
         self.assertIn('if (!f.titleId.equals(newsFor)) { newsFor = f.titleId; news = dev.peanuts.build.Kits.history(a, f.titleId); newsKit = dev.peanuts.build.Kits.version(a, f.titleId); }', page,
                       "the history and the kit's version are read once a game, not at every area")

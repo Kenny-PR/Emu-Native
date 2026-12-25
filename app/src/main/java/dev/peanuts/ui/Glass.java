@@ -394,7 +394,9 @@ public final class Glass {
             Rect b = getBounds();
             if (b.isEmpty()) return;
             View host = host(this);
-            if (host == null || !c.isHardwareAccelerated() || !through(c, host, b)) { frost.draw(c); return; }
+            // EMU NATIVE clean glass, heat-aware: under battery saver, severe heat or a screen reader the slab is plain frost.
+            // Reading and blurring the background again is the glass's only real cost, and a hot phone does not pay it
+            if (host == null || Haptics.strained(ctx) || !c.isHardwareAccelerated() || !through(c, host, b)) { frost.draw(c); return; }
             if (Build.VERSION.SDK_INT < 33 || bender == null) {   // Android 12, or no shader: the piece blurred, the tint over it, the rim
                 c.drawPath(path, tintPaint);
                 drawRim(c);
