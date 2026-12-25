@@ -48,6 +48,7 @@ import dev.peanuts.app.R;
  * (a phone) has it at the top of the tiles (cover, name, facts, Play across the width) and each area as a page of its own, with Back to the tiles.
  */
 public final class GamePage {
+    private static final Map<String, TextView> tileLines = new HashMap<>();
     private GamePage() {}
 
     public static final String SAVES_AREA = GameAreas.SAVES;

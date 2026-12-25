@@ -91,6 +91,8 @@ public final class Library {
 
     /** The library of the activity that is showing (one MainActivity at a time; a recreated one gets a new instance that keeps the scan) */
     private static Library current;
+    private final Map<String, Boolean> companions = new HashMap<>();
+    private final Map<String, String> companionVersions = new HashMap<>();
     private static List<LibraryScanner.Title> lastTitles = new ArrayList<>();
     /** The newest scan's titles (Settings › Library › Free up space reads them) */
     static List<LibraryScanner.Title> titlesNow() { return lastTitles; }
@@ -106,6 +108,10 @@ public final class Library {
         dev.peanuts.local.ScannedGames.set(names, packs);
     }
     private static boolean everScanned;
+    private static List<CompanionPort.Item> catalog = new ArrayList<>();
+    private static boolean catalogFetched;
+    static List<CompanionPort.Item> catalogNow() { return catalog; }
+    static void screensChanged() { Library l = current; if (l != null && l.box != null && l.box.isAttachedToWindow()) l.render(); }
     /** Whether this process scanned the folders once: before that the library has no game that is not in upstream's list (PackImportUi waits for it) */
     static boolean scannedOnce() { return everScanned; }
     /** Home asks for All files access (MainActivity.onResumeViews: none, and a game outside the app's storage or no game yet): accessRow over the tabs */
@@ -3919,6 +3925,20 @@ public final class Library {
             companions.put(r.id(), c);
         }
         return c;
+    }
+
+    private String companionVersion(Row r) {
+        boolean fresh = !companions.containsKey(r.id());
+        if (!companionInstalled(r)) return null;
+        String v = fresh ? null : companionVersions.get(r.id());
+        if (v == null) {
+            CompanionPort.Item it = CompanionPort.forTitle(catalog, r.id());
+            File root = companionRoot(r);
+            v = it == null || root == null ? null : CompanionPort.installedVersion(root, it.packageName);
+            if (v == null) v = "";
+            companionVersions.put(r.id(), v);
+        }
+        return v.isEmpty() ? null : v;
     }
 
     // ---- Bottom screen ----

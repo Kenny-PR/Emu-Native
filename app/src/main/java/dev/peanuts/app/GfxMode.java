@@ -1,4 +1,6 @@
-package dev.nxnative.android;
+package dev.peanuts.app;
+
+import dev.peanuts.app.R;
 // PEANUTS: new file. Graphics mode: one tap sets the resolution scale, the upscaler and the background pipelines together — Speed (light, less heat), Normal (today's
 // defaults) and Quality (sharper, heavier). The mode is a preset over settings that already exist (ResScale, GameUpscaler, Prefs.psoAsync); it adds no host switch
 // and touches no game profile. The current mode is inferred from the four effective values (own, then recommended, then the main screen's default, then the

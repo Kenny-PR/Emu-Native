@@ -19,7 +19,7 @@ final class PeanutArt {
     static final float[] ZIG = {54, 18, 57, 27, 51, 36, 57, 45, 52, 54, 57, 63, 51, 72, 56, 81, 54, 92};   // the seam, top to foot
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path shell = new Path(), shade = new Path(), left = new Path(), right = new Path(), crack = new Path();
-    static final boolean EMU = dev.nxnative.android.BuildConfig.APPLICATION_ID.contains("emunative");   // EMU NATIVE: the Emu Native app's logo instead of the peanut
+    static final boolean EMU = dev.peanuts.app.BuildConfig.APPLICATION_ID.contains("emunative");   // EMU NATIVE: the Emu Native app's logo instead of the peanut
     private final Path emu = new Path();   // EMU NATIVE: the emu silhouette, in the disc
     private int ink = 255;   // a falling half's alpha, drawn on each of its paints (no layer a frame: the setup's peanut draws in software)
 

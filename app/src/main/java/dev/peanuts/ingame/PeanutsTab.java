@@ -62,8 +62,6 @@ public final class PeanutsTab extends LinearLayout {
         void help(String line);
         int powerBudget();
         void powerBudget(int deci);
-        int powerBudget();
-        void powerBudget(int deci);
     }
 
     /** The session before this one: when it ended, how long it was and the game's last picture (null: none kept) */
@@ -170,8 +168,8 @@ public final class PeanutsTab extends LinearLayout {
         TextView minus = text(a, 18, Look.TEXT, true), plus = text(a, 18, Look.TEXT, true);
         minus.setText("\u2212"); plus.setText("+"); minus.setGravity(Gravity.CENTER); plus.setGravity(Gravity.CENTER);
         java.util.function.IntConsumer stepBudget = d -> {
-            int at = 0; for (int i = 0; i < Power.BUDGETS.length; i++) if (Power.BUDGETS[i] == Power.budget()) at = i;
-            int v = Math.max(0, Math.min(Power.BUDGETS.length - 1, at + d));
+            int cur = 0; for (int i = 0; i < Power.BUDGETS.length; i++) if (Power.BUDGETS[i] == Power.budget()) cur = i;
+            int v = Math.max(0, Math.min(Power.BUDGETS.length - 1, cur + d));
             h.powerBudget(Power.BUDGETS[v]); Power.budget(Power.BUDGETS[v]);
             budgetValue.setText("Power budget" + ": " + budgetText(Power.BUDGETS[v]));
         };

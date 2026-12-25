@@ -11,7 +11,7 @@ import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
-import dev.nxnative.android.R;
+import dev.peanuts.app.R;
 import dev.peanuts.setup.SetupSteps;
 
 /**

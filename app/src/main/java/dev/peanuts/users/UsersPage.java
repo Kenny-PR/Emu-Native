@@ -410,7 +410,7 @@ public final class UsersPage {
         chips.setPadding(0, PUi.dp(c, 8), 0, 0);
         boolean starts = u.uid.equals(UsersPort.defaultUid(a));
         if (starts && users.size() > 1) chips.addView(PUi.chip(c, "Playing now"), chipLp(c));
-        List<dev.nxnative.android.UserSaves.Saved> mine = dev.nxnative.android.UserSaves.of(a, u.uid);
+        List<dev.peanuts.app.UserSaves.Saved> mine = dev.peanuts.app.UserSaves.of(a, u.uid);
         chips.addView(PUi.chip(c, savesText(mine.size())), chipLp(c));
         text.addView(chips);
         card.addView(text, PUi.weight());

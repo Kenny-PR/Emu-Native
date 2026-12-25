@@ -4,7 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.view.View;
-import android.widget.LinearLayout;
+import android.widget.*;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
@@ -145,7 +145,6 @@ final class Lsfg {
         if (dll != null) env.add("DM_LSFG_DLL=" + dll.getPath());
         env.addAll(FrameGenChoice.env(choice(c, titleId)));
         sentBackend = backendOf(c, titleId);   // what this run started with (push sends a generator only when the choice moves off it)
-        env.add("DM_FG_OWN=" + (own(c) ? 1 : 0));
         env.add("DM_LSFG_MULT=" + multiplier(c));
         env.add("DM_LSFG_TARGET=" + target(c));
         env.add("DM_LSFG_FLOW=" + flow(c));

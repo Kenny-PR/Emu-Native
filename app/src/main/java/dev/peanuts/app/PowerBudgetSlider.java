@@ -1,4 +1,6 @@
-package dev.nxnative.android;
+package dev.peanuts.app;
+
+import dev.peanuts.app.R;
 
 import android.app.AlertDialog;
 import android.content.Context;

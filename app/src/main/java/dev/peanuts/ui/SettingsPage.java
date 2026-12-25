@@ -38,6 +38,7 @@ import dev.peanuts.app.R;
  * The section that shows is kept while the app runs, so Back from Advanced, a game's page or another screen comes back to it.
  */
 public final class SettingsPage {
+    private static View explained;
     private SettingsPage() {}
 
     static final int WIDE_DP = 600, SIDEBAR_DP = 196, PAGE_DP = 900;   // PAGE_DP: MainActivity.build's Ui.page width (900)

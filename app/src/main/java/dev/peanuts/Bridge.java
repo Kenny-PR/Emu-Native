@@ -12,6 +12,8 @@ public final class Bridge {
     public static native String snapshot();
     /** The companion page's size as w << 16 | h, 0 while there is no page. */
     public static native int frameSize();
+    public static int pageWidth() { try { return frameSize() >>> 16; } catch (UnsatisfiedLinkError e) { return 0; } }
+    public static int pageHeight() { try { return frameSize() & 0xffff; } catch (UnsatisfiedLinkError e) { return 0; } }
     /** The newest page frame (RGBA8) into a direct buffer of at least w*h*4 bytes: true when a new one was written. */
     public static native boolean frame(ByteBuffer out, int w, int h);
     /** The next {@link #frame} writes the frame there is even when it was handed out before: for a page window made again, which has no pixels yet. */

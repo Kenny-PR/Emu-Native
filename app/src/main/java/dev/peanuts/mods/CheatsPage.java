@@ -1,5 +1,7 @@
 package dev.peanuts.mods;
 
+import dev.peanuts.ui.BottomScreen;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;

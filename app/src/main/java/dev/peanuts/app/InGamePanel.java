@@ -57,7 +57,8 @@ public final class InGamePanel {
     private static GameMenu.Item backupRow, companionRow, arrangeRow, controllersRow;   // companionRow and arrangeRow, the game's companion on one screen
     private static SidePanel bottomPanel;   // the menu on the bottom screen: a second quick menu, Game first on its rail
     private static dev.peanuts.ingame.BottomScreen bottomScreen;
-    private static boolean bottomKeys;   // the bottom menu is driven by keys, not touch (bottomTouched)
+    private static boolean bottomKeys;
+    static boolean keyDriven(SidePanel p) { return bottomKeys && p != null && p == bottomPanel; }   // the bottom menu is driven by keys, not touch (bottomTouched)
     private static View topDim;   // the game on the top screen, dimmed a little while the bottom screen's menu is open
     private static boolean fromGame;     // the quick menu was opened from the game menu: B goes back there
     private static boolean padOpened;    // ... with a controller

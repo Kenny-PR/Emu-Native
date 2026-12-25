@@ -1,5 +1,7 @@
 package dev.peanuts.online;
 
+import dev.peanuts.ui.BottomPanel;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;

@@ -18,6 +18,7 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import dev.peanuts.app.PeanutBackgroundView;
@@ -33,6 +34,8 @@ import dev.peanuts.update.Updates;
  * thread, so the buttons are there at once, and a page that cannot show them still updates.
  */
 public final class UpdatePage extends Activity {
+    private Runnable primary;
+    private String primaryWord = "";
     private static final String TAG = "nxupdate", NOTES = "notes";
     private static Updates.Source source;
 

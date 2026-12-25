@@ -1,10 +1,33 @@
 package dev.peanuts.companion;
 
+import android.app.ActivityManager;
+import android.content.Context;
+
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 /**
  * Installs a companion package: downloads the .dsmod.zip, verifies its sha256, checks that it holds package.json and dualscreen/manifest.json for the expected
@@ -22,14 +45,29 @@ import java.nio.file.Files;
  * </ul>
  */
 public final class Installer {
-    private Installer() {}
+    public interface Progress { void on(String what, long done, long total); }
 
     /** engine/peanuts/rt/mods/mod_runtime.h (DualScreenRuntimeVersion) - the runtime this app's native module host actually implements. No Java binding for the
      * C++ constant exists (it would need new JNI surface, out of this file's scope), so this is kept in sync by hand; a mismatch would make a compatible package
      * look incompatible or vice versa, so check both still agree after any runtime bump. */
     static final int RUNTIME_VERSION = 25;
 
+    private static final String VERSIONS_DIR = ".peanuts-versions";
+    private static final Pattern SHA256_LINE = Pattern.compile("([0-9A-Fa-f]{64})");
+
+    /** One lock per package name (found in review): install/activateLocalVersion/remove/forgetLocalVersion hold it for their whole operation, so a
+     * repair() triggered by the UI opening a screen can never run concurrently with one of them - without this, repair()'s delete(newSlot) could wipe a
+     * half-extracted ".new" an install() is still writing into, or restore ".old" while a swap mid-flight is between its own two renames, making its own
+     * error message lie about what just happened. A plain static map keyed by package name is a reasonable simplification for a device with one Peanuts
+     * install; if two different companionRoot()s ever legitimately shared a package name, they would serialize unnecessarily but never incorrectly. */
+    private static final Map<String, ReentrantLock> LOCKS = new ConcurrentHashMap<>();
+    private static ReentrantLock lockFor(String packageName) { return LOCKS.computeIfAbsent(packageName, k -> new ReentrantLock()); }
+
+    private Installer() {}
+
     public static File installedDir(File root, String packageName) { return new File(root, packageName); }
+    private static File versionsRoot(File root, String packageName) { return new File(new File(root, VERSIONS_DIR), packageName); }
+    private static File versionDir(File root, String packageName, String version) { return new File(versionsRoot(root, packageName), version); }
 
     /** The installed version of a package in root, or null */
     public static String installedVersion(File root, String packageName) { return versionOf(installedDir(root, packageName)); }

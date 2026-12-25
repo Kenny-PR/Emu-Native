@@ -147,7 +147,7 @@ public final class LayoutChoice {
         pic.setScaleType(ImageView.ScaleType.FIT_CENTER);
         android.widget.FrameLayout top = new android.widget.FrameLayout(a);
         top.addView(pic, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        if (twoScreens) {
+        if (i == 2) {
             TextView tag = PUi.text(a, "For two screens", 12, R.color.pn_on_primary, 600);
             int h = Math.round(8 * dp), v = Math.round(3 * dp);
             tag.setPadding(h, v, h, v);

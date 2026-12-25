@@ -209,6 +209,7 @@ public final class LocalPage {
     public static void keys(AlertDialog d) {
         Context c = d.getContext();
         boolean pad = Pads.connected(c);
+        String[] glyph = {"A", "B"};
         d.setOnKeyListener((x, code, e) -> {
             if (code != KeyEvent.KEYCODE_BUTTON_B) return false;
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) x.cancel();

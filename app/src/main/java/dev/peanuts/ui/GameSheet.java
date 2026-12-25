@@ -90,7 +90,10 @@ public final class GameSheet {
 
     private final Activity a;
     final String titleId, name;
-    private final LibraryScanner.Title title;   // null: a listed game the scan does not know (a .nup picked from elsewhere)
+    private final LibraryScanner.Title title;
+    private final CompanionPort.Item companion;
+    private boolean installCompanion;
+    private final Map<View, Runnable> explains = new HashMap<>();   // null: a listed game the scan does not know (a .nup picked from elsewhere)
     private LibraryScanner.Source chosenUpdate;
     private File probing;   // an update file picked outside the scanned folders, read off the main thread (picked); Build waits for it
     private int probingDlc;   // picked DLC files currently being read off the main thread; Build waits for them
@@ -108,6 +111,8 @@ public final class GameSheet {
         this.titleId = titleId;
         this.title = titleOf(titleId);
         this.name = title != null && !title.name.isEmpty() ? title.name : name;
+        this.companion = CompanionPort.forTitle(Library.catalogNow(), titleId);
+        installCompanion = companion != null && PeanutsPrefs.installCompanion(a, titleId);
         if (title != null) chosenUpdate = chosenOf(a, title);
         if (title == null || title.base == null || !title.base.plainNsp) {
             for (String d : PeanutsPrefs.chosenDlc(a, titleId)) extraDlc.add(new File(d));
@@ -1052,6 +1057,14 @@ public final class GameSheet {
         list.addView(with.view);
     }
 
+    private CharSequence companionLine() {
+        String installed = companion == null ? null : CompanionPort.installedVersion(title.companionRoot(), companion.packageName);
+        return companion == null ? "None for this game yet"
+                : installed == null ? "Version " + companion.version + ", " + size(companion.size) + (installCompanion ? ", after the build" : ", not installed")
+                : installed.equals(companion.version) ? "Version " + installed + " installed, up to date"
+                : "Version " + installed + " installed, version " + companion.version + " " + (installCompanion ? "after the build" : "available");
+    }
+
     // ---- Where and how ----
 
     private void whereAndHow(boolean building) {
@@ -1331,6 +1344,7 @@ public final class GameSheet {
      * its risk. started runs when the build was accepted
      */
     static void importAgain(Activity a, Library lib, LibraryScanner.Title t, Runnable started) { importAgain(a, lib, t, started, null, false); }
+    static void importAgain(Activity a, Library lib, LibraryScanner.Title t, CompanionPort.Item companion, Runnable started) { importAgain(a, lib, t, started, null, false); }
 
     /** named: what the cover's "update found" question named, when the player said Build there (Library.askFound). The checks stay; the confirmation does not
      *  come twice when the plan takes just that (UpdateFound.takesWhatItNamed), and comes when it takes another update (the newest file beside the .nup, one the
