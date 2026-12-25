@@ -132,6 +132,7 @@ public final class SettingsPage {
         if (a != owner) return;
         if (search != null) { try { search.dismiss(); } catch (RuntimeException ignored) { /* its window went with the activity */ } }
         search = null;
+        explained = null;
         owner = null;
         focusWatched = null;
         pane = null;
