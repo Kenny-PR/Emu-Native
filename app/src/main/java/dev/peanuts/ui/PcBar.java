@@ -38,7 +38,7 @@ final class PcBar {
     /** Home's bar (Library.render): hidden while there is no bar */
     static View bar(Activity a) {
         View v = view(a);
-        follow(v, () -> bind(v, PcWatch.now()));
+        follow(v, () -> bind(v, BottomScreen.twoScreens(a) ? null : PcWatch.now()));
         return v;
     }
 

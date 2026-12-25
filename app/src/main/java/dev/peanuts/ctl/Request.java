@@ -19,10 +19,11 @@ public final class Request {
         public Bad(String code, String message) { super(message); this.code = code; }
     }
 
-    public static final List<String> COMMANDS = Arrays.asList("status", "list", "scan", "nav", "build", "reimport", "prepare", "job", "play", "game", "screens_off", "set", "share_build_log", "import_pack", "rooms");
+    public static final List<String> COMMANDS = Arrays.asList("status", "list", "scan", "nav", "build", "reimport", "prepare", "job", "play", "game", "screens_off", "set", "companion", "share_build_log", "import_pack", "rooms");
     static final List<String> FILTERS = Arrays.asList("all", "building", "ready", "build", "not_in_app");
     /** Home's views (dev.peanuts.ui.HomeViews.KEYS) */
     static final List<String> VIEWS = Arrays.asList("grid", "row", "compact", "carousel", "covers");
+    static final List<String> COMPANION_ACTIONS = Arrays.asList("list", "install", "update", "remove");
     static final List<String> TABS = Arrays.asList("performance", "game", "saves", "storage");
     /** game's do: stop, ctl (one raw line into the game's control file), then the live controls of the running game (GameLive.ACTIONS) */
     static final List<String> GAME_ACTIONS = gameActions();   // from GameLive.ACTIONS, so a live control it adds (amiibo) is taken here too
@@ -89,7 +90,7 @@ public final class Request {
 
     public boolean on(String key) throws Bad { return Boolean.TRUE.equals(flag(key)); }
 
-    /** What the job and game commands are asked to do (job's stop is given back as pause); null for the other commands */
+    /** What the job, game and companion commands are asked to do (job's stop is given back as pause); null for the other commands */
     public String action() throws Bad {
         if (cmd.equals("job")) {
             need("do");
@@ -101,11 +102,19 @@ public final class Request {
             need("do");
             return word("do", GAME_ACTIONS);
         }
+        if (cmd.equals("companion")) { need("do"); return word("do", COMPANION_ACTIONS); }
         return null;
     }
 
     /** job: whether do was stop (the build card's Stop: this game stops, the build queue goes on) rather than pause (the queue pauses), issue #348 */
     public boolean stopAsked() { return cmd.equals("job") && "stop".equalsIgnoreCase(str("do")); }
+
+    /** A game's companion against the catalog: none (the catalog has none and none is installed), not_installed, installed, update */
+    public static String companionState(String catalog, String installed) {
+        if (catalog == null) return installed == null ? "none" : "installed";
+        if (installed == null) return "not_installed";
+        return installed.equals(catalog) ? "installed" : "update";
+    }
 
     /** Refuses a command this version does not have, or one whose arguments are missing or malformed */
     public void check() throws Bad {
@@ -153,6 +162,14 @@ public final class Request {
             }
             case "screens_off": if (flag("on") == null) throw new Bad("bad_args", "screens_off needs -e on true or -e on false"); break;
             case "set": need("key"); need("value"); titleId(false); break;
+            case "companion": {
+                String a = action();
+                if (str("path") != null && !a.equals("install")) throw new Bad("bad_args", "path is for do=install only: a companion from a file on the device");
+                titleId(!a.equals("list") && str("path") == null);   // a file names its game; title_id with it must be that game
+                if (str("path") != null) flag("confirm");   // an older version than the installed one wants confirm (CompanionCmd: needs_confirm)
+                if (a.equals("remove") && !on("confirm")) throw new Bad("needs_confirm", "companion remove deletes the game's companion package: add -e confirm true");
+                break;
+            }
             default: break;
         }
     }

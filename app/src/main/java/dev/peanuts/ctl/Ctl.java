@@ -275,6 +275,11 @@ public final class Ctl {
                 if (a.equals("stop")) stopGame(res); else if (a.equals("ctl")) gameCtl(r, res); else gameLive(r, res);   // stopGame, gameLive: pending until the game answers
                 break;
             }
+            case "companion": {   // pending until its thread has the answer; a change is in the library rows of the write that follows
+                boolean changes = !r.action().equals("list");
+                CompanionCmd.start(app, r, res, () -> UI.post(() -> { done(res); if (changes) libraryChanged(); }));
+                break;
+            }
             case "share_build_log": {   // the game's build log bundle (Share build log) into files/ctl/build-logs, pending until it is written
                 String id = r.titleId(true);
                 new Thread(() -> {

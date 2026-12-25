@@ -113,6 +113,10 @@ public final class CtlTest {
                 System.out.print(Json.write(ExitRecord.game(ExitRecord.parse(a[2].replace('|', '\n')), a[1].equals("1"))));
                 break;
             }
+            case "companion_state":   // catalog version against the installed one: (none, none) (none, 1.0.0) (1.0.1, none) (1.0.1, 1.0.1) (1.0.1, 1.0.0)
+                System.out.println(Request.companionState(null, null) + " " + Request.companionState(null, "1.0.0") + " " + Request.companionState("1.0.1", null)
+                        + " " + Request.companionState("1.0.1", "1.0.1") + " " + Request.companionState("1.0.1", "1.0.0"));
+                break;
             case "pc": {   // pc <now ms> <file>: pc.json read as the app reads it, or "broken <reason>"
                 try {
                     PcLink.Pc pc = PcLink.parse(new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(a[2])), java.nio.charset.StandardCharsets.UTF_8));

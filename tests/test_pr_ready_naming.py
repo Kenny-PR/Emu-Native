@@ -91,11 +91,11 @@ class Naming(unittest.TestCase):
         self.write('engine/host/dm_new.h', '#pragma once\n')
         self.write('scripts/make-thing.py', 'print(1)\n')
         self.write('tests/rows_check.py', 'import unittest\nclass Rows(unittest.TestCase):\n    def test_rows(self): pass\n')
-        self.write('app/src/main/java/dev/peanuts/app/Old.java', 'class Old {}\n')
+        self.write('app/src/main/java/dev/nxnative/android/Old.java', 'class Old {}\n')
         got = self.naming()
         for p in ('engine/gfx/vk_android/foo_draw.c: the files of engine/gfx/vk_android/ are named vka_*', 'engine/host/dm_new.h: dm_ is a historical prefix',
                   'scripts/make-thing.py: a Python file name is snake_case', 'tests/rows_check.py: holds tests, and unittest discover runs only test_*.py',
-                  'app/src/main/java/dev/peanuts/app/Old.java: a new class goes under dev/peanuts/'):
+                  'app/src/main/java/dev/nxnative/android/Old.java: a new class goes under dev/peanuts/'):
             self.assertTrue(any(w.startswith(p) for w in got), (p, got))
         self.assertEqual(len(got), 5, got)
 
