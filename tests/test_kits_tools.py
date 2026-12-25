@@ -62,7 +62,7 @@ def chain_inputs(g, files):
         d.mkdir()
         (d / 'game.tsv').write_bytes(b'')
         for n, b in files.items():
-            if n.startswith(f'{kits.KIT_GAMES}{g}/') and n.count('/') == 3:
+            if n.startswith(f'{kits.KIT_GAMES}{g}/') and n.count('/') == f'{kits.KIT_GAMES}{g}/'.count('/'):
                 (d / n.rsplit('/', 1)[1]).write_bytes(b)
         return dmsh_chain.inputs(game.Game(d))
 
@@ -1243,16 +1243,16 @@ class Versions(unittest.TestCase):
             kits.tree_kit(root, A, r)
 
     def old_layout(self):
-        """The history this repository has: the release committed with the profiles in games/ and the notes in kits/games/, their places before the
+        """The history this repository has: the release committed with the profiles in dm/games/ and the notes in peanuts/kits/games/, their places before the
         layout of 2026-12-17"""
-        for a, b in (('games', 'games'), (kits.GAME_NOTES, 'kits/games')):
+        for a, b in (('games', 'dm/games'), (kits.GAME_NOTES, 'peanuts/kits/games')):
             (self.t.root / b).parent.mkdir(parents=True, exist_ok=True)
             self.git('mv', a, b)
         self.git('commit', '-q', '--amend', '-m', 'release')
 
     def move(self):
         """The layout's commits, as the repository has them: the notes to today's place, then the profiles, and no file's content changed"""
-        for a, b in (('kits/games', kits.GAME_NOTES), ('games', 'games')):
+        for a, b in (('peanuts/kits/games', kits.GAME_NOTES), ('dm/games', 'games')):
             self.git('mv', a, b)
             self.commit(f'The repository moves layout: {b} (#20)', author='9+mover@users.noreply.github.com')
 
@@ -1279,7 +1279,7 @@ class Versions(unittest.TestCase):
     def test_a_change_from_before_the_move(self):
         """What changed is read across the move: the game's file at the place it had in the version's commit, and the commit that changed it there"""
         self.old_layout()
-        game = self.t.root / 'games' / A / 'game.tsv'
+        game = self.t.root / 'dm/games' / A / 'game.tsv'
         game.write_bytes(game.read_bytes() + b'build\tv65536\t1.1.0\tmain=11\n')
         self.commit('Version 1.1.0 (#11)', author='7+someone-else@users.noreply.github.com')
         self.move()
@@ -1290,9 +1290,9 @@ class Versions(unittest.TestCase):
         """A version written since the last publish has no digest to compare with: the folder counts, by content, against the commit that wrote the version"""
         self.old_layout()
         self.t.files[A] = {**self.t.files[A], f'{kits.KIT_GAMES}{A}/shader_map.tsv': b'k1\nk2\nk3\n'}
-        (self.t.root / 'games' / A / 'shader_map.tsv').write_bytes(b'k1\nk2\nk3\n')
+        (self.t.root / 'dm/games' / A / 'shader_map.tsv').write_bytes(b'k1\nk2\nk3\n')
         self.t.d = self.t.root / 'none'   # no built kit
-        notes = self.t.root / 'kits/games' / f'{A}.tsv'
+        notes = self.t.root / 'peanuts/kits/games' / f'{A}.tsv'
         notes.write_text(notes.read_text(encoding='utf-8').replace(kits.NOTES_HEAD + '\n', kits.NOTES_HEAD + '\nversion\t1.0.1\t2026-12-01\t' + V + '\nshaders\tMore shaders.\tigawa6\t12\n'),
                          encoding='utf-8', newline='\n')
         self.commit('Its shaders, and the version (#12)')
@@ -1313,7 +1313,7 @@ class Versions(unittest.TestCase):
         the sweep is no change, and a later change credits only its own author"""
         self.sweep()
         self.commit('Tables: out of the tree', author='9+sweeper@users.noreply.github.com')
-        self.assertFalse((self.t.root / 'games' / A / 'shader_map.tsv').exists())
+        self.assertFalse((self.t.root / 'dm/games' / A / 'shader_map.tsv').exists())
         with unittest.mock.patch.dict(os.environ):
             os.environ.pop('DM_TABLES_STORE', None)
             self.assertEqual(kits.kit_commits(self.t.root, A, None, kits.rules(self.t.root))[-1:], [self.commit_of('release')], 'the sweep is no kit change')

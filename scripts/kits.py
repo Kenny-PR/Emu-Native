@@ -1048,8 +1048,8 @@ GENERATOR = 'engine/peanuts/profile/gen_runtime_profile.py'   # nxGenericProfile
 SEED, PROGRAMS = 'vk_prewarm.bin', 'vk_programs.bin'   # the files of a profile that nxGenericProfiles makes its seed and programs play files of
 # every place the profiles and the notes have had in this repository, today's first (scripts/repo_move.py, the layout of 2026-12-17): a commit is read at the
 # place it has, and a file counts by its content there, so a move of the folder is no change
-GAME_PLACES = ('games', 'games')
-NOTES_PLACES = (GAME_NOTES, 'kits/games')
+GAME_PLACES = ('games', 'dm/games')
+NOTES_PLACES = (GAME_NOTES, 'peanuts/kits/games')
 
 
 def tree_kit(repo, g, r, files=None):
