@@ -22,12 +22,12 @@ public final class HudSettings {
     private HudSettings() {}
 
     /** Every item a preset sets (Prefs.overlayItem); all on by default */
-    static final String[] ITEMS = {"fps", "throttle", "gpu", "cpu", "battery", "soc", "graph", "driver", "tag", "memory", "power"};
+    static final String[] ITEMS = {"fps", "throttle", "saver", "gpu", "cpu", "battery", "soc", "graph", "driver", "tag", "memory", "power"};
 
     /** The preset the row names before the player picked one: every item is on until then (Prefs.overlayItem and Hud.item default to true), which is Full */
     static final String DEFAULT_PRESET = "full";
     static final String[] MINIMAL = {"fps", "graph"};
-    static final String[] NORMAL = {"fps", "graph", "throttle", "soc", "battery", "driver", "tag", "power"};
+    static final String[] NORMAL = {"fps", "graph", "throttle", "saver", "soc", "battery", "driver", "tag", "power"};
 
     /**
      * The table's rows for each preset, for testing and reviews: Minimal the frame rate and its graph (a clean recording), Normal adds how smooth it is (1% low,
@@ -35,8 +35,8 @@ public final class HudSettings {
      * "frame" have no switch of their own. The table has no throttle dot, as the pill: the CPU clock row and the temperature tell it
      */
     static final String[] TABLE_MINIMAL = {"fps", "graph"};
-    static final String[] TABLE_NORMAL = {"fps", "graph", "low", "frame", "soc", "power", "battery"};
-    static final String[] TABLE_FULL = {"fps", "graph", "low", "frame", "gpu", "cpu", "soc", "power", "battery", "memory", "driver"};
+    static final String[] TABLE_NORMAL = {"fps", "graph", "low", "frame", "saver", "soc", "power", "battery"};
+    static final String[] TABLE_FULL = {"fps", "graph", "low", "frame", "saver", "gpu", "cpu", "soc", "power", "battery", "memory", "driver"};
 
     /** The table's rows for a preset (null: "custom", the item switches) */
     static Set<String> tableItems(String preset) {
@@ -129,9 +129,9 @@ public final class HudSettings {
     private static final String[][] PILL_LINES = {{"fps", "Frame rate", "gauge"}, {"graph", "Frame time graph", "pie"}, {"low", "1% low", "aim"}, {"soc", "Temperature", "temp"}, {"battery", "Battery", "battery"},
             {"power", "Power", "usb"}, {"ram", "Memory in use", "memory"}, {"tag", "Build tag", "info"}};
     private static final String[][] TABLE_LINES = {{"fps", "Frame rate", "gauge"}, {"graph", "Frame time graph", "pie"}, {"fg", "Frame generation", "frame-gen"}, {"low", "1% low", "aim"}, {"frame", "Frame time", "timing"},
-            {"gpu", "GPU load and clock", "gpu"}, {"cpu", "CPU clock", "cpu"}, {"soc", "Temperature", "temp"}, {"power", "Power", "usb"}, {"battery", "Battery", "battery"}, {"gamemem", "Memory of the game", "game"},
+            {"saver", "Heat / resolution state (only while active)", "temp"}, {"gpu", "GPU load and clock", "gpu"}, {"cpu", "CPU clock", "cpu"}, {"soc", "Temperature", "temp"}, {"power", "Power", "usb"}, {"battery", "Battery", "battery"}, {"gamemem", "Memory of the game", "game"},
             {"ram", "Memory in use", "memory"}, {"driver", "GPU driver", "driver"}, {"tag", "Build tag", "info"}};
-    private static final String[][] CLASSIC_LINES = {{"throttle", "Heat dot", "temp"}, {"fps", "Frame rate and frame time", "gauge"}, {"gpu", "GPU load and clock", "gpu"}, {"cpu", "CPU clocks", "cpu"},
+    private static final String[][] CLASSIC_LINES = {{"throttle", "Heat dot", "temp"}, {"saver", "Heat / resolution state (only while active)", "temp"}, {"fps", "Frame rate and frame time", "gauge"}, {"gpu", "GPU load and clock", "gpu"}, {"cpu", "CPU clocks", "cpu"},
             {"soc", "Temperature", "temp"}, {"battery", "Battery", "battery"}, {"power", "Power, beside the battery", "usb"}, {"memory", "Memory", "memory"}, {"tag", "Build tag", "info"}};
 
     /** The lines Custom chooses from in the style that is on */
