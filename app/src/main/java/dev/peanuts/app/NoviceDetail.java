@@ -95,7 +95,10 @@ final class NoviceDetail {
                 b.setId(7100 + i);
                 b.setText(labels[i] + (descriptions != null && i < descriptions.length ? "\n" + descriptions[i] : ""));
                 b.setTextSize(16);
-                b.setPadding(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12));
+                b.setButtonDrawable(null);   // radio choice as a glass pill, never a bare circle
+                b.setBackgroundResource(R.drawable.pn_choice_pill);
+                b.setTextColor(android.graphics.Color.WHITE);
+                b.setPadding(Ui.dp(a, 20), Ui.dp(a, 14), Ui.dp(a, 20), Ui.dp(a, 14));
                 if (i == selected) b.setChecked(true);
                 LinearLayout.LayoutParams lp = Ui.fill();
                 if (i > 0) lp.topMargin = Ui.dp(a, 8);

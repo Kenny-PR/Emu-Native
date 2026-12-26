@@ -9,6 +9,11 @@
         <item name="android:textColorSecondary">@color/pn_text_2</item>
         <item name="android:textColorAlertDialogListItem">@color/pn_text</item>
         <item name="android:windowBackground">@drawable/pn_dialog_bg</item>
+        <item name="android:windowBackgroundBlurRadius">36dp</item>
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">24dp</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.62</item>
         <item name="android:buttonBarButtonStyle">@style/Peanuts.DialogButton</item>
     </style>
 

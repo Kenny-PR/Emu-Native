@@ -115,7 +115,8 @@ class MorphFromGearMockupLook(unittest.TestCase):
         for name in ('pn_parts_dialog.xml', 'pn_dialog_bg.xml'):
             xml = (REPO / 'app/src/main/res/drawable' / name).read_text(encoding='utf-8')
             self.assertIn('android:radius="36dp"', xml, name + ': panel corners')
-            self.assertIn('#4D8269FF', xml, name + ': mockup violet gradient')
+            self.assertIn('#F04A34A0', xml, name + ': opaque violet gradient, no bleed-through')
+            self.assertNotIn('#4D8269FF', xml, name + ': never the translucent gradient')
 
     def test_frame_generation_dialog_pills_and_no_false_dll_warning(self):
         lsfg = (REPO / 'app/src/main/java/dev/peanuts/app/Lsfg.java').read_text(encoding='utf-8')
@@ -127,6 +128,19 @@ class MorphFromGearMockupLook(unittest.TestCase):
         self.assertIn('"EmuFlow is built in and needs no file."', main)
         self.assertIn('Lsfg.choice(this) == FrameGenChoice.LSFG', main,
                       'the DLL status is computed only for LSFG')
+
+    def test_detail_dialogs_opaque_scrim_blur_and_radio_pills(self):
+        # Kenjiro's screenshots: settings text bled through detail dialogs; radio choices were bare circles
+        for rel in ('app/src/main/res/values/themes.xml', 'app/src/main/res/values-night/themes.xml', 'app/src/main/res/values/peanuts_parts.xml'):
+            xml = (REPO / rel).read_text(encoding='utf-8')
+            self.assertIn('windowBackgroundBlurRadius">36dp', xml, rel)
+            self.assertIn('windowBlurBehindRadius">24dp', xml, rel)
+            self.assertIn('backgroundDimAmount">0.62', xml, rel + ': strong scrim')
+        novice = (REPO / 'app/src/main/java/dev/peanuts/app/NoviceDetail.java').read_text(encoding='utf-8')
+        self.assertIn('b.setButtonDrawable(null);', novice, 'no bare radio circle')
+        self.assertIn('R.drawable.pn_choice_pill', novice, 'radio choice is a glass pill')
+        pill = (REPO / 'app/src/main/res/drawable/pn_choice_pill.xml').read_text(encoding='utf-8')
+        self.assertIn('state_checked="true"', pill)
 
 
 if __name__ == '__main__':
