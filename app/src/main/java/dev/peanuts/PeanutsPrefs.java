@@ -289,8 +289,22 @@ public final class PeanutsPrefs {
     public static boolean hapticsOff(Context c) { return of(c).getBoolean("haptics_off", false); }
     public static void hapticsOff(Context c, boolean off) { of(c).edit().putBoolean("haptics_off", off).apply(); }
     /** Settings > Library > Motion: false (default) = the launcher's animations follow the system's animator scale, true = fades and the progress fill only */
-    /** Settings › App › Look › Theme (dev.peanuts.ui.Themes): the theme's key, "classic" when none was chosen */
-    public static String theme(Context c) { return of(c).getString("theme", "classic"); }
+    /** Settings › App › Look › Theme (dev.peanuts.ui.Themes): the theme's key. EMU NATIVE: Liquid frost is the
+     *  default with this update (Kenjiro, 2026-12-26): the first read after updating chooses it once, with glass
+     *  panels on, whatever theme was chosen before. After that the player's own choice stands, as always */
+    public static String theme(Context c) {
+        android.content.SharedPreferences p = of(c);
+        if (!p.getBoolean("liquid_frost_default", false)) {
+            p.edit().putBoolean("liquid_frost_default", true).putString("theme", "frost")
+                    .putBoolean("glass_panels", true).commit();
+            return "frost";
+        }
+        return p.getString("theme", "frost");
+    }
+
+    /** EMU NATIVE welcome tour (dev.peanuts.ui.WelcomeTour): shown once on the first open of this update */
+    public static boolean welcomeTourSeen(Context c) { return of(c).getBoolean("welcome_tour_seen", false); }
+    public static void welcomeTourSeen(Context c, boolean seen) { of(c).edit().putBoolean("welcome_tour_seen", seen).commit(); }
     public static void theme(Context c, String key) { of(c).edit().putString("theme", key).commit(); }
     /** Game options › Pictures (dev.peanuts.ui.GamePictures): the game a picture is being picked for, so a pick survives Android making the app anew */
     public static String pictureFor(Context c) { return of(c).getString("picture_for", null); }

@@ -69,7 +69,7 @@ final class Motion {
     /** The settings read again (the system's animator scale, the app's row, battery saver, heat, a screen reader): at every Home refresh and resume */
     static void refresh(Context c) {
         enabled = ValueAnimator.areAnimatorsEnabled();
-        reduced = PeanutsPrefs.motionReduced(c) || Haptics.strained(c);
+        reduced = PeanutsPrefs.motionReduced(c) || Haptics.screenReader(c);   // EMU NATIVE pretty first: battery saver and heat never take the motion away, only the player's Reduced setting and a screen reader do
         spring = ThemeParts.springs(c);
     }
 
@@ -163,7 +163,7 @@ final class Motion {
 
     /** The mockup's easing and time: cubic-bezier(.34,1.3,.4,1), 650 ms, a tiny overshoot past full size, then it settles. No bounce */
     static final Interpolator BLOOM = new PathInterpolator(0.34f, 1.3f, 0.4f, 1f);
-    static final int BLOOM_MS = 650, SWEEP_MS = 800;
+    static final int BLOOM_MS = 750, SWEEP_MS = 900;
 
     /**
      * The library menu enters after a rebuild the user caused (a tab, a filter, Find), and at the splash's reveal: the tabs, the hero's stage or the
@@ -183,7 +183,7 @@ final class Motion {
                     View r = box.getChildAt(i);
                     if (r.getVisibility() == View.GONE) continue;   // a hidden bar between the tabs and the stage is not the end of the menu
                     if (!r.getGlobalVisibleRect(RECT)) { if (n > 0 && r.getHeight() > 0) break; continue; }
-                    bloomIn(r, on() ? 60L * n : 0, 0.92f);
+                    bloomIn(r, on() ? 60L * n : 0, 0.88f);
                     n++;
                 }
                 return true;
@@ -209,7 +209,7 @@ final class Motion {
             return;
         }
         set(v, from);
-        v.animate().alpha(rest).scaleX(1f).scaleY(1f).setStartDelay(delay).setDuration(BLOOM_MS).setInterpolator(BLOOM).withLayer();
+        v.animate().alpha(rest).scaleX(1f).scaleY(1f).setStartDelay(delay).setDuration(BLOOM_MS).setInterpolator(BLOOM).withLayer().start();
     }
 
     /**
@@ -230,9 +230,9 @@ final class Motion {
             return;
         }
         hero.setAlpha(0f);
-        set(hero, 0.86f);
+        set(hero, 0.80f);   // unmistakable in the hand: Kenjiro could not see the 86 % bloom on the phone
         hero.addOnAttachStateChangeListener(CANCEL_ON_DETACH);
-        hero.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(BLOOM_MS).setInterpolator(BLOOM).withLayer();
+        hero.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(BLOOM_MS).setInterpolator(BLOOM).withLayer().start();
         bloomSweep(hero, sweep, 0);
     }
 
@@ -241,6 +241,7 @@ final class Motion {
         if (hero == null || sweep == null) return;
         sweep.animate().cancel();
         if (!on()) { sweepOff(sweep); return; }
+        hero.invalidate();   // a hero already drawn asks for the pre-draw pass the sweep waits for, or it never crosses
         hero.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
                 ViewTreeObserver o = hero.getViewTreeObserver();
@@ -252,7 +253,7 @@ final class Motion {
                 sweep.setTranslationX(-1.2f * w);
                 sweep.addOnAttachStateChangeListener(CANCEL_ON_DETACH);
                 sweep.animate().translationX(1.2f * w).setStartDelay(delay).setDuration(SWEEP_MS).setInterpolator(MORPH)
-                        .withEndAction(() -> sweepOff(sweep));
+                        .withEndAction(() -> sweepOff(sweep)).start();
                 return true;
             }
         });

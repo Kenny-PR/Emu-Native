@@ -267,7 +267,7 @@ class Winter(unittest.TestCase):
         java = THEMES_JAVA.read_text(encoding='utf-8')
         self.assertNotIn('WINTER', re.search(r'String\[\] ALL = \{([^}]*)\}', java).group(1))
         self.assertIn('static final String[] LIMITED = {WINTER};', java)
-        self.assertIn('if (WINTER.equals(k) && !unlocked(c, k)) k = CLASSIC;', java)
+        self.assertIn('if (WINTER.equals(k) && !unlocked(c, k)) k = FROST;', java)
         page = (self.UI / 'ThemePage.java').read_text(encoding='utf-8')
         self.assertIn('for (String k : Themes.shown(this))', page)
         self.assertNotIn('Themes.ALL', page)

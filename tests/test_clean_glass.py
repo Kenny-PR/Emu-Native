@@ -203,11 +203,11 @@ class GlassBloomLibraryMenu(unittest.TestCase):
         motion = (UI / 'Motion.java').read_text(encoding='utf-8')
         self.assertIn('new PathInterpolator(0.34f, 1.3f, 0.4f, 1f)', motion,
                       'the mockup easing: a tiny overshoot past full size, then it settles')
-        self.assertIn('BLOOM_MS = 650, SWEEP_MS = 800', motion, 'the mockup timing')
+        self.assertIn('BLOOM_MS = 750, SWEEP_MS = 900', motion, 'the mockup timing, a touch longer so it reads in the hand')
         bloom = motion[motion.index('Glass Bloom (Kenjiro'):motion.index('static void enterPage')]
         self.assertNotIn('BounceInterpolator', bloom, 'no bounce, ever')
         self.assertNotIn('OVERSHOOT', bloom, 'the overshoot is the easing alone, gentle')
-        self.assertIn('set(hero, 0.86f);', bloom, 'the hero blooms from 86 %, as the mockup')
+        self.assertIn('set(hero, 0.80f);', bloom, 'the hero blooms from 80 %: unmistakable in the hand')
         self.assertIn('sweep.setTranslationX(-1.2f * w);', bloom, 'the light band starts off the glass')
         self.assertIn('sweep.animate().translationX(1.2f * w)', bloom, 'and crosses it once')
         self.assertIn('withEndAction(() -> sweepOff(sweep))', bloom, 'then hides: no band rests on the art')
@@ -222,7 +222,7 @@ class GlassBloomLibraryMenu(unittest.TestCase):
         self.assertIn('if (fade) heroBloom(art);', lib, 'another game chosen: the hero blooms')
         self.assertIn('Motion.bloomHero(hero, heroSweep);', lib)
         self.assertIn('if (now - heroBloomAt < 300) { heroFade(art); return; }', lib,
-                      'a held direction swaps faster than a bloom: those fade, no jump back to 86 %')
+                      'a held direction swaps faster than a bloom: those fade, no jump back under the finger')
         self.assertIn('GradientDrawable.Orientation.TL_BR', lib, 'the diagonal light band')
         self.assertIn('0x61FFFFFF', lib, 'white at 38 % in the middle, as the mockup')
         self.assertIn('v.setVisibility(View.INVISIBLE);', lib, 'the sweep is hidden at rest')
@@ -240,6 +240,46 @@ class GlassBloomLibraryMenu(unittest.TestCase):
         self.assertNotIn('enterRows', lib, 'the old rise entrance is gone, bloom replaces it')
         motion = (UI / 'Motion.java').read_text(encoding='utf-8')
         self.assertNotIn('static void enterRows', motion)
+
+
+class WelcomeTourLiquidFrostDefault(unittest.TestCase):
+    """Kenjiro 2026-12-26: Glass Bloom was not working, Liquid frost is the default with
+    this update, and a welcome tour explains how Emu Native differs."""
+
+    def test_bloom_not_killed_by_heat_or_battery(self):
+        motion = (UI / 'Motion.java').read_text(encoding='utf-8')
+        self.assertIn('Haptics.screenReader(c)', motion,
+                      'only Reduced motion and a screen reader take decorative motion away')
+        self.assertNotIn('reduced = PeanutsPrefs.motionReduced(c) || Haptics.strained(c);', motion,
+                         'battery saver and heat never kill Glass Bloom: pretty first')
+        self.assertIn('hero.invalidate();', motion,
+                      'the sweep asks for its pre-draw pass, or it never crosses a drawn hero')
+        lib = (UI / 'Library.java').read_text(encoding='utf-8')
+        self.assertIn('Motion.bloomSweep(hero, heroSweep, 0);   // the banner replaced the art mid-bloom', lib,
+                      'a banner landing mid-bloom re-crosses the sweep on the real art')
+
+    def test_liquid_frost_is_the_default_with_this_update(self):
+        prefs = (REPO / 'app/src/main/java/dev/peanuts/PeanutsPrefs.java').read_text(encoding='utf-8')
+        self.assertIn('liquid_frost_default', prefs, 'the one-time default migration')
+        self.assertIn('.putString("theme", "frost")', prefs, 'Liquid frost chosen once on update')
+        self.assertIn('.putBoolean("glass_panels", true)', prefs, 'with glass panels on')
+        themes = (UI / 'Themes.java').read_text(encoding='utf-8')
+        self.assertIn('ALL = {FROST, CLASSIC,', themes, 'Liquid frost first on the Theme page')
+        self.assertIn('return FROST;   // EMU NATIVE: Liquid frost is the default theme', themes,
+                      'an unknown theme reads as Liquid frost')
+
+    def test_welcome_tour_differentiators_no_setup(self):
+        tour = (UI / 'WelcomeTour.java').read_text(encoding='utf-8')
+        for words in ('Welcome to Emu Native', 'Cold phone mode', 'Adaptive Cold', 'Power budget',
+                      'EmuFlow', 'Quality MAX', 'Build kits', 'Liquid frost', 'Start exploring',
+                      'Shown once after updating. Nothing to set up.'):
+            self.assertIn(words, tour, words)
+        self.assertNotIn('emulator', tour.lower(), 'never call it an emulator')
+        self.assertIn('!PeanutsPrefs.welcomeTourSeen(a) && !SetupPage.needed(a)', tour,
+                      'once, and never over the first-run setup')
+        main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
+        self.assertIn('WelcomeTour.show(this, frame,', main, 'first open of the update shows the tour')
+        self.assertIn('WelcomeTour.onBack(this)', main, 'Back walks the tour')
 
 
 if __name__ == '__main__':

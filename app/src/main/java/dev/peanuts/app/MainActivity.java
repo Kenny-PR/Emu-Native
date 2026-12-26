@@ -69,6 +69,7 @@ public final class MainActivity extends Activity {
     private String pendingId;
     private File pendingPackPick;   // the pack folder the user just picked (remembered in Prefs once it is accepted)
     private View splashView;   // the launch splash, while it shows (a cold start only)
+    private View welcomeView;   // EMU NATIVE welcome tour, first open of this update (WelcomeTour)
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -89,7 +90,9 @@ public final class MainActivity extends Activity {
         setContentView(frame);
         PadFocus.watch(getWindow());   // a controller: the focus frame (PadFocus)
         build();
-        if (saved == null) splash(frame);   // a cold start: the launch splash, once (not a fold or a rotation, which build the page again)
+        if (saved == null && onHome() && dev.peanuts.ui.WelcomeTour.needed(this))
+            welcomeView = dev.peanuts.ui.WelcomeTour.show(this, frame, () -> { welcomeView = null; dev.peanuts.ui.Library.enterAfterSplash(); });   // EMU NATIVE: the welcome tour replaces the splash once, then blooms into the library
+        else if (saved == null) splash(frame);   // a cold start: the launch splash, once (not a fold or a rotation, which build the page again)
         if (!onHome()) dev.peanuts.ui.PagePlace.restore(saved, pageScroll());   // made again (a fold, dark mode, Android ended the process): the page where it was (dev.peanuts.ui.PagePlace)
         if (saved == null) { setIntent(gated(getIntent())); fromIntent(getIntent()); if (!dev.peanuts.GameReturn.back(this, getIntent())) dev.peanuts.users.WhoPlaysActivity.appOpened(this, getIntent()); /* Home made anew by the app's icon while a game runs (GameReturn); else, opened by the icon, "Who's playing?" first with two users or more (dev.peanuts.users) */ }   // start() reads no_pause from getIntent() too
         SiteUpload.kickIfWaiting(this);   // a report that waited through a restart goes now (peanuts-native.dev, off unless the build has it)
@@ -259,6 +262,7 @@ public final class MainActivity extends Activity {
         build();
         if (settings) dev.peanuts.ui.Feel.settingsMorphIn(pageRoot(), gearCentreX, gearCentreY);   // Morph from Gear: the panel grows out of the gear, rows staggering in
         if (backFromGame) {
+            dev.peanuts.ui.Library.enterAfterSplash();   // Glass Bloom: the menu blooms back in
             if (libraryPlace != null && pageScroll() != null && pageScroll().isInTouchMode()) libraryPlace.restore(pageScroll());
             libraryPlace = null;
             libraryCover = null;
@@ -345,6 +349,7 @@ public final class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
+        if (dev.peanuts.ui.WelcomeTour.onBack(this)) return;   // EMU NATIVE welcome tour: a page back, or finish
         if (settingsMorphing) return;   // Settings is already shrinking into the gear over Home
         if (ReleasePage.back(this)) return;   // the release page over Home
         if (dev.peanuts.ui.SettingsPage.onBack(this)) return;   // a tablet's Settings: from a section's page back to the tiles of the sections (dev.peanuts.ui.SettingsPage)
@@ -359,7 +364,7 @@ public final class MainActivity extends Activity {
         FrameLayout frame = (FrameLayout) bananas.getParent();
         for (int i = frame.getChildCount() - 1; i > 0; i--) {   // every page above the bananas goes, except Settings kept over Home for its closing morph
             View c = frame.getChildAt(i);
-            if (morphKeep == null || c != morphKeep[0] && c != morphKeep[1]) frame.removeViewAt(i);
+            if ((morphKeep == null || c != morphKeep[0] && c != morphKeep[1]) && c != welcomeView) frame.removeViewAt(i);
         }
         boolean wide = getResources().getConfiguration().screenWidthDp >= 600;
         LinearLayout content = Ui.page(this, frame, settingsPage && !advancedOpen ? 1180 : settingsGame != null && !advancedOpen && wide ? 1040 : 900);   // Settings: the mockup panel uses a DeX window   // four covers per row on a handheld (upstream: 640)
@@ -370,6 +375,7 @@ public final class MainActivity extends Activity {
         else if (settingsPage) buildSettings(content);
         else if (dev.peanuts.ui.BuildsPage.lay(this, content)) { gameBox = null; overlayRow = null; }   // the Builds page in Home's place while it is open (dev.peanuts.ui.BuildsPage)
         else buildHome(content);
+        if (welcomeView != null && welcomeView.getParent() == frame) frame.bringChildToFront(welcomeView);   // the welcome tour stays over a rebuilt Home
         if (morphKeep != null) {   // the page just built is under Settings: Settings and its scrim back on top, in the same frame, so nothing flickers
             if (morphKeep[0] != null) frame.bringChildToFront(morphKeep[0]);
             if (morphKeep[1] != null) frame.bringChildToFront(morphKeep[1]);

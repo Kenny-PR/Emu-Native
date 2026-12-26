@@ -3079,6 +3079,7 @@ public final class Library {
                 hero.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 heroOverlay(k);
                 heroFade(iv);
+                Motion.bloomSweep(hero, heroSweep, 0);   // the banner replaced the art mid-bloom: the sweep crosses the real art too, never cut short
             });
         }, "peanuts-spotlight-banner").start();
     }
@@ -3092,6 +3093,7 @@ public final class Library {
         if (now - heroBloomAt < 300) { heroFade(art); return; }
         heroBloomAt = now;
         Motion.bloomHero(hero, heroSweep);
+        if (facts != null) Motion.bloomIn(facts, 120, 0.94f);   // the facts under the hero bloom with it, as the mockup
     }
 
     /** The hero's art fades in (ENTER; SNAP under reduced motion, as a cover's art does): at once when nothing animates */

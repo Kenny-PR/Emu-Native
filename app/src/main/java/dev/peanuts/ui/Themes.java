@@ -25,7 +25,7 @@ public final class Themes {
     public static final String CLASSIC = "classic", BLACK = "black", AURORA = "aurora", CONTOURS = "contours", HORIZON = "horizon", PAPER = "paper",
             MONO = "mono", FROST = "frost", IRIDESCENT = "iridescent", GLASS = "glass", GAMEART = "gameart", CUSTOM = "custom", WINTER = "winter";
     /** In the order the Theme page shows them */
-    public static final String[] ALL = {CLASSIC, BLACK, AURORA, CONTOURS, HORIZON, PAPER, MONO, FROST, IRIDESCENT, GLASS, GAMEART, CUSTOM};
+    public static final String[] ALL = {FROST, CLASSIC, BLACK, AURORA, CONTOURS, HORIZON, PAPER, MONO, IRIDESCENT, GLASS, GAMEART, CUSTOM};   // EMU NATIVE: Liquid frost first, the default
     /** Limited themes: on the Theme page (first) only once a file unlocked them (ThemeUnlock, Winter) */
     static final String[] LIMITED = {WINTER};
 
@@ -48,12 +48,12 @@ public final class Themes {
     /** The application, from ThemeStart: Game art hears of a focused cover where no context is at hand */
     static volatile Context app;
 
-    /** The chosen theme's key (one of {@link #ALL}; an unknown one reads as Classic) */
+    /** The chosen theme's key (one of {@link #ALL}; an unknown one reads as Liquid frost, the default) */
     public static String current(Context c) {
         String k = key;
         if (k == null) {
             k = known(PeanutsPrefs.theme(c));
-            if (WINTER.equals(k) && !unlocked(c, k)) k = CLASSIC;   // a limited theme's key without its unlock (a restored setting): Classic
+            if (WINTER.equals(k) && !unlocked(c, k)) k = FROST;   // a limited theme's key without its unlock (a restored setting): Liquid frost, the default
             key = k;
         }
         return k;
@@ -103,7 +103,7 @@ public final class Themes {
             case HORIZON: return "Sky above, hills below. Small stars drift slowly.";
             case PAPER: return "Light and calm, the same day and night.";
             case MONO: return "Only greys, from white to black. Nothing moves.";
-            case FROST: return "Frosted glass, with light shapes flowing slowly behind it.";
+            case FROST: return "Liquid frost, the Emu Native default. Frosted glass, with light shapes flowing slowly behind it.";
             case IRIDESCENT: return "Colours that shift like a soap bubble, slowly.";
             case GLASS: return "Clear glass panels that bend the light flowing behind them.";
             case GAMEART: return "The game you are on fills both screens, softly blurred.";
@@ -118,7 +118,7 @@ public final class Themes {
             for (String a : ALL) if (a.equals(k)) return a;
             for (String a : LIMITED) if (a.equals(k)) return a;
         }
-        return CLASSIC;
+        return FROST;   // EMU NATIVE: Liquid frost is the default theme
     }
 
     /** Whether a theme has a background glass can bend (Theme page › Glass): every one but Classic (its peanuts are drawn apart) and Black */
