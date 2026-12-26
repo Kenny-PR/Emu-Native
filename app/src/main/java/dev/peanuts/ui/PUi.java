@@ -659,7 +659,7 @@ public final class PUi {
         public Segmented(Context c, String[] labels, int sel, java.util.function.IntConsumer pick) {
             super(c);
             setOrientation(HORIZONTAL);
-            setBackground(glassRow(c));   // mockup choice track: glass pill
+            setBackground(dev.peanuts.ui.PUi.glassRow(c));   // mockup choice track: glass pill, choices breathe inside it
             int p = dp(c, 3);
             setPadding(p, p, p, p);
             items = new TextView[labels.length];
@@ -676,7 +676,7 @@ public final class PUi {
                 t.setOnClickListener(v -> { if (i != selected) { select(i); ThemeParts.picked(v); pick.accept(i); } });
                 items[k] = t;
                 LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-                if (k > 0) itemLp.leftMargin = dp(c, 8);
+                if (k > 0) itemLp.leftMargin = dp(c, 8);   // spaced pills, never touching (frame generation dialog)
                 addView(t, itemLp);
             }
             select(sel);
