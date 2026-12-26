@@ -2,7 +2,10 @@ package dev.peanuts.ui;
 
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -28,24 +31,24 @@ public final class WelcomeTour {
     private WelcomeTour() {}
 
     private static final String[][] PAGES = {
-            {"Welcome", "Welcome to Emu Native",
-                    "Your Switch games, rebuilt as native apps, right on your phone. Emu Native is built on Peanuts Native and tuned for normal phones: stability over unnecessary features. No setup here, and your saves and built games stay as they are.",
-                    "Native apps", "No setup", "Saves stay"},
-            {"Cold phone mode", "Steady, not hot",
-                    "Cold is what makes Emu Native different. It holds a steady 30 fps with frame generation and acts before your phone heats up, not after. The goal is playing well on a normal phone, with no cooler and no fan.",
-                    "Cold", "30 fps", "No cooler"},
-            {"Adaptive Cold and Power budget", "You set the ceiling",
-                    "Adaptive Cold protects you in heavy scenes: it lowers resolution first, then eases frame generation, and recovers when there is room again. Power budget is your hard watt ceiling. The app never raises watts by itself; if 30 fps cannot hold inside your budget, it caps lower and tells you plainly.",
-                    "Adaptive Cold", "Power budget", "Your watts"},
-            {"EmuFlow", "Smooth without the heat",
-                    "EmuFlow is Emu Native's built-in frame generation, made to be light enough for Cold. Quality MAX is there when you want the cleanest motion. It needs no extra file, and ZeroFG and Lossless remain choices for players who prefer them.",
-                    "EmuFlow", "Quality MAX", "Built in"},
-            {"Build kits", "Game fixes, without waiting",
-                    "One game can now get a fix or new support through a small signed build kit. Download the kit, update that game, and keep playing. No new app version needed, and a kit never contains game data or keys.",
-                    "Signed kits", "One game", "No waiting"},
-            {"Clean glass", "Pretty, calm, yours",
-                    "Liquid frost is the new default look, with clean glass everywhere. Settings morph out of the gear, the library blooms when you choose a game, and the important information is always on top. Change the theme any time in Settings.",
-                    "Liquid frost", "Morph from Gear", "Glass Bloom"},
+            {"Welcome", "Welcome to\nEmu Native",
+                    "Your Switch games, rebuilt as native apps \u2014 right on your phone. This quick tour shows what makes Emu Native different: steady, cool, and clean on a normal phone.",
+                    "Native apps", "Your saves stay", "Nothing to set up"},
+            {"1 | Cold phone mode", "Steady pace.\nSteady temperature.",
+                    "Cold holds a calm 30 fps with frame generation and acts before your phone heats up \u2014 not after it is already hot. The goal is simple: play well, stay comfortable.",
+                    "Acts before it heats up", "No cooler needed"},
+            {"2 | Adaptive Cold", "When it gets warm,\nit adapts gently.",
+                    "Turn on Adaptive Cold and Emu Native watches the trend. If heat keeps rising, it eases resolution a step first, then frame generation quality \u2014 and recovers when things cool down.",
+                    "Small steps first", "Never jumps"},
+            {"3 | Power budget", "You pick the watts.\nWe respect them.",
+                    "Set a hard power ceiling, like 4 W. Emu Native will not raise it on its own. If 30 fps cannot hold inside your budget, it caps lower and tells you plainly.",
+                    "Hard ceiling", "Honest warning"},
+            {"4 | EmuFlow", "Smooth motion,\nmade to stay cool.",
+                    "EmuFlow is our frame generation, built into Emu Native and measured for phones. Quality MAX cleans up ghosting when you want the prettiest motion.",
+                    "Cold default", "Quality MAX", "No extra file"},
+            {"5 | New default look", "Liquid Frost,\nnow the default.",
+                    "This update opens in Liquid Frost: clean glass, calm motion, information on top. Game fixes can also arrive as small signed Build kits, without waiting for a new app version.",
+                    "Pretty by default", "Change anytime"},
     };
 
     /** Whether the tour still waits: not seen yet, and the first-run setup is not in the way */
@@ -70,15 +73,17 @@ public final class WelcomeTour {
         final LinearLayout card;
         final TextView kicker, title, body;
         final LinearLayout chips, dots;
+        final DemoView demo;
+        ValueAnimator demoAnim;
         final Button back, next;
         final Runnable onDone;
         int page;
         boolean done;
 
         State(Activity a, FrameLayout root, LinearLayout card, TextView kicker, TextView title, TextView body,
-              LinearLayout chips, LinearLayout dots, Button back, Button next, Runnable onDone) {
+              LinearLayout chips, LinearLayout dots, DemoView demo, Button back, Button next, Runnable onDone) {
             this.a = a; this.root = root; this.card = card; this.kicker = kicker; this.title = title; this.body = body;
-            this.chips = chips; this.dots = dots; this.back = back; this.next = next; this.onDone = onDone;
+            this.chips = chips; this.dots = dots; this.demo = demo; this.back = back; this.next = next; this.onDone = onDone;
         }
 
         void show(int i) {
@@ -87,6 +92,17 @@ public final class WelcomeTour {
             kicker.setText(p[0].toUpperCase(java.util.Locale.ROOT));
             title.setText(p[1]);
             body.setText(p[2]);
+            demo.page = page;
+            if (demoAnim != null) demoAnim.cancel();
+            if (Motion.on()) {
+                demo.progress = 0f;
+                demoAnim = ValueAnimator.ofFloat(0f, 1f);
+                demoAnim.setDuration(2800);
+                demoAnim.setStartDelay(320);
+                demoAnim.setInterpolator(Motion.BLOOM);
+                demoAnim.addUpdateListener(v -> { demo.progress = (float) v.getAnimatedValue(); demo.invalidate(); });
+                demoAnim.start();
+            } else { demo.progress = 1f; demo.invalidate(); }
             chips.removeAllViews();
             for (int c = 3; c < p.length; c++) {
                 TextView chip = PUi.text(a, p[c], 12, android.R.color.white, 700);
@@ -106,7 +122,7 @@ public final class WelcomeTour {
                 dots.addView(dot, lp);
             }
             back.setVisibility(page == 0 ? View.INVISIBLE : View.VISIBLE);
-            next.setText(page == PAGES.length - 1 ? "Start exploring" : "Continue");
+            next.setText(page == 0 ? "Take the tour" : page == PAGES.length - 1 ? "Start exploring" : "Continue");
             card.setContentDescription(p[1] + ". " + p[2]);
             Motion.bloomIn(card, 0, 0.94f);   // Glass Bloom between pages: calm, tiny overshoot, no bounce
         }
@@ -114,6 +130,7 @@ public final class WelcomeTour {
         void finish() {
             if (done) return;
             done = true;
+            if (demoAnim != null) demoAnim.cancel();
             PeanutsPrefs.welcomeTourSeen(a, true);
             root.animate().cancel();
             if (!Motion.fades()) { leave(); return; }
@@ -190,6 +207,12 @@ public final class WelcomeTour {
         LinearLayout.LayoutParams bodyLp = PUi.fill();
         bodyLp.topMargin = PUi.dp(a, 12);
         card.addView(body, bodyLp);
+        DemoView demo = new DemoView(a);
+        demo.setBackground(PUi.round(0x2EFFFFFF, PUi.dp(a, 26), 0x61FFFFFF, PUi.dp(a, 1)));
+        LinearLayout.LayoutParams demoLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 196));
+        demoLp.topMargin = PUi.dp(a, 18);
+        card.addView(demo, demoLp);
         LinearLayout chips = PUi.row(a);
         LinearLayout.LayoutParams chipsLp = PUi.fill();
         chipsLp.topMargin = PUi.dp(a, 18);
@@ -208,7 +231,7 @@ public final class WelcomeTour {
         column.addView(buttons, buttonsLp);
         Button back = PUi.button(a, "Back", PUi.Kind.GLASS, null);
         back.setTextColor(Color.WHITE);
-        Button skip = PUi.button(a, "Skip", PUi.Kind.QUIET, null);
+        Button skip = PUi.button(a, "Skip tour", PUi.Kind.QUIET, null);
         skip.setTextColor(Color.WHITE);
         Button next = PUi.button(a, "Continue", PUi.Kind.PRIMARY, null);
         buttons.addView(back, PUi.wrap());
@@ -218,14 +241,14 @@ public final class WelcomeTour {
         nextLp.leftMargin = PUi.dp(a, 8);
         buttons.addView(next, nextLp);
 
-        TextView footer = PUi.text(a, "Shown once after updating. Nothing to set up.", 12, android.R.color.white, 400);
+        TextView footer = PUi.text(a, "Shown once after updating | nothing to set up", 12, android.R.color.white, 400);
         footer.setGravity(Gravity.CENTER);
         footer.setAlpha(0.7f);
         LinearLayout.LayoutParams footerLp = PUi.fill();
         footerLp.topMargin = PUi.dp(a, 14);
         column.addView(footer, footerLp);
 
-        State state = new State(a, root, card, kicker, title, body, chips, dots, back, next, onDone);
+        State state = new State(a, root, card, kicker, title, body, chips, dots, demo, back, next, onDone);
         current = state;   // Back finds the tour here
         back.setOnClickListener(v -> state.show(state.page - 1));
         skip.setOnClickListener(v -> state.finish());
@@ -248,5 +271,179 @@ public final class WelcomeTour {
         state.show(0);
         next.requestFocus();
         return root;
+    }
+
+    /**
+     * The mockup's animated demo card, drawn exactly as approved: gradient switch, heat meter
+     * easing down, step cards, watts slider with sliding handle, ghosting frames becoming clean,
+     * and the Liquid Frost theme card. Progress runs once per page; reduced motion shows the end.
+     */
+    static final class DemoView extends View {
+        int page;
+        float progress = 1f;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        DemoView(Activity a) { super(a); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); }
+
+        private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
+        private float ease(float t) { t = Math.max(0f, Math.min(1f, t)); return 1f - (1f - t) * (1f - t) * (1f - t); }
+        private void rr(Canvas c, float x, float y, float w, float h, float rad, int color) {
+            paint.setStyle(Paint.Style.FILL); paint.setColor(color);
+            r.set(x, y, x + w, y + h); c.drawRoundRect(r, rad, rad, paint);
+        }
+        private void txt(Canvas c, String s, float x, float y, float sp, int color, boolean bold) {
+            paint.setStyle(Paint.Style.FILL); paint.setColor(color);
+            paint.setTextSize(dp(sp)); paint.setFakeBoldText(bold);
+            paint.setTextAlign(Paint.Align.LEFT); c.drawText(s, x, y, paint);
+        }
+        private void txtC(Canvas c, String s, float cx, float y, float sp, int color, boolean bold) {
+            paint.setStyle(Paint.Style.FILL); paint.setColor(color);
+            paint.setTextSize(dp(sp)); paint.setFakeBoldText(bold);
+            paint.setTextAlign(Paint.Align.CENTER); c.drawText(s, cx, y, paint);
+            paint.setTextAlign(Paint.Align.LEFT);
+        }
+        private void switchOn(Canvas c, float x, float y) {   // gradient track, white handle, as the mockup
+            paint.setShader(new android.graphics.LinearGradient(x, y, x + dp(52), y,
+                    0xFF38BDF8, 0xFFA855F7, android.graphics.Shader.TileMode.CLAMP));
+            r.set(x, y, x + dp(52), y + dp(31));
+            paint.setStyle(Paint.Style.FILL); c.drawRoundRect(r, dp(16), dp(16), paint);
+            paint.setShader(null);
+            paint.setColor(Color.WHITE); c.drawCircle(x + dp(52) - dp(15.5f), y + dp(15.5f), dp(12.5f), paint);
+        }
+        private void header(Canvas c, String title, String small, float w) {
+            txt(c, title, dp(18), dp(36), 15.5f, Color.WHITE, true);
+            txt(c, small, dp(18), dp(56), 12.5f, 0xC7FFFFFF, false);
+            switchOn(c, w - dp(70), dp(18));
+        }
+        private void meter(Canvas c, float w, float frac) {   // heat bar: teal to sky to violet fill
+            rr(c, dp(18), dp(82), w - dp(36), dp(10), dp(5), 0x2EFFFFFF);
+            paint.setShader(new android.graphics.LinearGradient(dp(18), 0, w - dp(18), 0,
+                    new int[] {0xFF2DD4BF, 0xFF7DD3FC, 0xFFC4B5FD}, null, android.graphics.Shader.TileMode.CLAMP));
+            r.set(dp(18), dp(82), dp(18) + (w - dp(36)) * frac, dp(92));
+            paint.setStyle(Paint.Style.FILL); c.drawRoundRect(r, dp(5), dp(5), paint);
+            paint.setShader(null);
+        }
+        private void steps(Canvas c, float w, float y, String[] labels, int hot, boolean stagger) {
+            float gap = dp(8), sw = (w - dp(36) - gap * 2) / 3f;
+            for (int i = 0; i < 3; i++) {
+                float a = stagger ? ease((progress - 0.15f - i * 0.22f) / 0.3f) : 1f;
+                int alpha = (int) (255 * a);
+                float dy = (1f - a) * dp(12);
+                rr(c, dp(18) + i * (sw + gap), y + dy, sw, dp(46), dp(16),
+                        Color.argb(alpha / 4, 255, 255, 255));
+                if (i == hot) rr(c, dp(18) + i * (sw + gap), y + dy, sw, dp(46), dp(16),
+                        Color.argb(alpha / 3, 244, 114, 182));
+                String[] words = labels[i].split(" ");
+                if (words.length > 1) {
+                    txtC(c, words[0], dp(18) + i * (sw + gap) + sw / 2, y + dy + dp(20), 11.5f,
+                            Color.argb(alpha, 255, 255, 255), true);
+                    txtC(c, labels[i].substring(words[0].length() + 1),
+                            dp(18) + i * (sw + gap) + sw / 2, y + dy + dp(36), 11.5f,
+                            Color.argb(alpha, 255, 255, 255), true);
+                } else txtC(c, labels[i], dp(18) + i * (sw + gap) + sw / 2, y + dy + dp(28), 11.5f,
+                        Color.argb(alpha, 255, 255, 255), true);
+            }
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            float w = getWidth(), t = ease(progress);
+            switch (page) {
+                case 0:
+                    header(c, "Built for phones", "Stability over unnecessary features.", w);
+                    txt(c, "No cooler, no fan, no setup.", dp(18), dp(74), 12.5f, 0xC7FFFFFF, false);
+                    steps(c, w, dp(104), new String[] {"Cold", "Adaptive", "Power"}, -1, true);
+                    break;
+                case 1:
+                    header(c, "Cold phone mode", "On by default | 30 fps + frame generation", w);
+                    meter(c, w, 0.92f + (0.58f - 0.92f) * t);
+                    txt(c, "Heat load", dp(18), dp(112), 11.5f, 0xD9FFFFFF, true);
+                    txtC(c, "Acting early", w / 2, dp(112), 11.5f, 0xD9FFFFFF, true);
+                    txt(c, "Steady", w - dp(62), dp(112), 11.5f, 0xD9FFFFFF, true);
+                    steps(c, w, dp(128), new String[] {"Calm 30 fps", "Frame generation", "Comfortable"}, -1, true);
+                    break;
+                case 2: {
+                    header(c, "Adaptive Cold", "Optional | reversible | you stay in control", w);
+                    float f = progress < 0.45f ? 0.88f : 0.88f + (0.54f - 0.88f) * ease((progress - 0.45f) / 0.55f);
+                    meter(c, w, f);
+                    steps(c, w, dp(112), new String[] {"Getting warm", "Resolution eases", "Recovers"}, 0, true);
+                    break;
+                }
+                case 3: {
+                    txt(c, "Power budget", dp(18), dp(36), 15.5f, Color.WHITE, true);
+                    txt(c, "Your ceiling, never raised for you", dp(18), dp(56), 12.5f, 0xC7FFFFFF, false);
+                    txt(c, "4.0 W", w - dp(66), dp(38), 15.5f, Color.WHITE, true);
+                    // watts slider: gradient bar, sliding white handle with W
+                    paint.setShader(new android.graphics.LinearGradient(dp(18), 0, w - dp(18), 0,
+                            new int[] {0xFF2DD4BF, 0xFF7DD3FC, 0xFFC4B5FD, 0xFFF9A8D4},
+                            new float[] {0f, 0.45f, 0.75f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                    r.set(dp(18), dp(84), w - dp(18), dp(92));
+                    paint.setStyle(Paint.Style.FILL); c.drawRoundRect(r, dp(4), dp(4), paint);
+                    paint.setShader(null);
+                    float frac = 0.72f + (0.34f - 0.72f) * ease(progress / 0.6f);
+                    float hx = dp(18) + (w - dp(36)) * frac;
+                    paint.setColor(Color.WHITE); c.drawCircle(hx, dp(88), dp(15), paint);
+                    txtC(c, "W", hx, dp(92), 11f, 0xFF6D28D9, true);
+                    txt(c, "Off", dp(18), dp(118), 11.5f, 0xD9FFFFFF, true);
+                    txtC(c, "3 W", dp(18) + (w - dp(36)) * 0.3f, dp(118), 11.5f, 0xD9FFFFFF, true);
+                    txtC(c, "6 W", dp(18) + (w - dp(36)) * 0.6f, dp(118), 11.5f, 0xD9FFFFFF, true);
+                    txt(c, "10 W", w - dp(52), dp(118), 11.5f, 0xD9FFFFFF, true);
+                    rr(c, dp(18), dp(130), w - dp(36), dp(50), dp(16), 0x2EFBBF24);
+                    txt(c, "If 30 fps cannot hold at your watts,", dp(32), dp(152), 12.5f, Color.WHITE, false);
+                    txt(c, "Emu Native caps at 20 fps with a clear warning.", dp(32), dp(170), 12.5f, Color.WHITE, false);
+                    break;
+                }
+                case 4: {
+                    header(c, "EmuFlow Quality MAX", "Built in | no extra file needed", w);
+                    float fw = (w - dp(36) - dp(34)) / 2f, fy = dp(76), fh = dp(74);
+                    // ghosting frame: sun with trailing copies
+                    paint.setShader(new android.graphics.LinearGradient(dp(18), fy, dp(18) + fw, fy + fh,
+                            0xFF164E63, 0xFF7C3AED, android.graphics.Shader.TileMode.CLAMP));
+                    r.set(dp(18), fy, dp(18) + fw, fy + fh);
+                    paint.setStyle(Paint.Style.FILL); c.drawRoundRect(r, dp(18), dp(18), paint);
+                    paint.setShader(null);
+                    c.save(); c.clipRect(r);
+                    paint.setColor(0x29FDE68A); c.drawCircle(dp(18) + dp(67), fy + dp(37), dp(17), paint);
+                    paint.setColor(0x59FDE68A); c.drawCircle(dp(18) + dp(49), fy + dp(37), dp(17), paint);
+                    paint.setColor(0xFFFDE68A); c.drawCircle(dp(18) + dp(31), fy + dp(37), dp(17), paint);
+                    c.restore();
+                    txtC(c, "\u2192", w / 2, fy + dp(44), 20f, Color.WHITE, true);
+                    // cleaner motion frame: one sun gliding, soft glow, no ghosts
+                    float gx = dp(18) + fw + dp(34);
+                    paint.setShader(new android.graphics.LinearGradient(gx, fy, gx + fw, fy + fh,
+                            0xFF164E63, 0xFF7C3AED, android.graphics.Shader.TileMode.CLAMP));
+                    r.set(gx, fy, gx + fw, fy + fh);
+                    paint.setStyle(Paint.Style.FILL); c.drawRoundRect(r, dp(18), dp(18), paint);
+                    paint.setShader(null);
+                    c.save(); c.clipRect(r);
+                    float sunX = gx + dp(31) + dp(38) * ease(progress / 0.75f);
+                    paint.setColor(0x40FDE68A); c.drawCircle(sunX, fy + dp(37), dp(26), paint);
+                    paint.setColor(0xFFFDE68A); c.drawCircle(sunX, fy + dp(37), dp(17), paint);
+                    c.restore();
+                    txt(c, "Ghosting", dp(18), dp(170), 11.5f, 0xD9FFFFFF, true);
+                    txt(c, "Cleaner motion", w - dp(118), dp(170), 11.5f, 0xD9FFFFFF, true);
+                    break;
+                }
+                default: {
+                    rr(c, dp(18), dp(16), dp(104), dp(24), dp(12), Color.WHITE);
+                    txtC(c, "NEW DEFAULT", dp(70), dp(32), 10.5f, 0xFF5B21B6, true);
+                    float ty = dp(52), th = dp(82);
+                    paint.setShader(new android.graphics.LinearGradient(dp(18), ty, w - dp(18), ty + th,
+                            new int[] {0xFF38BDF8, 0xFF4C1D95, 0xFF2DD4BF}, null,
+                            android.graphics.Shader.TileMode.CLAMP));
+                    r.set(dp(18), ty, w - dp(18), ty + th);
+                    paint.setStyle(Paint.Style.FILL); c.drawRoundRect(r, dp(22), dp(22), paint);
+                    paint.setShader(null);
+                    txt(c, "Liquid Frost", dp(34), ty + dp(30), 15.5f, Color.WHITE, true);
+                    txt(c, "Glass library | Morph from Gear | Glass Bloom", dp(34), ty + dp(50), 11.5f, 0xE6FFFFFF, false);
+                    float mw = (w - dp(36) - dp(32) - dp(16)) / 3f;
+                    for (int i = 0; i < 3; i++)
+                        rr(c, dp(34) + i * (mw + dp(8)), ty + dp(58), mw, dp(16), dp(8), 0x2EFFFFFF);
+                    steps(c, w, dp(146), new String[] {"Clean glass", "Calm motion", "Signed kits"}, -1, true);
+                    break;
+                }
+            }
+        }
     }
 }

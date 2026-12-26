@@ -270,11 +270,15 @@ class WelcomeTourLiquidFrostDefault(unittest.TestCase):
 
     def test_welcome_tour_differentiators_no_setup(self):
         tour = (UI / 'WelcomeTour.java').read_text(encoding='utf-8')
-        for words in ('Welcome to Emu Native', 'Cold phone mode', 'Adaptive Cold', 'Power budget',
+        for words in ('Welcome to', 'Cold phone mode', 'Adaptive Cold', 'Power budget',
                       'EmuFlow', 'Quality MAX', 'Build kits', 'Liquid frost', 'Start exploring',
-                      'Shown once after updating. Nothing to set up.'):
+                      'Shown once after updating'):
             self.assertIn(words, tour, words)
         self.assertNotIn('emulator', tour.lower(), 'never call it an emulator')
+        for demo in ('DemoView', 'Ghosting', 'Cleaner motion', 'sliding white handle',
+                     'NEW DEFAULT', 'Heat load', 'Getting warm', 'Resolution eases',
+                     'demoAnim', 'Take the tour', 'Skip tour'):
+            self.assertIn(demo, tour, 'exact mockup demo images: ' + demo)
         self.assertIn('!PeanutsPrefs.welcomeTourSeen(a) && !SetupPage.needed(a)', tour,
                       'once, and never over the first-run setup')
         main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
