@@ -58,20 +58,21 @@ public final class PUi {
         return g;
     }
 
-    /** Frosted glass: the brand violet at 18 % with a white 40 % hairline, for the premium header buttons, the dock, the cards and the pills (EMU NATIVE
-     *  UI polish: more glass, and the violet in it, so the dock reads as Emu Native's glass on any ground; a plain shape, nothing behind it is read) */
-    public static GradientDrawable glass(Context c, float radiusDp) {
-        return round(0x2E8B7CFF, dp(c, radiusDp), 0x66FFFFFF, dp(c, 1));
+    /** Live glass: the background behind it, strongly blurred and saturated, under a violet tint with a lit rim (Glass.Slab), for the dock, the
+     *  game card, the header buttons and the pills. EMU NATIVE, pretty first: full live blur always, battery saver and heat never take it away;
+     *  only a screen reader gets plain frost. Where there is no background to read (in game) it falls back to translucent frost of the same colour */
+    public static Drawable glass(Context c, float radiusDp) {
+        return new Glass.Slab(c, 0x2E8B7CFF, dp(c, radiusDp), 0.34f);
     }
 
-    /** The same glass with more of the brand violet in it, for the section icons' tiles */
-    public static GradientDrawable glassTint(Context c, float radiusDp) {
-        return round(0x458B7CFF, dp(c, radiusDp), 0x66FFFFFF, dp(c, 1));
+    /** The same live glass with more of the brand violet in it: the dock's gliding pill, Back to the game */
+    public static Drawable glassTint(Context c, float radiusDp) {
+        return new Glass.Slab(c, 0x458B7CFF, dp(c, radiusDp), 0.52f);
     }
 
-    /** The same glass with the danger colour in it, for the Stop the game pill */
-    public static GradientDrawable glassDanger(Context c, float radiusDp) {
-        return round((col(c, R.color.pn_danger) & 0x00FFFFFF) | 0x33000000, dp(c, radiusDp), 0x66FFFFFF, dp(c, 1));
+    /** The same live glass with the danger colour in it, for the Stop the game pill */
+    public static Drawable glassDanger(Context c, float radiusDp) {
+        return new Glass.Slab(c, (col(c, R.color.pn_danger) & 0x00FFFFFF) | 0x33000000, dp(c, radiusDp), 0.52f);
     }
 
     /** A sheet over the live game: the sheet's own dark fill at 90 % with the glass hairline, so the game and its touch controls do not show through (a plain drawable cannot blur what is behind it, so the strong fill is the frost; Home and Settings keep the light glass, they sit over the dark gradient, not the game) */

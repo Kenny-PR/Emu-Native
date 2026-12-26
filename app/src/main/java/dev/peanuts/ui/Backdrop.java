@@ -39,7 +39,16 @@ public final class Backdrop {
     /** PeanutBackgroundView.onDraw's first line: true when the theme drew the background (then the peanuts are not drawn) */
     public static boolean draw(View v, Canvas c) {
         String k = Themes.current(v.getContext());
-        if (Themes.CLASSIC.equals(k)) return false;
+        if (Themes.CLASSIC.equals(k)) {
+            // EMU NATIVE: Classic's own view draws the emu field, but glass still needs to read it: record where and when it drew,
+            // so a slab can paint that piece again, blurred (paint's Classic case), instead of falling back to plain frost
+            SHOWN.add(v);
+            double[] at = DRAWN.get(v);
+            if (at == null) { at = new double[2]; DRAWN.put(v, at); }
+            if (moves(v) && android.animation.ValueAnimator.areAnimatorsEnabled()) at[0] = BackgroundFlow.ms(v) / 1000.0;
+            at[1] = SystemClock.uptimeMillis();
+            return false;
+        }
         SHOWN.add(v);
         int w = v.getWidth(), h = v.getHeight();
         if (w == 0 || h == 0) return true;
@@ -118,9 +127,61 @@ public final class Backdrop {
             case Themes.GAMEART: GameArt.paint(c, ctx, ox, oy, vw, vh); break;
             case Themes.CUSTOM: CustomTheme.paint(c, ctx, ox, oy, fw, fh, vw, vh); break;
             case Themes.WINTER: Winter.paint(c, ox, oy, fw, fh, hz, vw, vh, t); break;
+            case Themes.CLASSIC: classic(c, ctx, ox, oy, fw, fh, vw, vh, t); break;   // EMU NATIVE: what glass blurs on the default theme
             default: break;
         }
         c.restore();
+    }
+
+    private static final RectF EMU_AT = new RectF(-38, -38, 38, 38);
+    private static Bitmap emuTile;
+    private static float emuTileDensity;
+
+    /**
+     * EMU NATIVE Classic's field as glass reads it: the deep purple gradient and soft glow PeanutBackgroundView paints at night (the flat
+     * cream by day), with the faint emu birds drifting over it. The birds' grid is the background view's own (124 x 96 dp, tilted -14
+     * degrees, drifting 9 x 6 dp a second), so the blurred piece lies on the birds behind the glass
+     */
+    private static void classic(Canvas c, Context ctx, float ox, float oy, float fw, float fh, float vw, float vh, double t) {
+        boolean night = (ctx.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        if (night) {
+            FILL.setShader(made("classic-field", fw, fh, 0, () -> new LinearGradient(0, 0, 0, fh, new int[] {0xFF241A4D, 0xFF150D31, 0xFF0B0716}, new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP)));
+            c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
+            FILL.setShader(made("classic-glow", fw, fh, 0, () -> new RadialGradient(fw * 0.5f, fh * 0.28f, (float) Math.hypot(fw, fh) * 0.55f, 0x2E6A5CFF, 0x006A5CFF, Shader.TileMode.CLAMP)));
+            c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
+            FILL.setShader(null);
+        } else {
+            FILL.setColor(ctx.getColor(dev.peanuts.app.R.color.pn_bg));
+            c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
+        }
+        float d = ctx.getResources().getDisplayMetrics().density;
+        if (emuTile == null || emuTileDensity != d) {
+            int px = Math.max(1, Math.round(76 * d));
+            emuTile = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+            android.graphics.drawable.Drawable bird = ctx.getDrawable(dev.peanuts.app.R.drawable.ic_peanut);
+            if (bird != null) { bird.setBounds(0, 0, px, px); bird.draw(new Canvas(emuTile)); }
+            emuTileDensity = d;
+        }
+        BITMAP.setAlpha(night ? 40 : 72);
+        double wx = t * 9, wy = t * 6;   // dp, wrapped by whole grid periods so the field never jumps
+        wx %= 124; wy %= 192;
+        c.save();
+        c.clipRect(ox, oy, ox + vw, oy + vh);
+        c.rotate(-14f, fw / 2f, fh / 2f);
+        float reach = (float) Math.hypot(fw, fh) / 2f + 124;
+        for (float y = fh / 2f - reach + (float) wy; y < fh / 2f + reach; y += 96) {
+            boolean odd = Math.round((y - wy) / 96) % 2 == 0;
+            for (float x = fw / 2f - reach + (float) wx + (odd ? 62 : 0); x < fw / 2f + reach; x += 124) {
+                c.save();
+                c.translate(x, y);
+                c.rotate(odd ? 28f : -8f);
+                c.drawBitmap(emuTile, null, EMU_AT, BITMAP);
+                c.restore();
+            }
+        }
+        c.restore();
+        BITMAP.setAlpha(255);
     }
 
     /** The shapes made for a field's size (the bands, the rings, the ridges, the gradients), kept for the last few sizes: the page and its previews */

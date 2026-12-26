@@ -148,10 +148,11 @@ public final class ThemeParts {
     /** The glass look (the Theme page's Glass switch): glass pages, frosted controls, capsule buttons, rounder corners, the gliding ring and the spring */
     static final Look GLASS = Look.of(Material.GLASS, 1.25f, Focus.GLIDE, Feel.SPRING, true);
 
-    /** EMU NATIVE (UI polish test): Classic's own look, frosted glass cards and controls over its backdrop, a rim of light on the covers, corners a touch
-     *  rounder. Frost reads nothing behind it (a plain see-through shape), so it costs no blur and no frame; the focus, the motion and the shapes stay
+    /** EMU NATIVE: Classic's own look, full live glass cards over its emu field (the background strongly blurred and saturated through
+     *  them, Glass.Slab), frosted controls, a rim of light on the covers, corners a touch rounder. Pretty first (Kenjiro 2026-12-25):
+     *  battery saver and heat never take the blur away, only a screen reader gets plain frost. The focus, the motion and the shapes stay
      *  as built, so only the material changes. The other themes keep their choice: the Glass switch, or as built */
-    static final Look FROSTED = Look.of(Material.FROST, 1.1f, Focus.FRAME, Feel.EASED, false);
+    static final Look FROSTED = Look.of(Material.GLASS, 1.1f, Focus.FRAME, Feel.EASED, false);
 
     private static volatile String lookKey;
     private static volatile Look look = Look.BUILT;
@@ -171,7 +172,7 @@ public final class ThemeParts {
         boolean glass = Themes.bends(k) && PeanutsPrefs.glassPanels(c);
         if (Themes.CUSTOM.equals(k)) return CustomTheme.look(c, glass);
         if (glass) return GLASS;
-        if (Themes.CLASSIC.equals(k)) return FROSTED;   // EMU NATIVE: the default theme is glassy out of the box
+        if (Themes.CLASSIC.equals(k)) return FROSTED;   // EMU NATIVE: the default theme is live glass out of the box
         return Look.BUILT;
     }
 

@@ -62,6 +62,14 @@ final class Haptics {
         try {
             PowerManager pm = c.getSystemService(PowerManager.class);
             if (pm != null && (pm.isPowerSaveMode() || pm.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_SEVERE)) return true;
+            return screenReader(c);
+        } catch (RuntimeException e) { return false; }
+    }
+
+    /** A screen reader that speaks the focus itself (touch exploration): the one accessibility reason glass goes plain frost, so words stay readable.
+     *  Battery saver and heat never take the live blur away (EMU NATIVE: appearance first, Kenjiro 2026-12-25) */
+    static boolean screenReader(Context c) {
+        try {
             AccessibilityManager am = c.getSystemService(AccessibilityManager.class);
             return am != null && am.isTouchExplorationEnabled();
         } catch (RuntimeException e) { return false; }

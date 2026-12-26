@@ -77,7 +77,7 @@ final class HomeDock extends FrameLayout {
         setClipToPadding(false);
         int p16 = PUi.dp(c, 16);
         bar = new FrameLayout(c);
-        bar.setBackground(PUi.glass(c, 26));   // frosted glass, as the header's buttons; a plain shape, nothing behind it is read or blurred (heat)
+        bar.setBackground(PUi.glass(c, 26));   // EMU NATIVE: live glass capsule, the field behind it strongly blurred and saturated, pretty first
         bar.setElevation(PUi.dp(c, 8));
         bar.setClipChildren(false);
         pill = new View(c);   // the selected tool's glass pill: it glides between tools, stretching a little as it travels, never jumping

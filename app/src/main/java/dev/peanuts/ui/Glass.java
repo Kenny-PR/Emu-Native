@@ -328,6 +328,8 @@ public final class Glass {
             "    float depth = smoothstep(0.0, bevel * 0.6, inside);\n" +
             "    float ta = tint.a * (0.3 + 0.7 * depth);\n" +
             "    col = col * (1.0 - ta) + tint.rgb * (ta / max(tint.a, 0.001));\n" +
+            "    float lum = dot(col, float3(0.2126, 0.7152, 0.0722));\n" +
+            "    col = clamp(mix(float3(lum), col, 1.35), float3(0.0), float3(1.0));\n" +   // EMU NATIVE: saturated live blur, colours bleed through pretty (backdrop-filter saturate)
             "    float3 L = normalize(float3(-0.45, -0.75, 0.5));\n" +
             "    float glint = pow(max(dot(N, L), 0.0), 18.0) * s;\n" +
             "    float fres = pow(1.0 - N.z, 2.0);\n" +
@@ -375,14 +377,18 @@ public final class Glass {
         private final Frost frost;
         private final Rect seen = new Rect(), piece = new Rect();
 
-        Slab(Context c, int fill, float radius) {
+        Slab(Context c, int fill, float radius) { this(c, fill, radius, READ); }
+
+        /** read: how much of the fill's colour lies over the blurred background (a violet pill reads stronger than a card) */
+        Slab(Context c, int fill, float radius, float read) {
             super(c, radius);
             ctx = c;
             d = dp(c);
             pad = 30f * d;   // the rim reads from as far out as it bends
             int card = Color.alpha(fill) == 0 ? c.getColor(R.color.pn_card) : fill;
-            tint = alpha(card, READ);
-            fallback = alpha(card, READ_FALLBACK);
+            tint = alpha(card, read);
+            // no background to blur (in game, a dialog): a translucent fill stays translucent glass, never a solid block of its colour
+            fallback = alpha(card, Color.alpha(fill) == 0 || Color.alpha(fill) >= 0xF0 ? READ_FALLBACK : Math.max(Color.alpha(fill) / 255f, 0.55f));
             color(fallback);
             tintPaint.setColor(tint);
             frost = new Frost(c, fallback, radius, 0, 0, true);
@@ -394,9 +400,9 @@ public final class Glass {
             Rect b = getBounds();
             if (b.isEmpty()) return;
             View host = host(this);
-            // EMU NATIVE clean glass, heat-aware: under battery saver, severe heat or a screen reader the slab is plain frost.
-            // Reading and blurring the background again is the glass's only real cost, and a hot phone does not pay it
-            if (host == null || Haptics.strained(ctx) || !c.isHardwareAccelerated() || !through(c, host, b)) { frost.draw(c); return; }
+            // EMU NATIVE clean glass, pretty first (Kenjiro 2026-12-25: forget the heat, it must look pretty): full live blur always.
+            // Battery saver and heat never take it away; only a screen reader gets plain frost, so its words stay readable
+            if (host == null || Haptics.screenReader(ctx) || !c.isHardwareAccelerated() || !through(c, host, b)) { frost.draw(c); return; }
             if (Build.VERSION.SDK_INT < 33 || bender == null) {   // Android 12, or no shader: the piece blurred, the tint over it, the rim
                 c.drawPath(path, tintPaint);
                 drawRim(c);
@@ -449,14 +455,14 @@ public final class Glass {
             if (Build.VERSION.SDK_INT >= 33 && !benderFailed) {
                 try {
                     if (bender == null) bender = new Bender();
-                    return ((Bender) bender).effect(w, h, pad, rad, d, tint, 2f * d);
+                    return ((Bender) bender).effect(w, h, pad, rad, d, tint, 16f * d);   // EMU NATIVE: strong live blur under the bend, pretty first
                 } catch (RuntimeException e) {   // a driver that cannot make the shader: blurred glass from now on
                     benderFailed = true;
                     bender = null;
                     Log.w(TAG, "glass shader: " + e);
                 }
             }
-            return RenderEffect.createBlurEffect(9f * d, 9f * d, Shader.TileMode.CLAMP);
+            return RenderEffect.createBlurEffect(20f * d, 20f * d, Shader.TileMode.CLAMP);   // EMU NATIVE: strong live blur on Android 12 too
         }
     }
 

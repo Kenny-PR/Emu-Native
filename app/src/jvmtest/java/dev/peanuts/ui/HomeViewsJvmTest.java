@@ -122,12 +122,32 @@ public final class HomeViewsJvmTest {
         check("gone with a tab", HomeViews.indexOf(ids, "0100D"), 0);
         check("none", HomeViews.indexOf(ids, null), 0);
 
-        // words
-        long now = System.currentTimeMillis();
-        check("never", HomeViews.played(0, now), "Not played");
-        check("today", HomeViews.played(now - 60_000, now), "Played today");
-        check("yesterday", HomeViews.played(now - 86_400_000L, now), "Played yesterday");
-        check("days", HomeViews.played(now - 3 * 86_400_000L, now), "Played 3 days ago");
+        // words: a fixed local noon in a fixed time zone, never the wall clock. "A minute ago" is yesterday in the first minute
+        // after local midnight, and 24 h ago is not always yesterday across a clock change, so the old now-minus-ms cases
+        // failed by date boundary and time zone (CI runs in UTC, the player does not). Days are stepped on the calendar instead
+        java.util.TimeZone was = java.util.TimeZone.getDefault();
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Berlin"));
+        try {
+            java.util.Calendar noon = java.util.Calendar.getInstance();
+            noon.set(2026, java.util.Calendar.MARCH, 30, 12, 0, 0);   // the day after Berlin's spring clock change: a 23 h yesterday
+            noon.set(java.util.Calendar.MILLISECOND, 0);
+            long now = noon.getTimeInMillis();
+            java.util.Calendar day = (java.util.Calendar) noon.clone();
+            day.add(java.util.Calendar.DAY_OF_MONTH, -1);
+            long yesterday = day.getTimeInMillis();
+            day.add(java.util.Calendar.DAY_OF_MONTH, -2);
+            long threeDays = day.getTimeInMillis();
+            check("never", HomeViews.played(0, now), "Not played");
+            check("today", HomeViews.played(now - 60_000, now), "Played today");
+            check("yesterday", HomeViews.played(yesterday, now), "Played yesterday");
+            check("days", HomeViews.played(threeDays, now), "Played 3 days ago");
+            // just after local midnight, a minute ago really is yesterday, in every time zone
+            java.util.Calendar pastMidnight = (java.util.Calendar) noon.clone();
+            pastMidnight.set(java.util.Calendar.HOUR_OF_DAY, 0);
+            pastMidnight.set(java.util.Calendar.MINUTE, 0);
+            pastMidnight.set(java.util.Calendar.SECOND, 30);
+            check("a minute before midnight", HomeViews.played(pastMidnight.getTimeInMillis() - 60_000, pastMidnight.getTimeInMillis()), "Played yesterday");
+        } finally { java.util.TimeZone.setDefault(was); }
         check("play time", String.join("|", HomeViews.playLine(13_380_000L, 420_000L)), "3 h 43 min| played|7 min| last time");
         check("no last run", String.join("|", HomeViews.playLine(720_000L, 0)), "12 min| played||");
         check("never played", HomeViews.playShort(0) + "," + String.join("", HomeViews.playLine(0, 0)).isEmpty(), "Not played,true");

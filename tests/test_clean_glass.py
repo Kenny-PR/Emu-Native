@@ -1,6 +1,6 @@
 """EMU NATIVE clean glass (approved mockup 2026-12-25): the dock's gliding pill and morphing
-search, the game card with its information on top, and heat-aware glass (plain frost when the
-phone is strained; the dock and card read nothing behind them)."""
+search, the game card with its information on top, and full live blur, pretty first: battery
+saver and heat never take the blur away, only a screen reader gets plain frost."""
 import pathlib
 import unittest
 
@@ -29,14 +29,31 @@ class CleanGlass(unittest.TestCase):
         self.assertLess(top.index('card.addView(head);'), top.index('PUi.add(card, b, 14,'),
                         'cover, name and facts on top, the action under them')
 
-    def test_glass_is_heat_aware(self):
+    def test_glass_is_full_live_blur_pretty_first(self):
         glass = (UI / 'Glass.java').read_text(encoding='utf-8')
-        self.assertIn('Haptics.strained(ctx)', glass,
-                      'battery saver, severe heat or a screen reader: plain frost, no background read or blur')
+        self.assertIn('Haptics.screenReader(ctx)', glass,
+                      'only a screen reader gets plain frost, so its words stay readable')
+        self.assertNotIn('Haptics.strained', glass,
+                         'battery saver and heat never take the live blur away (forget the heat, pretty first)')
+        self.assertIn('16f * d', glass, 'strong live blur under the bend')
+        self.assertIn('20f * d', glass, 'strong live blur on Android 12 too')
+        self.assertIn('mix(float3(lum), col, 1.35)', glass, 'saturated: colours bleed through the glass')
+        pui = (UI / 'PUi.java').read_text(encoding='utf-8')
+        self.assertIn('return new Glass.Slab(c, 0x2E8B7CFF, dp(c, radiusDp), 0.34f);', pui,
+                      'the dock and game card are live glass, not plain shapes')
+        self.assertIn('return new Glass.Slab(c, 0x458B7CFF, dp(c, radiusDp), 0.52f);', pui,
+                      'the gliding pill is stronger violet live glass')
         dock = (UI / 'HomeDock.java').read_text(encoding='utf-8')
-        self.assertIn('nothing behind it is read or blurred (heat)', dock,
-                      'the dock capsule is a plain shape: zero blur cost')
-
+        self.assertIn('live glass capsule', dock, 'the dock capsule blurs the field behind it')
+        parts = (UI / 'ThemeParts.java').read_text(encoding='utf-8')
+        self.assertIn('static final Look FROSTED = Look.of(Material.GLASS,', parts,
+                      'Classic, the default theme, is live glass out of the box')
+        backdrop = (UI / 'Backdrop.java').read_text(encoding='utf-8')
+        self.assertIn('case Themes.CLASSIC: classic(c, ctx,', backdrop,
+                      'glass can read Classic\'s emu field, so the default theme really blurs')
+        haptics = (UI / 'Haptics.java').read_text(encoding='utf-8')
+        self.assertIn('static boolean screenReader(Context c)', haptics,
+                      'the accessibility check stands alone, apart from battery saver and heat')
 
 if __name__ == '__main__':
     unittest.main()
