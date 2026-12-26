@@ -402,11 +402,16 @@ public final class Glass {
             View host = host(this);
             // EMU NATIVE clean glass, pretty first (Kenjiro 2026-12-25: forget the heat, it must look pretty): full live blur always.
             // Battery saver and heat never take it away; only a screen reader gets plain frost, so its words stay readable
-            if (host == null || Haptics.screenReader(ctx) || !c.isHardwareAccelerated() || !through(c, host, b)) { frost.draw(c); return; }
-            if (Build.VERSION.SDK_INT < 33 || bender == null) {   // Android 12, or no shader: the piece blurred, the tint over it, the rim
-                c.drawPath(path, tintPaint);
-                drawRim(c);
-            }
+            // Whatever path draws it, a slab stays inside its own bounds (its shape path rounds the corners)
+            int save = c.save();
+            c.clipRect(b);
+            try {
+                if (host == null || Haptics.screenReader(ctx) || !c.isHardwareAccelerated() || !through(c, host, b)) { frost.draw(c); return; }
+                if (Build.VERSION.SDK_INT < 33 || bender == null) {   // Android 12, or no shader: the piece blurred, the tint over it, the rim
+                    c.drawPath(path, tintPaint);
+                    drawRim(c);
+                }
+            } finally { c.restoreToCount(save); }
         }
 
         /** The background's piece under b, bent (or blurred), clipped to the shape. False when the window has no background to read */

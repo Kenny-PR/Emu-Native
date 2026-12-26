@@ -19,6 +19,20 @@ class CleanGlass(unittest.TestCase):
         self.assertIn('the dock morphs into the search field', dock)
         self.assertIn('and morphs back', dock)
         self.assertIn('picked = 0;', dock, 'Find is home when the dock morphs back')
+        # The huge purple slab (build 214 on the phone): a MATCH_PARENT pill inside the
+        # wrap-content capsule makes Android measure the capsule at the full height offered
+        self.assertNotIn('PUi.dp(c, 56), ViewGroup.LayoutParams.MATCH_PARENT', dock,
+                         'the pill never match-parents the wrap-content capsule')
+        self.assertIn('new FrameLayout.LayoutParams(PUi.dp(c, 56), PUi.dp(c, 56), Gravity.START | Gravity.TOP)', dock,
+                      'the pill starts at a fixed size, invisible until placed')
+        self.assertIn('lp.height = Math.max(0, row.getHeight() - PUi.dp(getContext(), 8));', dock,
+                      'the pill is sized from the tools row, never from the capsule it sits in')
+        self.assertNotIn('bar.getHeight() - PUi.dp(getContext(), 8)', dock,
+                         'no feedback from capsule height into pill height')
+        self.assertIn('bar.setClipChildren(true);', dock, 'the pill and its stretch stay inside the capsule')
+        self.assertIn('bar.setClipToOutline(true);', dock, 'and inside its rounded corners')
+        glass = (UI / 'Glass.java').read_text(encoding='utf-8')
+        self.assertIn('c.clipRect(b);', glass, 'a glass slab never draws outside its own bounds')
 
     def test_game_card_information_on_top(self):
         page = (UI / 'GamePage.java').read_text(encoding='utf-8')

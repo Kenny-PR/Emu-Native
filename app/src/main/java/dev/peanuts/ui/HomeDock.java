@@ -79,11 +79,16 @@ final class HomeDock extends FrameLayout {
         bar = new FrameLayout(c);
         bar.setBackground(PUi.glass(c, 26));   // EMU NATIVE: live glass capsule, the field behind it strongly blurred and saturated, pretty first
         bar.setElevation(PUi.dp(c, 8));
-        bar.setClipChildren(false);
+        bar.setClipChildren(true);   // the pill (and its stretch) stays inside the capsule's bounds
+        bar.setClipToPadding(true);
+        bar.setClipToOutline(true);   // and inside its rounded corners
         pill = new View(c);   // the selected tool's glass pill: it glides between tools, stretching a little as it travels, never jumping
         pill.setBackground(PUi.glassTint(c, 999));
         pill.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        bar.addView(pill, new FrameLayout.LayoutParams(PUi.dp(c, 56), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL));
+        pill.setVisibility(INVISIBLE);   // until placePill sizes it to the picked tool
+        // A fixed height, never MATCH_PARENT: the capsule wraps its content, so a match-parent pill
+        // makes Android measure the capsule at the full height offered and the dock covers the screen
+        bar.addView(pill, new FrameLayout.LayoutParams(PUi.dp(c, 56), PUi.dp(c, 56), Gravity.START | Gravity.TOP));
         row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
@@ -199,11 +204,13 @@ final class HomeDock extends FrameLayout {
     private void placePill(boolean animate) {
         if (picked >= row.getChildCount()) picked = 0;
         View t = row.getChildCount() == 0 ? null : row.getChildAt(picked);
-        if (t == null || t.getWidth() == 0) { pill.setVisibility(INVISIBLE); return; }
+        if (t == null || t.getWidth() == 0 || row.getHeight() == 0) { pill.setVisibility(INVISIBLE); return; }
         pill.setVisibility(VISIBLE);
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) pill.getLayoutParams();
-        lp.width = t.getWidth() - PUi.dp(getContext(), 4);
-        lp.height = Math.max(0, bar.getHeight() - PUi.dp(getContext(), 8));
+        lp.width = Math.max(0, t.getWidth() - PUi.dp(getContext(), 4));
+        // The tools' row sets the capsule's height, so the pill is sized from the row, never from
+        // the capsule: sizing it from the capsule feeds back into the capsule's own measure
+        lp.height = Math.max(0, row.getHeight() - PUi.dp(getContext(), 8));
         lp.topMargin = PUi.dp(getContext(), 4);
         pill.setLayoutParams(lp);
         pill.setPivotX(lp.width / 2f);
