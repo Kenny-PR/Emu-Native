@@ -41,7 +41,7 @@ public final class SettingsPage {
     private static View explained;
     private SettingsPage() {}
 
-    static final int WIDE_DP = 600, SIDEBAR_DP = 196, PAGE_DP = 900;   // PAGE_DP: MainActivity.build's Ui.page width (900)
+    static final int WIDE_DP = 600, SIDEBAR_DP = 196, PAGE_DP = 1180;   // PAGE_DP: MainActivity.build's Ui.page width for Settings (1180: the mockup panel uses a DeX window, not half of it)
 
     private static String current = "library";   // the section that shows
     private static Activity owner;
@@ -71,6 +71,8 @@ public final class SettingsPage {
         GamePage.left();   // and a game's page opens on its tiles again
         owner = a;
         pane = content;
+        // The mockup panel wraps its cards: never stretch it to the viewport (DeX showed a tall empty purple panel under ten small tiles)
+        if (content.getParent() instanceof ScrollView) ((ScrollView) content.getParent()).setFillViewport(false);
         tablet = a.getResources().getConfiguration().smallestScreenWidthDp >= WIDE_DP;
         wide = !tablet && a.getResources().getConfiguration().screenWidthDp >= WIDE_DP;
         kind = ScreensCard.kind(a);
@@ -227,60 +229,24 @@ public final class SettingsPage {
     private static LinearLayout hub(Activity a) {
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
+        // The mockup exactly: "Settings" 24 sp, its hint under it, search and the close glass circle at the top right
         LinearLayout h = PUi.row(a);
-        h.setMinimumHeight(PUi.dp(a, 56));
-        h.addView(PUi.iconButton(a, R.drawable.ic_back, "Back", PUi.Kind.GLASS, v -> back(a)));
-        TextView title = PUi.title(a, "Settings");
-        title.setAccessibilityHeading(true);
-        title.setTextSize(28);
-        title.setPadding(PUi.dp(a, 14), 0, PUi.dp(a, 8), 0);
-        h.addView(title, PUi.weight());
-        h.addView(iconButton(a, "search", R.drawable.ic_search, "Search settings", v -> openSearch(a)));
-        col.addView(h);
-        if (!tablet) { overview(a, col); return col; }
-        int avail = Math.min(a.getResources().getConfiguration().screenWidthDp, PAGE_DP) - 40;
-        int cols = Math.max(3, Math.min(5, avail / 160));
-        LinearLayout row = null;
-        int n = 0;
-        for (SettingsSections.Section s : SettingsSections.ALL) {
-            if (n % cols == 0) { row = PUi.row(a); row.setBaselineAligned(false); PUi.add(col, row, n == 0 ? 14 : 12); }
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-            if (n % cols > 0) lp.setMarginStart(PUi.dp(a, 12));
-            row.addView(tile(a, s), lp);
-            n++;
-        }
-        for (int k = n % cols; k > 0 && k < cols; k++) {   // the last row's empty places keep the tiles' width
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);   // as the tiles (a fixed height would set the row's); a Space asks for no height of its own
-            lp.setMarginStart(PUi.dp(a, 12));
-            row.addView(new android.widget.Space(a), lp);
-        }
-        return col;
-    }
-
-    /** One section's tile: a card with its icon, its name and its line; a tap or A opens the section */
-    private static View tile(Activity a, SettingsSections.Section s) {
         LinearLayout t = new LinearLayout(a);
         t.setOrientation(LinearLayout.VERTICAL);
-        t.setTag(new Entry(s.key));
-        t.setMinimumHeight(PUi.dp(a, 148));
-        int p = PUi.dp(a, 16);
-        t.setPadding(p, p, p, p);
-        t.setBackground(ThemeParts.pressable(a, ThemeParts.Part.CARD, PUi.col(a, R.color.pn_card), PUi.dp(a, 20), PUi.col(a, R.color.pn_card_stroke), PUi.dp(a, 1)));
-        ImageView ic = new ImageView(a);
-        ic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        ic.setImageDrawable(Icons.get(a, icon(s), Icons.Ink.NORMAL));
-        t.addView(ic, new LinearLayout.LayoutParams(PUi.dp(a, 30), PUi.dp(a, 30)));
-        TextView name = PUi.text(a, s.label, 17, R.color.pn_text, 700);
-        PUi.add(t, name, 12);
-        TextView line = PUi.text(a, SettingsSections.summary(s, kind), 14, R.color.pn_text_2, 400);
-        line.setMaxLines(4);
-        line.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        PUi.add(t, line, 4);
-        t.setClickable(true);
-        t.setFocusable(true);
-        t.setContentDescription(s.label + ". " + SettingsSections.summary(s, kind));
-        t.setOnClickListener(v -> open(v, s.key));
-        return t;
+        TextView title = PUi.title(a, "Settings");
+        title.setAccessibilityHeading(true);
+        t.addView(title);
+        TextView hint = PUi.text(a, PUi.joined("Library", "Graphics", "Controls"), 13, R.color.pn_text_2, 400);
+        PUi.add(t, hint, 4);
+        h.addView(t, PUi.weight());
+        h.addView(iconButton(a, "search", R.drawable.ic_search, "Search settings", v -> openSearch(a)));
+        ImageView close = PUi.iconButton(a, R.drawable.ic_close, "Close settings", PUi.Kind.GLASS, v -> back(a));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(PUi.dp(a, 42), PUi.dp(a, 42));
+        cp.setMarginStart(PUi.dp(a, 10));
+        h.addView(close, cp);
+        col.addView(h);
+        overview(a, col);   // phone, tablet and DeX alike: the same mockup cards, more across as the window widens
+        return col;
     }
 
     // ---- A phone upright: the sections at a glance ----
@@ -293,26 +259,29 @@ public final class SettingsPage {
      * and the firmware are in, Users who plays, with their picture), and Developer, for testers, as a row of its own at the end
      */
     private static void overview(Activity a, LinearLayout col) {
-        PUi.add(col, appCard(a), 14);
+        PUi.add(col, appCard(a), 16);
         List<SettingsSections.Section> grid = new ArrayList<>();
         for (SettingsSections.Section s : SettingsSections.ALL) if (!s.key.equals("about") && !s.key.equals("developer")) grid.add(s);
-        for (int i = 0; i < grid.size(); i += 2) {
+        int avail = Math.min(a.getResources().getConfiguration().screenWidthDp, PAGE_DP) - 76;   // panel inset and padding
+        int cols = Math.max(2, Math.min(4, avail / 280));   // phone two across, DeX three or four: cards keep their mockup size
+        for (int i = 0; i < grid.size(); i += cols) {
             LinearLayout row = PUi.row(a);
             row.setBaselineAligned(false);
-            PUi.add(col, row, 10);
-            for (int k = i; k < i + 2; k++) {
+            PUi.add(col, row, 11);
+            for (int k = i; k < i + cols; k++) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-                if (k > i) lp.setMarginStart(PUi.dp(a, 10));
+                if (k > i) lp.setMarginStart(PUi.dp(a, 11));
                 row.addView(k < grid.size() ? card(a, grid.get(k)) : new android.widget.Space(a), lp);
             }
         }
         SettingsSections.Section dev = SettingsSections.section("developer");
-        LinearLayout list = PUi.add(col, PUi.listCard(a), 14);
         PUi.Setting r = new PUi.Setting(a, "", dev.label, v -> open(v, dev.key)).value(SettingsSections.brief(dev)).chevron(a);
         likeUpstream(r.view);
         tileIcon(r.view, icon(dev));
         r.view.setTag(new Entry(dev.key));   // showHub puts a controller back on it
-        list.addView(r.view);
+        LinearLayout.LayoutParams rp = PUi.fill();
+        rp.topMargin = PUi.dp(a, 11);
+        col.addView(r.view, rp);
     }
 
     /** About as the overview's head: the app's badge (its theme's), its name, and the peanuts cracked so far */
@@ -320,13 +289,13 @@ public final class SettingsPage {
         SettingsSections.Section s = SettingsSections.section("about");
         LinearLayout c = PUi.row(a);
         c.setTag(new Entry(s.key));
-        c.setPadding(PUi.dp(a, 16), PUi.dp(a, 16), PUi.dp(a, 14), PUi.dp(a, 16));
-        c.setBackground(ThemeParts.pressable(a, ThemeParts.Part.CARD, PUi.col(a, R.color.pn_tint), PUi.dp(a, 22), PUi.col(a, R.color.pn_card_stroke), PUi.dp(a, 1)));
-        c.addView(Themes.badge(a, 56));
+        c.setPadding(PUi.dp(a, 14), PUi.dp(a, 15), PUi.dp(a, 14), PUi.dp(a, 15));
+        c.setBackground(PUi.glassRow(a));   // the mockup row: white 7 %, 24 dp corners, hairline rim
+        c.addView(Themes.badge(a, 52));
         LinearLayout t = new LinearLayout(a);
         t.setOrientation(LinearLayout.VERTICAL);
-        t.setPadding(PUi.dp(a, 14), 0, PUi.dp(a, 8), 0);
-        t.addView(PUi.text(a, "Emu Native", 20, R.color.pn_text, 800));
+        t.setPadding(PUi.dp(a, 13), 0, PUi.dp(a, 8), 0);
+        t.addView(PUi.text(a, "Emu Native", 16, R.color.pn_text, 800));
         TextView line = PUi.text(a, "", 13, R.color.pn_text_2, 400);
         PUi.add(t, line, 2);
         c.addView(t, PUi.weight());
@@ -349,10 +318,9 @@ public final class SettingsPage {
         LinearLayout t = new LinearLayout(a);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setTag(new Entry(s.key));
-        int p = PUi.dp(a, 14);
-        t.setPadding(p, p, p, p);
-        t.setMinimumHeight(PUi.dp(a, 108));
-        t.setBackground(ThemeParts.pressable(a, ThemeParts.Part.CARD, PUi.col(a, R.color.pn_card), PUi.dp(a, 20), PUi.col(a, R.color.pn_card_stroke), PUi.dp(a, 1)));
+        t.setPadding(PUi.dp(a, 14), PUi.dp(a, 15), PUi.dp(a, 14), PUi.dp(a, 15));
+        t.setMinimumHeight(PUi.dp(a, 118));
+        t.setBackground(PUi.glassRow(a));   // the mockup card: separated glass, information on top, never a dark tile
         LinearLayout head = PUi.row(a);
         LinearLayout faceBox = new LinearLayout(a);   // the picture is written again with the line (Users: who plays changed in place)
         faceBox.addView(face(a, s));
@@ -363,11 +331,12 @@ public final class SettingsPage {
         LinearLayout.LayoutParams np = PUi.weight();
         np.setMarginStart(PUi.dp(a, 10));
         head.addView(name, np);
+        head.addView(chevron(a));
         t.addView(head);
         TextView line = PUi.text(a, "", 13, R.color.pn_text_2, 400);
         line.setMaxLines(3);
         line.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        PUi.add(t, line, 10);
+        PUi.add(t, line, 11);
         Runnable g = () -> {
             CharSequence x = glance(a, s);
             line.setText(x);
@@ -399,19 +368,19 @@ public final class SettingsPage {
 
     /** A card's picture, 34 dp: the section's icon on a row's tile, or for Users the picture of the user who plays now */
     private static View face(Activity a, SettingsSections.Section s) {
-        int size = PUi.dp(a, 34);
+        int size = PUi.dp(a, 44);
         if (s.key.equals("users")) {
             List<dev.peanuts.users.UsersPort.User> users = dev.peanuts.users.UsersPort.list(a);
             dev.peanuts.users.UsersPort.User now = player(a, users);
             if (now != null) {
-                View f = dev.peanuts.users.UserFace.box(a, now.name, dev.peanuts.users.UserPictures.of(a.getFilesDir(), now.uid, users.indexOf(now)), 34, 11, false);
+                View f = dev.peanuts.users.UserFace.box(a, now.name, dev.peanuts.users.UserPictures.of(a.getFilesDir(), now.uid, users.indexOf(now)), 44, 15, false);
                 f.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
                 return f;
             }
         }
         TextView tile = new TextView(a);
         tile.setLayoutParams(new LinearLayout.LayoutParams(size, size));
-        tile.setBackground(ThemeParts.surface(a, ThemeParts.Part.TILE, PUi.col(a, R.color.pn_tint), PUi.dp(a, 11), 0, 0));
+        tile.setBackground(PUi.glassTile(a));
         tile.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         Icons.tile(tile, icon(s));
         return tile;
@@ -624,7 +593,6 @@ public final class SettingsPage {
         LinearLayout col = new Page(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(top(a, s));
-        if (!wide) PUi.add(col, line(a, s.line, 13), 4);
         if (s.key.equals("about")) { AboutPage.fill(a, col, wide || tablet, buildTag, () -> press("Check for updates"), () -> press("Questions and answers")); return col; }   // a tablet: About in two columns, as on a wide screen
         if (s.key.equals("users")) {   // the users as cards, Who's playing? and the Miis (dev.peanuts.users); a tablet: four a row
             LinearLayout more = new LinearLayout(a);   // then the section's other groups (amiibo): UsersPage puts them back at its end each time it draws anew
@@ -651,8 +619,10 @@ public final class SettingsPage {
             List<Item> items = groups.get(label);
             if (items == null || items.isEmpty() || skip.contains(label)) continue;
             items.sort((x, y) -> Integer.compare(SettingsSections.order(s, label, x.title), SettingsSections.order(s, label, y.title)));   // stable: unknown rows keep their order
-            PUi.add(into, PUi.section(a, label), first ? 14 : 18);
-            LinearLayout card = PUi.add(into, PUi.listCard(a), 6);
+            PUi.add(into, PUi.section(a, label), first ? 16 : 18);
+            LinearLayout card = new LinearLayout(a);   // mockup: rows are separated glass on the panel, no card inside the panel
+            card.setOrientation(LinearLayout.VERTICAL);
+            PUi.add(into, card, 11);
             for (Item it : items) {
                 card.addView(it.view);
                 for (View v : it.after) card.addView(v);
@@ -665,15 +635,14 @@ public final class SettingsPage {
     /** The top of a section's page: wide, its title over its line; a tablet or a phone, Back to the sections, the title over "Settings" */
     private static View top(Activity a, SettingsSections.Section s) {
         LinearLayout h = PUi.row(a);
-        h.setMinimumHeight(PUi.dp(a, wide ? 48 : 56));   // wide: level with the sidebar's Back and "Settings"
         if (!wide) h.addView(PUi.back(a, v -> { if (direct && !tablet) back(a); else toHub(); }));
         LinearLayout t = new LinearLayout(a);
         t.setOrientation(LinearLayout.VERTICAL);
-        t.setPadding(PUi.dp(a, wide ? 4 : 14), 0, PUi.dp(a, 8), 0);
-        TextView title = wide ? PUi.heading(a, s.label) : PUi.text(a, s.label, 22, R.color.pn_text, 800);
+        t.setPadding(PUi.dp(a, wide ? 4 : 13), 0, PUi.dp(a, 8), 0);
+        TextView title = PUi.title(a, s.label);   // mockup: 24 sp title, its hint under it
         title.setAccessibilityHeading(true);
         t.addView(title);
-        t.addView(wide ? line(a, s.line, 13) : line(a, "Settings", 12));
+        PUi.add(t, line(a, s.line, 13), 4);
         h.addView(t, PUi.weight());
         h.addView(iconButton(a, "search", R.drawable.ic_search, "Search settings", v -> openSearch(a)));
         return h;
@@ -758,8 +727,8 @@ public final class SettingsPage {
     private static View entry(Activity a, SettingsSections.Section s, View.OnClickListener l) {
         LinearLayout e = PUi.row(a);
         e.setTag(new Entry(s.key));
-        e.setMinimumHeight(PUi.dp(a, 34));
-        int pad = PUi.dp(a, 10);
+        e.setMinimumHeight(PUi.dp(a, 52));
+        int pad = PUi.dp(a, 14);
         e.setPadding(pad, 0, pad, 0);
         ImageView ic = new ImageView(a);
         ic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -786,7 +755,7 @@ public final class SettingsPage {
         if (!(l.getTag() instanceof Entry)) return;
         Entry tag = (Entry) l.getTag();
         float r = PUi.dp(a, 11);
-        l.setBackground(on && !ThemeParts.slides(a) ? ThemeParts.surface(a, ThemeParts.Part.PRIMARY, PUi.col(a, R.color.pn_primary), r, 0, 0) : ThemeParts.pressable(a, ThemeParts.Part.ROW, Color.TRANSPARENT, r, 0, 0));
+        l.setBackground(on && !ThemeParts.slides(a) ? ThemeParts.surface(a, ThemeParts.Part.PRIMARY, PUi.col(a, R.color.pn_primary), PUi.dp(a, 24), 0, 0) : PUi.glassRow(a));
         l.setSelected(on);
         if (on) {   // the glass look: the mark slides to it (an entry being made gets it once it is in its card)
             Runnable mark = () -> { if (l.isSelected() && l.getParent() instanceof ViewGroup) ThemeParts.slide((ViewGroup) l.getParent(), l, ThemeParts.Part.PRIMARY, PUi.col(a, R.color.pn_primary), r); };
@@ -815,6 +784,9 @@ public final class SettingsPage {
         side.setFillViewport(true);
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
+        col.setBackground(PUi.glassPanel(a));   // wide: the sidebar is part of the same mockup panel
+        col.setPadding(PUi.dp(a, 18), PUi.dp(a, 22), PUi.dp(a, 18), PUi.dp(a, 22));
+        col.setClipToOutline(true);
         LinearLayout h = PUi.row(a);
         h.setMinimumHeight(PUi.dp(a, 48));
         h.addView(PUi.back(a, v -> back(a)));
@@ -823,15 +795,14 @@ public final class SettingsPage {
         title.setPadding(PUi.dp(a, 12), 0, 0, 0);
         h.addView(title, PUi.weight());
         col.addView(h);
-        LinearLayout card = PUi.listCard(a);
-        int p = PUi.dp(a, 5);
-        card.setPadding(p, p, p, p);
+        LinearLayout card = new LinearLayout(a);
+        card.setOrientation(LinearLayout.VERTICAL);
         for (SettingsSections.Section s : SettingsSections.ALL) {
             View e = entry(a, s, v -> picked(v, s.key));
             entries.add(e);
-            PUi.add(card, e, 1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            PUi.add(card, e, 11, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         }
-        PUi.add(col, card, 6, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        PUi.add(col, card, 16, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         side.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(PUi.dp(a, SIDEBAR_DP), ViewGroup.LayoutParams.MATCH_PARENT);
         frame.addView(side, at + 1, sp);
@@ -1166,7 +1137,7 @@ public final class SettingsPage {
         List<Integer> hits = SettingsSearch.find(titles, texts, query);
         if (!hits.isEmpty()) {
             out.group(PUi.section(a, "Settings"));
-            LinearLayout card = out.under(PUi.listCard(a));
+            LinearLayout card = out.under(new LinearLayout(a)); card.setOrientation(LinearLayout.VERTICAL);
             for (int i : hits) {
                 View row = rows.get(i);
                 Explained x = places.get(row);
@@ -1180,7 +1151,7 @@ public final class SettingsPage {
         List<AdvancedPort.Hit> adv = AdvancedPort.find(a, query);
         if (!adv.isEmpty()) {
             out.group(PUi.section(a, "Advanced"));
-            LinearLayout card = out.under(PUi.listCard(a));
+            LinearLayout card = out.under(new LinearLayout(a)); card.setOrientation(LinearLayout.VERTICAL);
             int shown = Math.min(adv.size(), 5);
             for (int i = 0; i < shown; i++) {
                 AdvancedPort.Hit h = adv.get(i);

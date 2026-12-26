@@ -165,8 +165,8 @@ class Wiring(unittest.TestCase):
         side = between((UI / 'SettingsPage.java').read_text(encoding='utf-8'), 'private static void sidebar(Activity a, LinearLayout content) {', '\n    }\n')
         self.assertIn('side.setFillViewport(true);', side)
         grow = 'new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1)'
-        self.assertIn(f'PUi.add(card, e, 1, {grow});', side)
-        self.assertIn(f'PUi.add(col, card, 6, {grow});', side)
+        self.assertIn(f'PUi.add(card, e, 11, {grow});', side)
+        self.assertIn(f'PUi.add(col, card, 16, {grow});', side)
         self.assertIn('edge + i.right, i.bottom + PUi.dp(a, 24));', side, "the page's bottom gutter")
         self.assertIn('side.setPadding(0, i.top + PUi.dp(a, 8), 0, i.bottom + PUi.dp(a, 24));', side, 'the sidebar keeps the same')
 
@@ -208,7 +208,7 @@ class Wiring(unittest.TestCase):
         others two by two with what they are set to now), a section's page has Back to them, and Back from them goes on to Home; the drawer is gone"""
         page = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
         hub = between(page, 'private static LinearLayout hub(Activity a) {', '\n    }\n')
-        self.assertIn('if (!tablet) { overview(a, col); return col; }', hub)
+        self.assertIn('overview(a, col);   // phone, tablet and DeX alike', hub, 'the same mockup cards at every width')
         overview = between(page, 'private static void overview(Activity a, LinearLayout col) {', '\n    }\n')
         self.assertIn('for (SettingsSections.Section s : SettingsSections.ALL) if (!s.key.equals("about") && !s.key.equals("developer")) grid.add(s);',
                       overview, 'every section, as the sidebar has them: the grid, About and Developer')
@@ -226,7 +226,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('facts.add(new String[] {"Games", String.valueOf(lib.gamesShown())});', page, "Library's card counts as Home's All and Rescan do")
         self.assertIn('if (!wide) h.addView(PUi.back(a, v -> { if (direct && !tablet) back(a); else toHub(); }));', between(page, 'private static View top(', '\n    }\n'))
         self.assertIn('if (wide || atHub || (direct && !tablet) || a != owner', between(page, 'public static boolean onBack(Activity a) {', '\n    }\n'))
-        self.assertIn('h.addView(PUi.iconButton(a, R.drawable.ic_back, "Back", PUi.Kind.GLASS, v -> back(a)));', hub, "the cards' Back: Home (the fork's glass button, not PUi.back)")
+        self.assertIn('PUi.iconButton(a, R.drawable.ic_close, "Close settings", PUi.Kind.GLASS, v -> back(a))', hub, 'the mockup close glass circle')
         self.assertNotIn('openDrawer', page)
         glance = between((UI / 'SettingsSections.java').read_text(encoding='utf-8'), 'private static final String[][] GLANCE = {', '};')
         built = set(built_rows())

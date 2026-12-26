@@ -327,7 +327,7 @@ public final class MainActivity extends Activity {
         FrameLayout frame = (FrameLayout) bananas.getParent();
         while (frame.getChildCount() > 1) frame.removeViewAt(1);
         boolean wide = getResources().getConfiguration().screenWidthDp >= 600;
-        LinearLayout content = Ui.page(this, frame, settingsGame != null && !advancedOpen && wide ? 1040 : 900);   // four covers per row on a handheld (upstream: 640)
+        LinearLayout content = Ui.page(this, frame, settingsPage && !advancedOpen ? 1180 : settingsGame != null && !advancedOpen && wide ? 1040 : 900);   // Settings: the mockup panel uses a DeX window   // four covers per row on a handheld (upstream: 640)
         poppedText = null;
         if (settingsGame != null) for (Game x : Game.load(this)) if (x.gameDir.equals(settingsGame.gameDir) && !GameList.otherProgram(x.titleId, settingsGame.titleId, x.gameDir)) { settingsGame = x; break; }   // its folders as they are now (Folders, Import pack)
         if (advancedOpen) { gameBox = null; overlayRow = null; AdvancedPage.build(this, content, advancedTitleId, advancedName, this::closeAdvanced); }
@@ -435,6 +435,13 @@ public final class MainActivity extends Activity {
         // glass on it. Not a dark page of packed cards.
         content.setBackground(dev.peanuts.ui.PUi.glassPanel(this));
         content.setPadding(Ui.dp(this, 18), Ui.dp(this, 22), Ui.dp(this, 18), Ui.dp(this, 22));
+        // Mockup inset 14 dp: the page gutter is 20, so the panel reaches 6 dp into it on each side and at the top
+        if (content.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) content.getLayoutParams();
+            lp.leftMargin = lp.rightMargin = -Ui.dp(this, 6);
+            lp.topMargin = Ui.dp(this, 6);
+            content.setLayoutParams(lp);
+        }
         content.setClipToOutline(true);
         content.addView(Ui.header(this, Ui.back(this, v -> closeSettings()), "Settings", null));
 

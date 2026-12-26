@@ -118,6 +118,22 @@ class MorphFromGearMockupLook(unittest.TestCase):
             self.assertIn('#F04A34A0', xml, name + ': opaque violet gradient, no bleed-through')
             self.assertNotIn('#4D8269FF', xml, name + ': never the translucent gradient')
 
+    def test_settings_exact_mockup_layout_no_empty_panel(self):
+        # Kenjiro's DeX screenshot: ten small dark tiles over a tall empty purple panel.
+        # The mockup is one inset glass panel wrapping its cards, information on top.
+        page = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
+        self.assertIn('setFillViewport(false)', page, 'the panel wraps its cards, never stretches empty')
+        self.assertIn('overview(a, col);   // phone, tablet and DeX alike', page)
+        self.assertIn('int cols = Math.max(2, Math.min(4, avail / 280));', page, 'cards keep mockup size, more across on DeX')
+        self.assertNotIn('ThemeParts.Part.CARD, PUi.col(a, R.color.pn_card)', page, 'no dark tiles')
+        self.assertIn('t.setBackground(PUi.glassRow(a));   // the mockup card', page)
+        self.assertIn('head.addView(chevron(a));', page, 'information on top, chevron at its right')
+        self.assertNotIn('PUi.listCard(a)', page, 'rows are separated glass on the panel, no card inside it')
+        self.assertIn('TextView title = PUi.title(a, s.label);   // mockup: 24 sp title, its hint under it', page)
+        main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
+        self.assertIn('settingsPage && !advancedOpen ? 1180', main, 'the panel uses a DeX window')
+        self.assertIn('lp.leftMargin = lp.rightMargin = -Ui.dp(this, 6);', main, 'mockup inset 14 dp')
+
     def test_frame_generation_dialog_pills_and_no_false_dll_warning(self):
         lsfg = (REPO / 'app/src/main/java/dev/peanuts/app/Lsfg.java').read_text(encoding='utf-8')
         self.assertNotIn('RadioGroup', lsfg, 'no cramped radio buttons')

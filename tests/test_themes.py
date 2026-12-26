@@ -453,7 +453,7 @@ class Parts(unittest.TestCase):
             self.assertIn('ThemeParts.pressable(c, k == Kind.PRIMARY ? ThemeParts.Part.PRIMARY : ThemeParts.Part.BUTTON, fill', java, name)
             self.assertEqual(java.count('ThemeParts.cover(c, '), 3, name)   # a letter tile, a tile losing its picture, a picture
         for name, part in (('Strip.java', 'PROGRESS'), ('HomeDock.java', 'FIELD'), ('GamePage.java', 'CARD'),
-                           ('GameSheet.java', 'CARD'), ('SettingsPage.java', 'CARD')):
+                           ('GameSheet.java', 'CARD'), ('SettingsPage.java', 'PRIMARY')):
             self.assertIn('ThemeParts.Part.' + part, self.src(name), name)
         self.assertIn('implements FocusGlide.Part', self.src('HomeShelf.java'))
 
