@@ -86,9 +86,44 @@ class MorphFromGearMockupLook(unittest.TestCase):
         self.assertIn('v -> openSettings(v)', main, 'the gear tap captures its centre')
         self.assertIn('gear.getLocationOnScreen(at);', main, 'the morph starts at the real gear')
         self.assertIn('Feel.settingsMorphIn(pageRoot(), gearCentreX, gearCentreY)', main)
-        self.assertIn('Feel.settingsMorphOut(pageRoot(), gearCentreX, gearCentreY', main,
-                      'closing shrinks back into the gear')
+        self.assertIn('Feel.settingsMorphOut(pageRoot(), home.toArray(new View[0]), gearCentreX, gearCentreY', main,
+                      'closing shrinks back into the gear over Home')
         self.assertIn('else if (settingsPage) closeSettings();', main, 'Back morphs too')
+
+    def test_settings_close_morph_library_underneath_no_blank(self):
+        # Kenjiro on build 221: closing Settings gave a blank screen of drifting birds, then
+        # the main menu appeared. Home was built only after the shrink. Now Home is built
+        # first, underneath, and crossfades in while Settings shrinks into the gear.
+        main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
+        close = main[main.index('private void closeSettings()'):main.index('private void page(boolean settings)')]
+        self.assertIn('morphKeep = new View[] {settings, scrim};', close,
+                      'Settings and its scrim are kept on top')
+        self.assertLess(close.index('page(false);'), close.index('settingsMorphOut'),
+                        'Home is built underneath before the morph starts, never after it')
+        self.assertNotIn('page(false); });', close,
+                         'Home is never built in the morph end action (the blank birds screen)')
+        self.assertIn('frame.removeView(settings);', close, 'Settings leaves only when the morph lands')
+        self.assertIn('frame.bringChildToFront(morphKeep[0]);', main,
+                      'build keeps Settings over the Home it just built')
+        self.assertIn('c != morphKeep[0] && c != morphKeep[1]', main,
+                      'build removes every page except the morphing Settings')
+        self.assertIn('if (settingsMorphing) return;   // Settings is already shrinking', main,
+                      'Back during the morph does not exit or restart it')
+        feel = (UI / 'Feel.java').read_text(encoding='utf-8')
+        self.assertIn('for (int i = g.getChildCount() - 1; i >= 0; i--)', feel,
+                      'the morphing panel is the topmost page: Settings over Home, not Home itself')
+        self.assertIn('Motion.morphOut(panel, under, p[0], p[1], done);', feel)
+        motion = (UI / 'Motion.java').read_text(encoding='utf-8')
+        out = motion[motion.index('static void morphOut'):motion.index('static void fadeIn')]
+        self.assertIn('underIn(under, MORPH_OUT, MORPH);', out,
+                      'Home crossfades in with the same easing and time as Settings fades out')
+        self.assertIn('u.setAlpha(0f);', out, 'Home layers start transparent under Settings')
+        self.assertIn('u.animate().alpha(1f).setStartDelay(0).setDuration(ms).setInterpolator(easing);', out,
+                      'every Home layer (page, scrim, dock) crossfades, none pops in')
+        self.assertIn('if (c != settings && c != scrim) home.add(c);', close,
+                      'the dock and every other Home layer are in the crossfade')
+        self.assertIn('panel.animate().alpha(0f).scaleX(0.08f).scaleY(0.08f)', out,
+                      'Settings still shrinks into the gear')
 
     def test_exact_mockup_look(self):
         pui = (UI / 'PUi.java').read_text(encoding='utf-8')

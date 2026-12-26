@@ -106,6 +106,13 @@ public final class Feel {
         return null;
     }
 
+    /** The morphing panel's own column (Settings over Home while it closes: the topmost page, not the first) */
+    private static ViewGroup panelColumn(View root) {
+        View p = panel(root);
+        return p instanceof ScrollView && ((ScrollView) p).getChildCount() > 0 && ((ScrollView) p).getChildAt(0) instanceof ViewGroup
+                ? (ViewGroup) ((ScrollView) p).getChildAt(0) : null;
+    }
+
     /** A page was opened under root: what shows of its column from child first on enters (Motion.enterPage). Not for a page built again after a choice */
     public static void page(View root, int first) {
         if (!ready(root.getContext())) return;
@@ -124,23 +131,27 @@ public final class Feel {
         View panel = panel(root);
         if (panel == null) return;
         float[] p = pivot(panel, gearCentreX, gearCentreY);
-        Motion.morphIn(panel, column(root), p[0], p[1]);
+        Motion.morphIn(panel, panelColumn(root), p[0], p[1]);
     }
 
-    /** Closing Settings shrinks it back into the gear, then done builds Home. Done always runs */
-    public static void settingsMorphOut(View root, float gearCentreX, float gearCentreY, Runnable done) {
-        if (!ready(root.getContext())) { done.run(); return; }
+    /**
+     * Closing Settings shrinks it back into the gear over Home, which is already built under it and
+     * crossfades in as Settings fades (under: Home's layers, its page, scrim and dock). No blank
+     * birds-only screen. Done always runs.
+     */
+    public static void settingsMorphOut(View root, View[] under, float gearCentreX, float gearCentreY, Runnable done) {
+        if (!ready(root.getContext())) { if (under != null) for (View u : under) u.setAlpha(1f); done.run(); return; }
         View panel = panel(root);
-        if (panel == null) { done.run(); return; }
+        if (panel == null) { if (under != null) for (View u : under) u.setAlpha(1f); done.run(); return; }
         float[] p = pivot(panel, gearCentreX, gearCentreY);
-        Motion.morphOut(panel, p[0], p[1], done);
+        Motion.morphOut(panel, under, p[0], p[1], done);
     }
 
-    /** The page's ScrollView (the panel that morphs), under root */
+    /** The topmost page's ScrollView (the panel that morphs), under root: Settings closing sits over Home, so the last one, not the first */
     private static View panel(View root) {
         if (!(root instanceof ViewGroup)) return null;
         ViewGroup g = (ViewGroup) root;
-        for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof ScrollView) return g.getChildAt(i);
+        for (int i = g.getChildCount() - 1; i >= 0; i--) if (g.getChildAt(i) instanceof ScrollView) return g.getChildAt(i);
         return null;
     }
 

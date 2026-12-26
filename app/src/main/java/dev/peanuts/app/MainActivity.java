@@ -57,7 +57,8 @@ public final class MainActivity extends Activity {
     private Ui.Setting overlayRow, resRow, capRow, modeRow, upsRow, sharpRow, drsRow, lsfgRow, fgOptionsRow, gpuRow, updateRow, timeRow, budgetRow, thermalRow, adaptiveRow, pacingRow, coldRow, adaptiveColdRow, ghostRow, gentleRow, fastRow, consoleRow, scaleRow;
     private boolean resumed, settingsPage;
     private float gearCentreX = -1, gearCentreY = -1;   // the gear button's centre on screen, for Settings morphing out of it (Feel.settingsMorphIn)
-    private boolean settingsMorphing;   // Settings is shrinking back into the gear: a second Back does not start it again
+    private boolean settingsMorphing;   // Settings is shrinking back into the gear over Home: a second Back does not start it again, and no page opens under it
+    private View[] morphKeep;   // Settings' page and its scrim, kept on top while Home is built under them for the closing morph (build)
     private boolean advancedOpen;   // the Advanced page (AdvancedPage) is open over Settings or a game's page
     private String advancedTitleId, advancedName;   // its game (null: Settings' page for every game)
     private Game settingsGame;   // the game whose settings page shows (GameSettings), else null
@@ -186,6 +187,7 @@ public final class MainActivity extends Activity {
     /** Home ↔ Settings */
     /** The Advanced page in place of the current one (AdvancedPage); Back returns to it */
     void openAdvanced(String titleId, String name) {
+        if (settingsMorphing) return;
         advancedOpen = true;
         advancedTitleId = titleId;
         advancedName = name;
@@ -211,14 +213,42 @@ public final class MainActivity extends Activity {
         page(true);
     }
 
-    /** Leaving Settings: it shrinks back into the gear first, then Home is built (the mockup in reverse) */
+    /**
+     * Leaving Settings: Home is built first, underneath, and Settings shrinks back into the gear over it
+     * while Home crossfades in (the mockup in reverse). Building Home only after the shrink left a blank
+     * screen of drifting birds, then Home popping in (Kenjiro, build 221): never again.
+     */
     private void closeSettings() {
         if (!settingsPage || settingsMorphing) { if (!settingsMorphing) page(false); return; }
+        FrameLayout frame = (FrameLayout) bananas.getParent();
+        View settings = pageScroll();
+        if (settings == null) { page(false); return; }
+        int at = frame.indexOfChild(settings);
+        View scrim = at >= 0 && at + 1 < frame.getChildCount() ? frame.getChildAt(at + 1) : null;   // Ui.page puts the status-bar scrim right after the page
+        morphKeep = new View[] {settings, scrim};
+        page(false);   // Home built under Settings: build keeps morphKeep on top
+        ArrayList<View> home = new ArrayList<>();   // every layer Home built under Settings (its page, scrim and dock): all crossfade in together
+        for (int i = 1; i < frame.getChildCount(); i++) {
+            View c = frame.getChildAt(i);
+            if (c != settings && c != scrim) home.add(c);
+        }
         settingsMorphing = true;
-        dev.peanuts.ui.Feel.settingsMorphOut(pageRoot(), gearCentreX, gearCentreY, () -> { settingsMorphing = false; page(false); });
+        settings.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        View blocker = new View(this);   // taps wait for the morph instead of landing on Home or Settings under it
+        blocker.setClickable(true);
+        blocker.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        frame.addView(blocker, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        dev.peanuts.ui.Feel.settingsMorphOut(pageRoot(), home.toArray(new View[0]), gearCentreX, gearCentreY, () -> {
+            frame.removeView(blocker);
+            frame.removeView(settings);
+            if (scrim != null) frame.removeView(scrim);
+            morphKeep = null;
+            settingsMorphing = false;
+        });
     }
 
     private void page(boolean settings) {
+        if (settingsMorphing) return;   // Settings is shrinking into the gear over Home: no page opens until it lands
         advancedOpen = false;
         if (settingsPage == settings && settingsGame == null) return;
         boolean backFromGame = !settings && settingsGame != null;
@@ -238,6 +268,7 @@ public final class MainActivity extends Activity {
 
     /** A game's settings page (a tap on its tile, GameSettings): a full page in place of Home; Back returns to Home */
     void gameSettings(Game g) {
+        if (settingsMorphing) return;
         if (onHome() && gameBox != null) {
             if (gameBox.isInTouchMode()) libraryPlace = dev.peanuts.ui.PagePlace.of(pageScroll());
             libraryCover = g.titleId;
@@ -314,6 +345,7 @@ public final class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
+        if (settingsMorphing) return;   // Settings is already shrinking into the gear over Home
         if (ReleasePage.back(this)) return;   // the release page over Home
         if (dev.peanuts.ui.SettingsPage.onBack(this)) return;   // a tablet's Settings: from a section's page back to the tiles of the sections (dev.peanuts.ui.SettingsPage)
         if (advancedOpen) closeAdvanced();
@@ -325,7 +357,10 @@ public final class MainActivity extends Activity {
     /** (Re)builds the current page above the bananas (Ui.page: the same gutter, width and header spacing as every screen; a game's settings page wider on a wide window, for its rail) */
     private void build() {
         FrameLayout frame = (FrameLayout) bananas.getParent();
-        while (frame.getChildCount() > 1) frame.removeViewAt(1);
+        for (int i = frame.getChildCount() - 1; i > 0; i--) {   // every page above the bananas goes, except Settings kept over Home for its closing morph
+            View c = frame.getChildAt(i);
+            if (morphKeep == null || c != morphKeep[0] && c != morphKeep[1]) frame.removeViewAt(i);
+        }
         boolean wide = getResources().getConfiguration().screenWidthDp >= 600;
         LinearLayout content = Ui.page(this, frame, settingsPage && !advancedOpen ? 1180 : settingsGame != null && !advancedOpen && wide ? 1040 : 900);   // Settings: the mockup panel uses a DeX window   // four covers per row on a handheld (upstream: 640)
         poppedText = null;
@@ -335,6 +370,10 @@ public final class MainActivity extends Activity {
         else if (settingsPage) buildSettings(content);
         else if (dev.peanuts.ui.BuildsPage.lay(this, content)) { gameBox = null; overlayRow = null; }   // the Builds page in Home's place while it is open (dev.peanuts.ui.BuildsPage)
         else buildHome(content);
+        if (morphKeep != null) {   // the page just built is under Settings: Settings and its scrim back on top, in the same frame, so nothing flickers
+            if (morphKeep[0] != null) frame.bringChildToFront(morphKeep[0]);
+            if (morphKeep[1] != null) frame.bringChildToFront(morphKeep[1]);
+        }
         peanutTaps(frame);
         if (settingsGame != null || settingsPage || advancedOpen) frame.post(() -> {   // a controller (not touch mode): the focus starts on the page's selected tab, else its first row (Home: refresh puts it on the first tile)
             if (frame.isInTouchMode() || getCurrentFocus() != null && frame.hasFocus()) return;

@@ -298,18 +298,40 @@ final class Motion {
         n[0]++;
     }
 
-    /** Closing shrinks Settings back into the gear (the mockup in reverse), then done runs: Home is built */
-    static void morphOut(View panel, float pivotX, float pivotY, Runnable done) {
-        if (!enabled || panel == null) { done.run(); return; }
+    /**
+     * Closing shrinks Settings back into the gear (the mockup in reverse) over Home, already built
+     * under it: under crossfades in with the same easing and time as the panel fades out, so the
+     * library is there the whole way and no blank birds-only screen shows. Then done runs.
+     */
+    static void morphOut(View panel, View[] under, float pivotX, float pivotY, Runnable done) {
+        if (!enabled || panel == null) { underAlpha(under, 1f); done.run(); return; }
         panel.animate().cancel();
         if (!on()) {
-            panel.animate().alpha(0f).setStartDelay(0).setDuration(EXIT).setInterpolator(IN).withEndAction(done);
+            underIn(under, EXIT, IN);
+            panel.animate().alpha(0f).setStartDelay(0).setDuration(EXIT).setInterpolator(IN)
+                    .withEndAction(() -> { underAlpha(under, 1f); done.run(); });
             return;
         }
+        underIn(under, MORPH_OUT, MORPH);
         panel.setPivotX(pivotX);
         panel.setPivotY(pivotY);
         panel.animate().alpha(0f).scaleX(0.08f).scaleY(0.08f).setStartDelay(0).setDuration(MORPH_OUT).setInterpolator(MORPH).withLayer()
-                .withEndAction(() -> { set(panel, 1f); panel.setAlpha(1f); done.run(); });
+                .withEndAction(() -> { set(panel, 1f); panel.setAlpha(1f); underAlpha(under, 1f); done.run(); });
+    }
+
+    /** Home's layers under the closing Settings crossfade in together (its page, scrim and dock) */
+    private static void underIn(View[] under, int ms, Interpolator easing) {
+        if (under == null) return;
+        for (View u : under) {
+            u.animate().cancel();
+            u.setAlpha(0f);
+            u.animate().alpha(1f).setStartDelay(0).setDuration(ms).setInterpolator(easing);
+        }
+    }
+
+    private static void underAlpha(View[] under, float alpha) {
+        if (under == null) return;
+        for (View u : under) { u.animate().cancel(); u.setAlpha(alpha); }
     }
 
     /** A line of text that was not there before (the scan's "Looking in...", the empty library's sentence): it fades in (ENTER) */
