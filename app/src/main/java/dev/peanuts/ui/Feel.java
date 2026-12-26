@@ -113,6 +113,47 @@ public final class Feel {
         if (c != null) Motion.enterPage(c, first);
     }
 
+    /**
+     * Settings morphs from the gear (Kenjiro's pick B, 2026-12-26): gearCentre is the gear button's
+     * centre on screen, captured before Home was rebuilt away; the new Settings page grows out of
+     * that exact spot, rows staggering in. Without a gear (a controller shortcut) it grows from
+     * the top-right corner, where the gear lives.
+     */
+    public static void settingsMorphIn(View root, float gearCentreX, float gearCentreY) {
+        if (!ready(root.getContext())) return;
+        View panel = panel(root);
+        if (panel == null) return;
+        float[] p = pivot(panel, gearCentreX, gearCentreY);
+        Motion.morphIn(panel, column(root), p[0], p[1]);
+    }
+
+    /** Closing Settings shrinks it back into the gear, then done builds Home. Done always runs */
+    public static void settingsMorphOut(View root, float gearCentreX, float gearCentreY, Runnable done) {
+        if (!ready(root.getContext())) { done.run(); return; }
+        View panel = panel(root);
+        if (panel == null) { done.run(); return; }
+        float[] p = pivot(panel, gearCentreX, gearCentreY);
+        Motion.morphOut(panel, p[0], p[1], done);
+    }
+
+    /** The page's ScrollView (the panel that morphs), under root */
+    private static View panel(View root) {
+        if (!(root instanceof ViewGroup)) return null;
+        ViewGroup g = (ViewGroup) root;
+        for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof ScrollView) return g.getChildAt(i);
+        return null;
+    }
+
+    /** The gear's centre in the panel's own coordinates; top-right (the gear's home) when unknown */
+    private static float[] pivot(View panel, float gearCentreX, float gearCentreY) {
+        if (gearCentreX < 0 || gearCentreY < 0)
+            return new float[] {Math.max(0, panel.getWidth() - 42f * panel.getResources().getDisplayMetrics().density),
+                    42f * panel.getResources().getDisplayMetrics().density};
+        int[] at = new int[2];
+        panel.getLocationOnScreen(at);
+        return new float[] {gearCentreX - at[0], gearCentreY - at[1]};
+    }
+
     /** Another tab of a page was picked, by a tap or by L1 / R1: CLICK, the page built again (build, always run), and what is under the tabs (from child first on) enters */
     public static void tab(View root, int first, Runnable build) {
         boolean on = ready(root.getContext());

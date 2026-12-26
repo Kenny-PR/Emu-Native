@@ -4,9 +4,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.*;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import java.io.File;
@@ -150,17 +149,16 @@ final class Lsfg {
         env.add("DM_LSFG_FLOW=" + flow(c));
     }
 
-    private static RadioGroup radios(Context c, int[] values, int current, String[] labels, java.util.function.IntConsumer pick) {
-        RadioGroup g = new RadioGroup(c);
-        g.setOrientation(LinearLayout.HORIZONTAL);
-        for (int i = 0; i < values.length; i++) {
-            RadioButton b = new RadioButton(c);
-            b.setText(labels[i]);
-            b.setId(1000 + i);
-            g.addView(b);
-            if (values[i] == current) b.setChecked(true);
-        }
-        g.setOnCheckedChangeListener((gr, id) -> pick.accept(values[id - 1000]));
+    /** A choice as spaced glass pills (the mockup look), never cramped radio buttons touching each other:
+     *  Fixed | 60 | 90 | 120 and 2x | 3x | 4x breathe in one glass track, the picked pill lit */
+    private static View radios(Context c, int[] values, int current, String[] labels, java.util.function.IntConsumer pick) {
+        int sel = 0;
+        for (int i = 0; i < values.length; i++) if (values[i] == current) sel = i;
+        dev.peanuts.ui.PUi.Segmented g = new dev.peanuts.ui.PUi.Segmented(c, labels, sel, i -> pick.accept(values[i]));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dev.peanuts.ui.PUi.dp(c, 8);
+        lp.bottomMargin = dev.peanuts.ui.PUi.dp(c, 8);
+        g.setLayoutParams(lp);
         return g;
     }
 
@@ -174,7 +172,8 @@ final class Lsfg {
     private static TextView rows(Context c, LinearLayout box, String status, String titleId, Runnable apply, boolean withChoice) {
         TextView head = new TextView(c);
         head.setText("Frame generation");
-        head.setPadding(0, 24, 0, 0);
+        head.setPadding(0, dev.peanuts.ui.PUi.dp(c, 8), 0, dev.peanuts.ui.PUi.dp(c, 8));
+        head.setTextSize(16);
         box.addView(head);
         if (!BuildConfig.NX_LSFG) { TextView t = new TextView(c); t.setText(dev.peanuts.smooth.DevView.panel(c, "Not in this build (built with -PnxLsfg=false)."));   /* Developer view off: player words */ box.addView(t); return null; }
         // The options only where they apply: everything below the choice only with a generator chosen; the frames per game frame only with a fixed rate (with a
@@ -190,15 +189,18 @@ final class Lsfg {
         };
         if (withChoice) {   // a list as the Upscaler's in Settings, applied at once
             int[] o = FrameGenChoice.offered(BuildConfig.NX_ZEROFG);
-            RadioGroup g = new RadioGroup(c);
-            for (int i = 0; i < o.length; i++) { RadioButton b = new RadioButton(c); b.setText(FrameGenChoice.label(o[i])); b.setId(3400 + i); g.addView(b); if (o[i] == choice(c, titleId)) b.setChecked(true); }
-            g.setOnCheckedChangeListener((gr, id) -> { choice(c, titleId, o[id - 3400]); vis.run(); apply.run(); });
-            box.addView(g);
+            String[] names = new String[o.length];
+            int sel = 0;
+            for (int i = 0; i < o.length; i++) { names[i] = FrameGenChoice.label(o[i]); if (o[i] == choice(c, titleId)) sel = i; }
+            box.addView(new dev.peanuts.ui.PUi.Segmented(c, names, sel, i -> { choice(c, titleId, o[i]); vis.run(); apply.run(); }));   // spaced glass pills, as every choice here
             if (titleId != null) { TextView own = new TextView(c); own.setText("The generator is kept for this game. The other choices count for every game."); own.setTextSize(12); box.addView(own); }
         }
         TextView st = new TextView(c);
         st.setText(status);
-        st.setTextSize(12);
+        st.setTextSize(13);
+        // The Lossless.dll warning only where it applies: LSFG chosen. An EmuFlow or ZeroFG user
+        // needs no file, and showing "Lossless.dll not found" to them looks broken (Kenjiro's screenshot)
+        if (!withChoice && choice(c, titleId) != FrameGenChoice.LSFG) st.setVisibility(View.GONE);
         box.addView(st);
         // EmuFlow Quality MAX (EMU NATIVE test), with the other EmuFlow choices: Cold by default, Quality MAX for the least ghosting at the most GPU cost; live, kept for next starts
         CheckBox quality = new CheckBox(c);

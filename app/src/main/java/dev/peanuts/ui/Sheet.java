@@ -214,7 +214,7 @@ public class Sheet extends AlertDialog.Builder {
     private static TextView titleView(Context c, CharSequence s, boolean list) {
         TextView t = new TextView(c);
         t.setText(s);
-        t.setTextSize(20);
+        t.setTextSize(24);   // mockup panel title
         t.setTypeface(PUi.face(700));
         t.setTextColor(attr(c, android.R.attr.textColorPrimary));
         t.setLineSpacing(0, 1.1f);

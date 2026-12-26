@@ -187,7 +187,7 @@ public final class PeanutBackgroundView extends View implements Choreographer.Fr
         int w = getWidth(), h = getHeight();
         if (w == 0 || h == 0) return;
         if (fieldW != w || fieldH != h) {
-            fieldGradient = new LinearGradient(0, 0, 0, h, new int[] {0xFF241A4D, 0xFF150D31, 0xFF0B0716}, new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP);
+            fieldGradient = new LinearGradient(0, 0, 0, h, new int[] {0xFF3B2A7A, 0xFF171038, 0xFF0D0A24}   // the mockup field, matching Backdrop.classic, new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP);
             fieldGlow = new RadialGradient(w * 0.5f, h * 0.28f, (float) Math.hypot(w, h) * 0.55f, 0x2E6A5CFF, 0x006A5CFF, Shader.TileMode.CLAMP);
             fieldW = w; fieldH = h;
         }

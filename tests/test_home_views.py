@@ -95,7 +95,7 @@ class Library(unittest.TestCase):
         bar = (UI / 'HomeBar.java').read_text(encoding='utf-8')
         self.assertIn('setShowDividers(SHOW_DIVIDER_MIDDLE);', bar, 'LinearLayout draws no divider at a gone child: no gap where a button went')
         self.assertIn('setDividerDrawable(line);', bar, 'a thin line between every two buttons')
-        self.assertIn('ThemeParts.surface(c, ThemeParts.Part.PILL, PUi.col(c, R.color.pn_tint), PUi.dp(c, 999), 0, 0)', bar, "the theme's pill, in the squares' tint")
+        self.assertIn('setBackground(PUi.glass(c, 999));', bar, 'EMU NATIVE mockup look: one live-glass pill, no divider lines')
         self.assertIn('ThemeParts.pressable(c, ThemeParts.Part.BUTTON, Color.TRANSPARENT', bar, "each button presses in the theme's look")
         item = bar[bar.index('Item(Context c, View content'):bar.index('/** Its icon or face')]
         self.assertIn('setFocusable(true);', item, 'a focus stop for a controller')

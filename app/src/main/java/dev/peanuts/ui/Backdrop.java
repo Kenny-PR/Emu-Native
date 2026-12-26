@@ -146,7 +146,7 @@ public final class Backdrop {
         boolean night = (ctx.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         if (night) {
-            FILL.setShader(made("classic-field", fw, fh, 0, () -> new LinearGradient(0, 0, 0, fh, new int[] {0xFF241A4D, 0xFF150D31, 0xFF0B0716}, new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP)));
+            FILL.setShader(made("classic-field", fw, fh, 0, () -> new LinearGradient(0, 0, 0, fh, new int[] {0xFF3B2A7A, 0xFF171038, 0xFF0D0A24}   // the mockup field: #3b2a7a to #171038 to #0d0a24, new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP)));
             c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
             FILL.setShader(made("classic-glow", fw, fh, 0, () -> new RadialGradient(fw * 0.5f, fh * 0.28f, (float) Math.hypot(fw, fh) * 0.55f, 0x2E6A5CFF, 0x006A5CFF, Shader.TileMode.CLAMP)));
             c.drawRect(ox, oy, ox + vw, oy + vh, FILL);

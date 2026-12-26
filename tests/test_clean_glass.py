@@ -71,3 +71,56 @@ class CleanGlass(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MorphFromGearMockupLook(unittest.TestCase):
+    """Kenjiro 2026-12-26: Morph from Gear (choice B) and the mockup's exact look everywhere."""
+
+    def test_settings_morphs_from_gear_and_back(self):
+        motion = (UI / 'Motion.java').read_text(encoding='utf-8')
+        self.assertIn('new PathInterpolator(0.22f, 1f, 0.36f, 1f)', motion, 'the mockup easing')
+        self.assertIn('MORPH_IN = 550, MORPH_OUT = 450', motion, 'the mockup timing')
+        self.assertIn('set(panel, 0.08f);', motion, 'the panel starts at the gear, 8 % scale')
+        self.assertIn('80L + 60L * n[0]', motion, 'rows stagger in 60 ms apart')
+        feel = (UI / 'Feel.java').read_text(encoding='utf-8')
+        self.assertIn('settingsMorphIn', feel)
+        self.assertIn('settingsMorphOut', feel)
+        main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
+        self.assertIn('v -> openSettings(v)', main, 'the gear tap captures its centre')
+        self.assertIn('gear.getLocationOnScreen(at);', main, 'the morph starts at the real gear')
+        self.assertIn('Feel.settingsMorphIn(pageRoot(), gearCentreX, gearCentreY)', main)
+        self.assertIn('Feel.settingsMorphOut(pageRoot(), gearCentreX, gearCentreY', main,
+                      'closing shrinks back into the gear')
+        self.assertIn('else if (settingsPage) closeSettings();', main, 'Back morphs too')
+
+    def test_exact_mockup_look(self):
+        pui = (UI / 'PUi.java').read_text(encoding='utf-8')
+        self.assertIn('new Glass.Slab(c, 0x667B5CFF, dp(c, 36), 0.42f)', pui, '36 dp glass panel')
+        self.assertIn('new Glass.Frost(c, 0x12FFFFFF, dp(c, 24)', pui, 'row: white 7 %, 24 dp corners')
+        self.assertIn('new Glass.Frost(c, 0x1AFFFFFF, dp(c, 15)', pui, 'tile: white 10 %, 15 dp corners')
+        main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
+        self.assertIn('content.setBackground(dev.peanuts.ui.PUi.glassPanel(this));', main,
+                      'Settings is the mockup panel, not a dark page')
+        self.assertNotIn('return Ui.add(content, Ui.listCard(this), 8);', main,
+                         'no packed dark card inside Settings')
+        ui = (REPO / 'app/src/main/java/dev/peanuts/app/Ui.java').read_text(encoding='utf-8')
+        self.assertIn('view.setPadding(dp(c, 14), dp(c, 15), dp(c, 14), dp(c, 15));', ui, 'mockup row padding')
+        self.assertIn('rowLp.bottomMargin = dp(c, 11);', ui, 'rows separated by 11 dp')
+        self.assertIn('dp(c, 44), dp(c, 44)', ui, '44 dp icon tile')
+        backdrop = (UI / 'Backdrop.java').read_text(encoding='utf-8')
+        self.assertIn('0xFF3B2A7A, 0xFF171038, 0xFF0D0A24', backdrop, 'the mockup field gradient')
+        for name in ('pn_parts_dialog.xml', 'pn_dialog_bg.xml'):
+            xml = (REPO / 'app/src/main/res/drawable' / name).read_text(encoding='utf-8')
+            self.assertIn('android:radius="36dp"', xml, name + ': panel corners')
+            self.assertIn('#4D8269FF', xml, name + ': mockup violet gradient')
+
+    def test_frame_generation_dialog_pills_and_no_false_dll_warning(self):
+        lsfg = (REPO / 'app/src/main/java/dev/peanuts/app/Lsfg.java').read_text(encoding='utf-8')
+        self.assertNotIn('RadioGroup', lsfg, 'no cramped radio buttons')
+        self.assertIn('PUi.Segmented', lsfg, 'choices are spaced glass pills')
+        self.assertIn('choice(c, titleId) != FrameGenChoice.LSFG) st.setVisibility(View.GONE);', lsfg,
+                      'the Lossless warning only when LSFG is chosen')
+        main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
+        self.assertIn('"EmuFlow is built in and needs no file."', main)
+        self.assertIn('Lsfg.choice(this) == FrameGenChoice.LSFG', main,
+                      'the DLL status is computed only for LSFG')

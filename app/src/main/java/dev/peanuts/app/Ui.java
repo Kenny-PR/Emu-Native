@@ -231,7 +231,7 @@ final class Ui {
     static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(ThemeParts.surface(c, ThemeParts.Part.CARD, col(c, R.color.pn_card), dp(c, 20), col(c, R.color.pn_card_stroke), dp(c, 1)));
+        l.setBackground(dev.peanuts.ui.PUi.glass(c, 24));   // EMU NATIVE mockup look: live glass card, 24 dp corners, thin lit rim
         int p = dp(c, 18);
         l.setPadding(p, p, p, p);
         return l;
@@ -495,7 +495,7 @@ final class Ui {
         ImageView v = new ImageView(c);
         v.setImageDrawable(icon(c, drawable, R.color.pn_text));
         v.setScaleType(ImageView.ScaleType.CENTER);
-        style(c, v, k, 14);
+        v.setBackground(dev.peanuts.ui.PUi.glass(c, 999));   // EMU NATIVE mockup look: a glass circle (back, gear, close)
         v.setContentDescription(description);
         v.setClickable(true);
         v.setFocusable(true);
@@ -557,20 +557,25 @@ final class Ui {
 
         Setting(Context c, String emoji, String title, View.OnClickListener l) {
             view = row(c);
-            view.setPadding(dp(c, 10), dp(c, 7), dp(c, 10), dp(c, 7));
-            view.setMinimumHeight(dp(c, 52));
-            view.setBackground(ThemeParts.pressable(c, ThemeParts.Part.ROW, Color.TRANSPARENT, dp(c, 12), 0, 0));
+            // EMU NATIVE mockup look (2026-12-26): a separated glass row, 15/14 padding, 24 dp corners,
+            // white at 7 % with a hairline rim, 11 dp under it before the next row. Never packed dark rows.
+            view.setPadding(dp(c, 14), dp(c, 15), dp(c, 14), dp(c, 15));
+            view.setMinimumHeight(dp(c, 74));
+            view.setBackground(dev.peanuts.ui.PUi.glassRow(c));
+            LinearLayout.LayoutParams rowLp = fill();
+            rowLp.bottomMargin = dp(c, 11);
+            view.setLayoutParams(rowLp);
             view.setOnClickListener(dev.peanuts.ui.Feel.row(l));   // a row's tap ticks and dips (dev.peanuts.ui.Feel; null stays null)
             tile = text(c, emoji, 17, R.color.pn_text, 400);
             tile.setGravity(Gravity.CENTER);
             tile.setIncludeFontPadding(false);
-            tile.setBackground(ThemeParts.surface(c, ThemeParts.Part.TILE, col(c, R.color.pn_tint), dp(c, 11), 0, 0));
+            tile.setBackground(dev.peanuts.ui.PUi.glassTile(c));   // mockup tile: white at 10 %, 15 dp corners
             tile.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            view.addView(tile, new LinearLayout.LayoutParams(dp(c, 36), dp(c, 36)));
+            view.addView(tile, new LinearLayout.LayoutParams(dp(c, 44), dp(c, 44)));   // mockup tile size
             LinearLayout col = new LinearLayout(c);
             col.setOrientation(LinearLayout.VERTICAL);
-            col.setPadding(dp(c, 12), 0, dp(c, 8), 0);
-            this.title = text(c, title, 15, R.color.pn_text, 600);
+            col.setPadding(dp(c, 13), 0, dp(c, 8), 0);
+            this.title = text(c, title, 16, R.color.pn_text, 600);   // mockup row title
             this.title.setMaxLines(3);   // one line at the normal font scale (titles are kept short); a large font scale wraps it rather than cut it
             this.title.setEllipsize(TextUtils.TruncateAt.END);
             col.addView(this.title);
@@ -677,7 +682,7 @@ final class Ui {
         Segmented(Context c, String[] labels, int sel, java.util.function.IntConsumer pick) {
             super(c);
             setOrientation(HORIZONTAL);
-            setBackground(ThemeParts.surface(c, ThemeParts.Part.PILL, col(c, R.color.pn_tint), dp(c, 14), col(c, R.color.pn_card_stroke), dp(c, 1)));
+            setBackground(dev.peanuts.ui.PUi.glassRow(c));   // mockup choice track: glass pill, choices breathe inside it
             int p = dp(c, 3);
             setPadding(p, p, p, p);
             items = new TextView[labels.length];
@@ -693,7 +698,9 @@ final class Ui {
                 t.setFocusable(true);
                 t.setOnClickListener(v -> { if (i != selected) { dev.peanuts.ui.Feel.picked(v); select(i); ThemeParts.picked(v); pick.accept(i); } });   // Feel.picked, the choice's haptic
                 items[k] = t;
-                addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                if (k > 0) itemLp.leftMargin = dp(c, 8);   // spaced pills, never touching (frame generation dialog)
+                addView(t, itemLp);
             }
             select(sel);
         }

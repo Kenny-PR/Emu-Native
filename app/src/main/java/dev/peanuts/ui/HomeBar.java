@@ -35,8 +35,7 @@ public final class HomeBar extends LinearLayout {
         setGravity(Gravity.CENTER_VERTICAL);
         int e = PUi.dp(c, EDGE);
         setPadding(e, e, e, e);
-        setBackground(ThemeParts.surface(c, ThemeParts.Part.PILL, PUi.col(c, R.color.pn_tint), PUi.dp(c, 999), 0, 0));
-        lines(this, LINE_INSET - EDGE);
+        setBackground(PUi.glass(c, 999));   // EMU NATIVE mockup look: the header buttons rest on one live-glass pill, no divider lines
     }
 
     /** A thin line between every two buttons of row that show, inset from its top and bottom (dp); LinearLayout draws none at a gone child */

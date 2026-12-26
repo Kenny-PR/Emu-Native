@@ -65,6 +65,23 @@ public final class PUi {
         return new Glass.Slab(c, 0x2E8B7CFF, dp(c, radiusDp), 0.34f);
     }
 
+    /** The mockup's settings panel (Kenjiro 2026-12-26, exact look): a 36 dp live-glass panel, violet
+     *  gradient tint over strong blur, thin lit rim. Settings and dialogs sit on this, not a dark slab */
+    public static Drawable glassPanel(Context c) {
+        return new Glass.Slab(c, 0x667B5CFF, dp(c, 36), 0.42f);
+    }
+
+    /** The mockup's settings row: white at 7 % on the panel, 24 dp corners, hairline rim, separated
+     *  from the next row (the row's own bottom margin), never rows packed in one dark card */
+    public static Drawable glassRow(Context c) {
+        return new Glass.Frost(c, 0x12FFFFFF, dp(c, 24), 0x1FFFFFFF, dp(c, 1), true);
+    }
+
+    /** The mockup's row icon tile: white at 10 %, 15 dp corners, 44 dp square */
+    public static Drawable glassTile(Context c) {
+        return new Glass.Frost(c, 0x1AFFFFFF, dp(c, 15), 0x1FFFFFFF, dp(c, 1), true);
+    }
+
     /** The same live glass with more of the brand violet in it: the dock's gliding pill, Back to the game */
     public static Drawable glassTint(Context c, float radiusDp) {
         return new Glass.Slab(c, 0x458B7CFF, dp(c, radiusDp), 0.52f);
@@ -292,7 +309,7 @@ public final class PUi {
     public static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(ThemeParts.surface(c, ThemeParts.Part.CARD, col(c, R.color.pn_card), dp(c, 20), col(c, R.color.pn_card_stroke), dp(c, 1)));
+        l.setBackground(glass(c, 24));   // EMU NATIVE mockup look: live glass card, 24 dp corners, thin lit rim
         int p = dp(c, 18);
         l.setPadding(p, p, p, p);
         return l;
@@ -524,7 +541,7 @@ public final class PUi {
         ImageView v = new ImageView(c);
         v.setImageDrawable(icon(c, drawable, R.color.pn_text));
         v.setScaleType(ImageView.ScaleType.CENTER);
-        style(c, v, k, 14);
+        v.setBackground(glass(c, 999));   // EMU NATIVE mockup look: a glass circle (back, gear, close)
         v.setContentDescription(description);
         v.setClickable(true);
         v.setFocusable(true);
@@ -580,19 +597,22 @@ public final class PUi {
 
         public Setting(Context c, String emoji, String title, View.OnClickListener l) {
             view = row(c);
-            view.setPadding(dp(c, 10), dp(c, 8), dp(c, 12), dp(c, 8));
-            view.setMinimumHeight(dp(c, 60));
-            view.setBackground(ThemeParts.pressable(c, ThemeParts.Part.ROW, Color.TRANSPARENT, dp(c, 14), 0, 0));
+            view.setPadding(dp(c, 14), dp(c, 15), dp(c, 14), dp(c, 15));
+            view.setMinimumHeight(dp(c, 74));
+            view.setBackground(glassRow(c));   // EMU NATIVE mockup look: separated glass row, 24 dp corners
+            LinearLayout.LayoutParams rowLp = fill();
+            rowLp.bottomMargin = dp(c, 11);
+            view.setLayoutParams(rowLp);
             view.setOnClickListener(l);
             TextView tile = text(c, emoji, 18, R.color.pn_text, 400);
             tile.setGravity(Gravity.CENTER);
             tile.setIncludeFontPadding(false);
-            tile.setBackground(ThemeParts.surface(c, ThemeParts.Part.TILE, col(c, R.color.pn_tint), dp(c, 12), 0, 0));
+            tile.setBackground(glassTile(c));
             tile.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            view.addView(tile, new LinearLayout.LayoutParams(dp(c, 40), dp(c, 40)));
+            view.addView(tile, new LinearLayout.LayoutParams(dp(c, 44), dp(c, 44)));
             LinearLayout col = new LinearLayout(c);
             col.setOrientation(LinearLayout.VERTICAL);
-            col.setPadding(dp(c, 14), 0, dp(c, 8), 0);
+            col.setPadding(dp(c, 13), 0, dp(c, 8), 0);
             TextView t = text(c, title, 16, R.color.pn_text, 600);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
@@ -639,7 +659,7 @@ public final class PUi {
         public Segmented(Context c, String[] labels, int sel, java.util.function.IntConsumer pick) {
             super(c);
             setOrientation(HORIZONTAL);
-            setBackground(ThemeParts.surface(c, ThemeParts.Part.PILL, col(c, R.color.pn_tint), dp(c, 14), col(c, R.color.pn_card_stroke), dp(c, 1)));
+            setBackground(glassRow(c));   // mockup choice track: glass pill
             int p = dp(c, 3);
             setPadding(p, p, p, p);
             items = new TextView[labels.length];
@@ -655,7 +675,9 @@ public final class PUi {
                 t.setFocusable(true);
                 t.setOnClickListener(v -> { if (i != selected) { select(i); ThemeParts.picked(v); pick.accept(i); } });
                 items[k] = t;
-                addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                if (k > 0) itemLp.leftMargin = dp(c, 8);
+                addView(t, itemLp);
             }
             select(sel);
         }

@@ -243,6 +243,75 @@ final class Motion {
         v.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(time(FOCUS)).setInterpolator(ease());
     }
 
+    // ---- Morph from Gear (Kenjiro's pick, 2026-12-26): Settings grows out of the gear button ----
+
+    /** The mockup's easing and time: cubic-bezier(.22,1,.36,1), 550 ms in, 450 ms back, no bounce */
+    static final Interpolator MORPH = new PathInterpolator(0.22f, 1f, 0.36f, 1f);
+    static final int MORPH_IN = 550, MORPH_OUT = 450;
+
+    /**
+     * Settings morphs from the gear: the panel starts at 8 % scale on the gear's centre (its pivot),
+     * fully round in feel, and grows to full size while its rows rise 16 dp and fade in, staggered
+     * 60 ms apart after an 80 ms head start, exactly the approved mockup. Reduced motion: the fade
+     * alone. Animators off: the end state at once. pivotX/pivotY are in panel's own coordinates.
+     */
+    static void morphIn(View panel, ViewGroup column, float pivotX, float pivotY) {
+        if (!enabled) return;
+        panel.animate().cancel();
+        if (!on()) {
+            panel.setAlpha(0f);
+            panel.animate().alpha(1f).setStartDelay(0).setDuration(ENTER).setInterpolator(OUT);
+            return;
+        }
+        panel.setPivotX(pivotX);
+        panel.setPivotY(pivotY);
+        set(panel, 0.08f);
+        panel.setAlpha(0f);
+        panel.addOnAttachStateChangeListener(CANCEL_ON_DETACH);
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(MORPH_IN).setInterpolator(MORPH).withLayer();
+        if (column == null) return;
+        column.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                ViewTreeObserver o = column.getViewTreeObserver();
+                if (o.isAlive()) o.removeOnPreDrawListener(this);
+                if (!column.isAttachedToWindow()) return true;
+                int window = column.getRootView().getHeight();
+                int[] n = {0};
+                float rise = 16f * column.getResources().getDisplayMetrics().density;
+                for (int i = 0; i < column.getChildCount(); i++) morphPiece(column.getChildAt(i), window, rise, n);
+                return true;
+            }
+        });
+    }
+
+    private static void morphPiece(View v, int window, float rise, int[] n) {
+        if (n[0] >= 8 || v.getVisibility() != View.VISIBLE || v.getAlpha() <= 0f || !v.getGlobalVisibleRect(RECT)) return;
+        if (v.getHeight() > window) {
+            if (v instanceof ViewGroup) { ViewGroup g = (ViewGroup) v; for (int i = 0; i < g.getChildCount(); i++) morphPiece(g.getChildAt(i), window, rise, n); }
+            return;
+        }
+        float rest = v.getAlpha();
+        v.setAlpha(0f);
+        v.setTranslationY(rise);
+        v.addOnAttachStateChangeListener(CANCEL_ON_DETACH);
+        v.animate().alpha(rest).translationY(0f).setStartDelay(80L + 60L * n[0]).setDuration(450).setInterpolator(MORPH).withLayer();
+        n[0]++;
+    }
+
+    /** Closing shrinks Settings back into the gear (the mockup in reverse), then done runs: Home is built */
+    static void morphOut(View panel, float pivotX, float pivotY, Runnable done) {
+        if (!enabled || panel == null) { done.run(); return; }
+        panel.animate().cancel();
+        if (!on()) {
+            panel.animate().alpha(0f).setStartDelay(0).setDuration(EXIT).setInterpolator(IN).withEndAction(done);
+            return;
+        }
+        panel.setPivotX(pivotX);
+        panel.setPivotY(pivotY);
+        panel.animate().alpha(0f).scaleX(0.08f).scaleY(0.08f).setStartDelay(0).setDuration(MORPH_OUT).setInterpolator(MORPH).withLayer()
+                .withEndAction(() -> { set(panel, 1f); panel.setAlpha(1f); done.run(); });
+    }
+
     /** A line of text that was not there before (the scan's "Looking in...", the empty library's sentence): it fades in (ENTER) */
     static void fadeIn(View v) {
         if (!enabled) return;

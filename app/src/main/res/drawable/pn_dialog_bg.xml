@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dialogs: a rounded card with a thin peel-colored edge, inset from the screen's sides -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetLeft="20dp" android:insetRight="20dp" android:insetTop="24dp" android:insetBottom="24dp">
+<!-- EMU NATIVE mockup look (2026-12-26): the dialog is the settings panel: 36 dp corners, violet
+     gradient glass (rgba(130,105,255,.30) to rgba(35,25,90,.42) over the window blur), thin lit rim.
+     Inset 14 dp from the screen edge, as the mockup panel. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetLeft="14dp" android:insetRight="14dp" android:insetTop="24dp" android:insetBottom="24dp">
     <shape android:shape="rectangle">
-        <corners android:radius="28dp" />
-        <solid android:color="@color/pn_card" />
-        <stroke android:width="1dp" android:color="@color/pn_card_stroke" />
+        <corners android:radius="36dp" />
+        <gradient android:angle="135" android:startColor="#4D8269FF" android:endColor="#6B23195A" />
+        <stroke android:width="1dp" android:color="#52FFFFFF" />
     </shape>
 </inset>

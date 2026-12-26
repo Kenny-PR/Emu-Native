@@ -56,6 +56,8 @@ public final class MainActivity extends Activity {
     private TextView poppedText;   // Settings › About: "Bananas Popped: n" (null when Settings is not shown)
     private Ui.Setting overlayRow, resRow, capRow, modeRow, upsRow, sharpRow, drsRow, lsfgRow, fgOptionsRow, gpuRow, updateRow, timeRow, budgetRow, thermalRow, adaptiveRow, pacingRow, coldRow, adaptiveColdRow, ghostRow, gentleRow, fastRow, consoleRow, scaleRow;
     private boolean resumed, settingsPage;
+    private float gearCentreX = -1, gearCentreY = -1;   // the gear button's centre on screen, for Settings morphing out of it (Feel.settingsMorphIn)
+    private boolean settingsMorphing;   // Settings is shrinking back into the gear: a second Back does not start it again
     private boolean advancedOpen;   // the Advanced page (AdvancedPage) is open over Settings or a game's page
     private String advancedTitleId, advancedName;   // its game (null: Settings' page for every game)
     private Game settingsGame;   // the game whose settings page shows (GameSettings), else null
@@ -198,6 +200,24 @@ public final class MainActivity extends Activity {
         if (resumed) onResumeViews();
     }
 
+    /** The gear was tapped: remember exactly where it is, then Settings morphs out of that spot */
+    private void openSettings(View gear) {
+        if (gear != null && gear.getWidth() > 0) {
+            int[] at = new int[2];
+            gear.getLocationOnScreen(at);
+            gearCentreX = at[0] + gear.getWidth() / 2f;
+            gearCentreY = at[1] + gear.getHeight() / 2f;
+        }
+        page(true);
+    }
+
+    /** Leaving Settings: it shrinks back into the gear first, then Home is built (the mockup in reverse) */
+    private void closeSettings() {
+        if (!settingsPage || settingsMorphing) { if (!settingsMorphing) page(false); return; }
+        settingsMorphing = true;
+        dev.peanuts.ui.Feel.settingsMorphOut(pageRoot(), gearCentreX, gearCentreY, () -> { settingsMorphing = false; page(false); });
+    }
+
     private void page(boolean settings) {
         advancedOpen = false;
         if (settingsPage == settings && settingsGame == null) return;
@@ -207,6 +227,7 @@ public final class MainActivity extends Activity {
         if (settings) Ondevice.pause(this);   // its card is on Home only: no updates while Settings shows
         if (backFromGame && libraryCover != null) dev.peanuts.ui.Library.restoreCover(this, libraryCover);
         build();
+        if (settings) dev.peanuts.ui.Feel.settingsMorphIn(pageRoot(), gearCentreX, gearCentreY);   // Morph from Gear: the panel grows out of the gear, rows staggering in
         if (backFromGame) {
             if (libraryPlace != null && pageScroll() != null && pageScroll().isInTouchMode()) libraryPlace.restore(pageScroll());
             libraryPlace = null;
@@ -296,7 +317,8 @@ public final class MainActivity extends Activity {
         if (ReleasePage.back(this)) return;   // the release page over Home
         if (dev.peanuts.ui.SettingsPage.onBack(this)) return;   // a tablet's Settings: from a section's page back to the tiles of the sections (dev.peanuts.ui.SettingsPage)
         if (advancedOpen) closeAdvanced();
-        else if (settingsPage || settingsGame != null) page(false);
+        else if (settingsPage) closeSettings();   // Back shrinks Settings into the gear, as the mockup closes
+        else if (settingsGame != null) page(false);
         else if (!backFromPad) super.onBackPressed();
     }
 
@@ -373,7 +395,7 @@ public final class MainActivity extends Activity {
         bar.addView(dev.peanuts.ui.HomeBar.item(this, R.drawable.ic_wiki, "FAQ",
                 "Questions and answers", null, v -> openLink(WIKI_URL)));
         bar.addView(dev.peanuts.ui.HomeBar.item(this, R.drawable.ic_settings, "Settings",
-                "Settings (X)", dev.peanuts.ui.BottomScreen.settingsGlyph(this, 14), v -> page(true)));
+                "Settings (X)", dev.peanuts.ui.BottomScreen.settingsGlyph(this, 14), v -> openSettings(v)));
         bar.addView(dev.peanuts.users.ProfileButton.make(this, () -> page(true)));   // the user playing now, with two users or more: Profile and switching (dev.peanuts.users)
     }
 
@@ -385,7 +407,7 @@ public final class MainActivity extends Activity {
         LinearLayout trailing = dev.peanuts.ui.Library.headerTools(this, this::addGame);   // EMU NATIVE: Add game in the bar / dock, not floating
         headerButtons(trailing);
 
-        content.addView(dev.peanuts.ui.Library.homeHeader(Ui.header(this, Ui.badge(this, 44), "Emu Native", dev.peanuts.update.Shown.version(Prefs.buildId()), trailing)));   // the build identifier under the title (Prefs.buildId, the part of the overlay's build tag after the app's name), so a screenshot of Home names its build; Settings › About has the full tag   // rebrand; homeHeader: the build line is no focus stop
+        content.addView(dev.peanuts.ui.Library.homeHeader(Ui.header(this, Ui.badge(this, 52), "Emu Native", dev.peanuts.update.Shown.version(Prefs.buildId()), trailing)));   // the build identifier under the title (Prefs.buildId, the part of the overlay's build tag after the app's name), so a screenshot of Home names its build; Settings › About has the full tag   // rebrand; homeHeader: the build line is no focus stop
         dev.peanuts.ui.BottomScreen.home(this, () -> page(true));   // bottom screen (dev.peanuts.ui.BottomScreen)
         Ondevice.attach(this, content, content.getChildCount());   // a game being prepared and its progress (hidden when there is none)
         fixGap(content, Ui.GAP);
@@ -408,7 +430,13 @@ public final class MainActivity extends Activity {
 
     private void buildSettings(LinearLayout content) {
         gameBox = null;
-        content.addView(Ui.header(this, Ui.back(this, v -> page(false)), "Settings", null));
+        // The approved mockup's exact look: Settings is one 36 dp live-glass panel (violet tint over
+        // strong blur, thin lit rim), inset from the screen edge by the page gutter, rows separated
+        // glass on it. Not a dark page of packed cards.
+        content.setBackground(dev.peanuts.ui.PUi.glassPanel(this));
+        content.setPadding(Ui.dp(this, 18), Ui.dp(this, 22), Ui.dp(this, 18), Ui.dp(this, 22));
+        content.setClipToOutline(true);
+        content.addView(Ui.header(this, Ui.back(this, v -> closeSettings()), "Settings", null));
 
         dev.peanuts.ui.LibrarySettings.add(this, content);   // Settings › Library (folders, keys, fonts, rescan, the companions catalog)
         // Updates first, so the version and the check are easy to find (Updater: the release app also checks at every fresh start)
@@ -627,7 +655,12 @@ public final class MainActivity extends Activity {
     }
 
     /** A settings group's card of rows, under its section label */
-    private LinearLayout settingsCard(LinearLayout content) { return Ui.add(content, Ui.listCard(this), 8); }
+    /** A Settings section on the glass panel: no dark card of its own, its rows are separated glass (the mockup) */
+    private LinearLayout settingsCard(LinearLayout content) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        return Ui.add(content, box, 8);
+    }
 
     private Ui.Setting noviceToggle(String emoji, String title, String shortText, boolean on,
                                     NoviceDetail.BoolConsumer set, String[] lines, String recommended) {
@@ -1934,8 +1967,11 @@ public final class MainActivity extends Activity {
     private void frameGen() {
         dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(this);
         File dll = Lsfg.find(this);
-        String status = Lsfg.choice(this) == FrameGenChoice.ZEROFG ? "ZeroFG is built in and needs no file."
-                : Lsfg.note + (dll != null ? "" : ". Put it in Documents/Emulation/bios or Switch2, or pick it.");
+        // Only LSFG needs Lossless.dll: EmuFlow and ZeroFG are built in, so no DLL warning for them
+        String status = Lsfg.choice(this) == FrameGenChoice.LSFG
+                ? Lsfg.note + (dll != null ? "" : ". Put it in Documents/Emulation/bios or Switch2, or pick it.")
+                : Lsfg.choice(this) == FrameGenChoice.ZEROFG ? "ZeroFG is built in and needs no file."
+                : "EmuFlow is built in and needs no file.";
         Lsfg.optionRows(this, box, status);
         box.group(Ui.small(this, "Extra frames make motion smoother. Controls may feel a little slower. EmuFlow is built in; Lossless needs Lossless.dll. Quality MAX is cleaner with less ghosting, but warmer. Recommended: On with Cold phone mode."));
         box.group(Ui.small(this, "LSFG is ported from Eden (GPL-3.0-or-later) and uses your own Lossless.dll, which is never part of the app. ZeroFG by hy300leosquizz and the ZeroFG contributors (Apache-2.0)."));
