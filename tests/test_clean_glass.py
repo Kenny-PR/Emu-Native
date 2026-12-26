@@ -24,7 +24,7 @@ class CleanGlass(unittest.TestCase):
         page = (UI / 'GamePage.java').read_text(encoding='utf-8')
         self.assertIn('card.setBackground(PUi.glass(a, 30));', page, 'the phone card: strong frosted glass, big corners')
         self.assertIn('side.setBackground(PUi.glass(a, 30));', page, 'the wide panel is the same card at the left')
-        self.assertIn('"Ready \\u00b7 Cold \\u00b7 30 fps"', page, 'the status line says Cold plainly')
+        self.assertIn('PUi.joined("Ready", "Cold", "30 fps")', page, 'the status line says Cold plainly, joined not middle-dotted')
         top = page[page.index('private static void phoneTop'):page.index('private static View primaryButton')]
         self.assertLess(top.index('card.addView(head);'), top.index('PUi.add(card, b, 14,'),
                         'cover, name and facts on top, the action under them')

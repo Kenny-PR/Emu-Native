@@ -60,7 +60,7 @@ public final class GamePage {
         public Runnable again, close, top, play;
         public boolean edition, built;
         public Boolean recommended;   // null: no recommendation for this device
-        public boolean cold;   // EMU NATIVE: Cold phone mode is on (GamePagePort reads Prefs): the Graphics tile says Cold \u00B7 30 fps
+        public boolean cold;   // EMU NATIVE: Cold phone mode is on (GamePagePort reads Prefs): the status line says Ready, Cold, 30 fps (PUi.joined, test_separators)
         public LinearLayout performance, saves, storage;   // upstream's page with every section, its Saves and Storage tabs (when their area shows)
         public java.util.function.Consumer<Meta> meta;
         /** The game's build (its Build area and, for a game without a build, the page's yellow button); scanned: a game without a build, not in upstream's
@@ -266,7 +266,7 @@ public final class GamePage {
         if (played != null) PUi.add(col, PUi.small(a, played), 6);
         head.addView(col, PUi.weight());
         card.addView(head);
-        String status = f.play != null ? (f.cold ? "Ready \u00b7 Cold \u00b7 30 fps" : "Ready") : f.built ? "Ready" : "Build needed";
+        CharSequence status = f.play != null ? (f.cold ? PUi.joined("Ready", "Cold", "30 fps") : "Ready") : f.built ? "Ready" : "Build needed";   // PUi.joined, not a middle dot (test_separators)
         TextView statusLine = PUi.text(a, status, 13, R.color.pn_accent, 700);
         PUi.add(card, statusLine, 10);
         View whatsNew = newsLine(a, f);
