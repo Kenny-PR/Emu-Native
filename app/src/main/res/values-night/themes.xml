@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Peanuts.Dialog" parent="android:Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">@color/pn_accent</item>
-        <item name="android:colorControlActivated">@color/pn_accent</item>
+        <!-- EMU NATIVE: the panel is dark violet glass in every theme (pn_dialog_bg), so panel text is light in every theme; a light theme's dark pn_text on it was unreadable -->
+        <item name="android:colorAccent">#FFB79CFF</item>
+        <item name="android:colorControlActivated">#FFB79CFF</item>
         <item name="android:colorBackground">@color/pn_card</item>
-        <item name="android:textColor">@color/pn_text</item>
-        <item name="android:textColorPrimary">@color/pn_text</item>
-        <item name="android:textColorSecondary">@color/pn_text_2</item>
-        <item name="android:textColorAlertDialogListItem">@color/pn_text</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textColorPrimary">#FFFFFFFF</item>
+        <item name="android:textColorSecondary">#FFD9D2F7</item>
+        <item name="android:textColorAlertDialogListItem">#FFFFFFFF</item>
         <item name="android:windowBackground">@drawable/pn_dialog_bg</item>
         <item name="android:windowBackgroundBlurRadius">36dp</item>
         <item name="android:windowBlurBehindEnabled">true</item>

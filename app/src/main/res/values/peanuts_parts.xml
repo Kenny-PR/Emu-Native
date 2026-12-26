@@ -64,8 +64,11 @@
     </style>
     <!-- A dialog of glass: what is behind it blurred where the device blurs behind windows, a little more of the page blurred under its dim -->
     <style name="PeanutsParts.Dialog" parent="@style/Theme.Peanuts.Dialog">
-        <item name="android:textColor">@color/pn_text</item>
-        <item name="android:textColorAlertDialogListItem">@color/pn_text</item>
+        <!-- EMU NATIVE: dark violet glass panel in every theme, so panel text stays light (Liquid frost's dark text was unreadable on it) -->
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textColorPrimary">#FFFFFFFF</item>
+        <item name="android:textColorSecondary">#FFD9D2F7</item>
+        <item name="android:textColorAlertDialogListItem">#FFFFFFFF</item>
         <item name="android:windowBackground">@drawable/pn_parts_dialog</item>
         <item name="android:windowBackgroundBlurRadius">36dp</item>
         <item name="android:windowBlurBehindEnabled">true</item>

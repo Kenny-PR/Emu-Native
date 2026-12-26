@@ -153,6 +153,21 @@ class MorphFromGearMockupLook(unittest.TestCase):
             self.assertIn('#F04A34A0', xml, name + ': opaque violet gradient, no bleed-through')
             self.assertNotIn('#4D8269FF', xml, name + ': never the translucent gradient')
 
+    def test_dialog_panel_text_readable_in_every_theme(self):
+        # Kenjiro's Liquid frost screenshots: dialog title, Recommended and Done were dark on the dark
+        # violet glass panel. The panel is dark in every theme, so panel text is light in every theme.
+        sheet = (UI / 'Sheet.java').read_text(encoding='utf-8')
+        self.assertIn('PANEL_TEXT = 0xFFFFFFFF', sheet, 'panel text is white')
+        self.assertIn('t.setTextColor(PANEL_TEXT);   // on the dark glass panel, whatever the theme', sheet, 'title readable')
+        self.assertIn('BUTTON_POSITIVE ? PANEL_TEXT : PANEL_TEXT_2', sheet, 'Done readable')
+        self.assertIn('contrast(tv.getCurrentTextColor(), 0xFF2A1B5E) < 3.0', sheet,
+                      'plain text straight on the panel is made light; card text keeps theme colours')
+        for rel in ('app/src/main/res/values/themes.xml', 'app/src/main/res/values-night/themes.xml',
+                    'app/src/main/res/values/peanuts_parts.xml'):
+            xml = (REPO / rel).read_text(encoding='utf-8')
+            self.assertIn('<item name="android:textColorPrimary">#FFFFFFFF</item>', xml, rel + ': dialog text light')
+            self.assertIn('<item name="android:textColorAlertDialogListItem">#FFFFFFFF</item>', xml, rel + ': list text light')
+
     def test_settings_exact_mockup_layout_no_empty_panel(self):
         # Kenjiro's DeX screenshot: ten small dark tiles over a tall empty purple panel.
         # The mockup is one inset glass panel wrapping its cards, information on top.

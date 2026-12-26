@@ -48,6 +48,9 @@ import java.util.function.IntConsumer;
  * (Feel).
  */
 public class Sheet extends AlertDialog.Builder {
+    /** EMU NATIVE: the dialog panel is dark violet glass in every theme, so text sitting on the panel itself is light in every theme.
+     *  A light theme's dark text (Liquid frost) on that panel was unreadable. Text inside light cards keeps the theme's colours. */
+    static final int PANEL_TEXT = 0xFFFFFFFF, PANEL_TEXT_2 = 0xFFD9D2F7, PANEL_ACCENT = 0xFFCDBDFF;
     /** The spacing, in dp */
     public static final int SIDE = 24, TOP = 24, TITLE_GAP = 12, GROUP = 20, LABEL = 6, NOTE = 6, BOTTOM = 8, BOTTOM_ALONE = 24;
 
@@ -150,7 +153,7 @@ public class Sheet extends AlertDialog.Builder {
         if (hasTitle) d.setTitle(title);   // the window's title, for TalkBack; Android's own title view stays hidden under the custom one
         PARTS.put(d, laid);
         d.create();
-        if (content != null) fixContrast(content, attr(d.getContext(), android.R.attr.colorBackground), attr(d.getContext(), android.R.attr.textColorPrimary), attr(d.getContext(), android.R.attr.textColorSecondary));
+        if (content != null) fixContrast(content, content, attr(d.getContext(), android.R.attr.colorBackground), attr(d.getContext(), android.R.attr.textColorPrimary), attr(d.getContext(), android.R.attr.textColorSecondary));
         buttonRow(d);
         Feel.dialog(d);   // a choice picked in the list clicks
         DialogInterface.OnKeyListener own = keys;
@@ -216,7 +219,7 @@ public class Sheet extends AlertDialog.Builder {
         t.setText(s);
         t.setTextSize(24);   // mockup panel title
         t.setTypeface(PUi.face(700));
-        t.setTextColor(attr(c, android.R.attr.textColorPrimary));
+        t.setTextColor(PANEL_TEXT);   // on the dark glass panel, whatever the theme
         t.setLineSpacing(0, 1.1f);
         t.setMaxLines(3);
         t.setEllipsize(TextUtils.TruncateAt.END);
@@ -244,7 +247,7 @@ public class Sheet extends AlertDialog.Builder {
         if (closes) {
             ImageView x = new ImageView(c);
             Drawable d = c.getDrawable(R.drawable.ic_close);
-            if (d != null) { d = d.mutate(); d.setTint(attr(c, android.R.attr.textColorSecondary)); x.setImageDrawable(d); }
+            if (d != null) { d = d.mutate(); d.setTint(PANEL_TEXT_2); x.setImageDrawable(d); }
             x.setScaleType(ImageView.ScaleType.CENTER);
             x.setContentDescription("Close");
             x.setOnClickListener(v -> { if (made != null) made.cancel(); });
@@ -292,6 +295,7 @@ public class Sheet extends AlertDialog.Builder {
         for (int w : new int[] {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL}) {
             Button b = d.getButton(w);
             if (b == null) continue;
+            b.setTextColor(w == AlertDialog.BUTTON_POSITIVE ? PANEL_TEXT : PANEL_TEXT_2);   // Done and friends, on the dark glass panel
             b.setMinHeight(dp(c, 48));
             b.setMinimumHeight(dp(c, 48));
             b.setPadding(dp(c, 8), 0, dp(c, 8), 0);
@@ -327,14 +331,14 @@ public class Sheet extends AlertDialog.Builder {
         /** A paragraph of the dialog's text, as a group */
         public TextView text(CharSequence s) {
             TextView t = PUi.text(getContext(), s, 15, R.color.pn_text, 400);
-            t.setTextColor(attr(getContext(), android.R.attr.textColorPrimary));
+            t.setTextColor(PANEL_TEXT);   // on the dark glass panel
             return group(t);
         }
 
         /** A helper text: quieter and smaller, {@link #NOTE} under what it explains */
         public TextView note(CharSequence s) {
             TextView t = PUi.text(getContext(), s, 13, R.color.pn_text_2, 400);
-            t.setTextColor(attr(getContext(), android.R.attr.textColorSecondary));
+            t.setTextColor(PANEL_TEXT_2);   // on the dark glass panel
             return add(t, NOTE);
         }
 
@@ -368,7 +372,7 @@ public class Sheet extends AlertDialog.Builder {
     /** A heading inside a dialog, over the control it names */
     public static TextView heading(Context c, CharSequence s) {
         TextView t = PUi.text(c, s, 15, R.color.pn_text, 600);
-        t.setTextColor(attr(c, android.R.attr.textColorPrimary));
+        t.setTextColor(PANEL_TEXT);   // on the dark glass panel
         t.setAccessibilityHeading(true);
         return t;
     }
@@ -397,7 +401,7 @@ public class Sheet extends AlertDialog.Builder {
             LinearLayout top = PUi.row(c);
             name = heading(c, label == null ? "" : label);
             value = PUi.text(c, names[index], 15, R.color.pn_accent, 700);
-            value.setTextColor(attr(c, android.R.attr.colorAccent));
+            value.setTextColor(PANEL_ACCENT);   // on the dark glass panel
             value.setGravity(Gravity.END);
             top.addView(name, PUi.weight());
             top.addView(value, PUi.wrap());
@@ -422,8 +426,8 @@ public class Sheet extends AlertDialog.Builder {
             if (left != null || right != null) {
                 LinearLayout ends = PUi.row(c);
                 TextView l = PUi.text(c, left == null ? "" : left, 13, R.color.pn_text_2, 400), r = PUi.text(c, right == null ? "" : right, 13, R.color.pn_text_2, 400);
-                l.setTextColor(attr(c, android.R.attr.textColorSecondary));
-                r.setTextColor(attr(c, android.R.attr.textColorSecondary));
+                l.setTextColor(PANEL_TEXT_2);   // on the dark glass panel
+                r.setTextColor(PANEL_TEXT_2);
                 r.setGravity(Gravity.END);
                 ends.addView(l, PUi.weight());
                 ends.addView(r, PUi.weight());
@@ -447,10 +451,10 @@ public class Sheet extends AlertDialog.Builder {
     static int dp(Context c, float v) { return PUi.dp(c, v); }
 
     /** Plain TextViews / CompoundButtons built with a Material.Light Activity context can carry black text onto a dark Peanuts theme card */
-    private static void fixContrast(View v, int bg, int fg, int fg2) {
+    private static void fixContrast(View v, View root, int bg, int fg, int fg2) {
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) fixContrast(g.getChildAt(i), bg, fg, fg2);
+            for (int i = 0; i < g.getChildCount(); i++) fixContrast(g.getChildAt(i), root, bg, fg, fg2);
             return;
         }
         if (!(v instanceof TextView)) return;
@@ -459,7 +463,17 @@ public class Sheet extends AlertDialog.Builder {
         if (v instanceof Button && !compound) return;
         if (!compound && !edit && v.getBackground() != null) return;
         TextView tv = (TextView) v;
-        if (contrast(tv.getCurrentTextColor(), bg) < 3.0) tv.setTextColor(fg);
+        boolean inCard = false;
+        for (View p = (View) v.getParent(); p != null; p = p.getParent() instanceof View ? (View) p.getParent() : null) {
+            if (p.getBackground() != null) { inCard = true; break; }   // a card/row of its own: its text keeps the theme's colours
+            if (p == root) break;
+        }
+        if (!inCard) {
+            // straight on the dark violet glass panel: light text in every theme (Liquid frost's dark text was unreadable there)
+            if (contrast(tv.getCurrentTextColor(), 0xFF2A1B5E) < 3.0) tv.setTextColor(PANEL_TEXT);
+            return;
+        }
+        if (contrast(tv.getCurrentTextColor(), bg) < 3.0 && contrast(fg, bg) > contrast(tv.getCurrentTextColor(), bg)) tv.setTextColor(fg);
         if (edit && contrast(tv.getCurrentHintTextColor(), bg) < 2.2) tv.setHintTextColor(fg2);
     }
 
