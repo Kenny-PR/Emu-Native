@@ -39,16 +39,19 @@ final class NoviceDetail {
         }
         box.group(c);
         if (recommended != null) {
-            LinearLayout r = card(a);
+            // the mockup's Recommended pill: white pill, violet words, always readable
+            TextView t = Ui.body(a, "Recommended: " + recommended);
             GradientDrawable bg = new GradientDrawable();
-            bg.setColor(Color.rgb(62, 35, 112));
-            bg.setCornerRadius(Ui.dp(a, 18));
-            bg.setStroke(Ui.dp(a, 1), Color.rgb(139, 92, 246));
-            r.setBackground(bg);
-            TextView t = Ui.body(a, "💡  Recommended: " + recommended);
-            t.setTextColor(Color.WHITE);
-            r.addView(t);
-            box.group(r);
+            bg.setColor(Color.WHITE);
+            bg.setCornerRadius(Ui.dp(a, 999));
+            t.setBackground(bg);
+            t.setTextColor(Color.rgb(91, 33, 182));
+            t.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, 800, false));
+            t.setTextSize(12);
+            t.setPadding(Ui.dp(a, 12), Ui.dp(a, 7), Ui.dp(a, 12), Ui.dp(a, 7));
+            LinearLayout row = Ui.row(a);
+            row.addView(t);
+            box.group(row);
         }
     }
 
@@ -66,6 +69,17 @@ final class NoviceDetail {
                 .says("On", "Off");
         LinearLayout top = card(a);
         top.addView(row.view);
+        // the exact welcome-tour demo images in Settings, as approved: Cold heat meter,
+        // Adaptive Cold steps, EmuFlow ghosting becoming clean
+        int demo = title.equals("Cold phone mode") ? 1
+                : title.equals("Adaptive Cold") ? 2
+                : title.equals("EmuFlow ghosting") ? 4 : -1;
+        if (demo >= 0) {
+            View d = dev.peanuts.ui.WelcomeTour.demo(a, demo);
+            LinearLayout.LayoutParams dlp = Ui.fill();
+            dlp.topMargin = Ui.dp(a, 12);
+            top.addView(d, dlp);
+        }
         box.group(top);
         bullets(a, box, lines, recommended);
         Ui.sheet(a, title, box).setPositiveButton("Done", null)
@@ -125,6 +139,7 @@ final class NoviceDetail {
             top.addView(row);
         }
         TextView big = Ui.text(a, names[index], 34, R.color.pn_text, 700);
+        big.setTextColor(Color.WHITE);   // readable on the dark glass card, every theme
         big.setGravity(Gravity.CENTER);
         dev.peanuts.ui.Sheet.Slider slider = dev.peanuts.ui.Sheet.slider(a, null, names, index, left, right, v -> {
             big.setText(names[v]);

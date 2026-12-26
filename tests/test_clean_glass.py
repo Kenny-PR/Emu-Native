@@ -311,5 +311,32 @@ class WelcomeTourLiquidFrostDefault(unittest.TestCase):
         self.assertIn('WelcomeTour.onBack(this)', main, 'Back walks the tour')
 
 
+class SettingsOptionsTourStyle(unittest.TestCase):
+    """Kenjiro approved the Settings options mockup (2026-12-26): tour bar colors, sliding
+    handles, clean ghosting demo, light readable text on every glass card."""
+
+    def test_gradient_bar_white_unit_handle(self):
+        sheet = (UI / 'Sheet.java').read_text(encoding='utf-8')
+        for token in ('tourBar(c, bar, names)', '0xFF2DD4BF', '0xFF7DD3FC', '0xFFC4B5FD',
+                      '0xFFF9A8D4', '0xFF6D28D9', 'setSplitTrack(false)'):
+            self.assertIn(token, sheet, 'exact mockup gradient bar and handle: ' + token)
+
+    def test_tour_switch_everywhere(self):
+        pui = (UI / 'PUi.java').read_text(encoding='utf-8')
+        self.assertIn('tourSwitch(toggle)', pui, 'PUi rows wear the tour switch')
+        self.assertIn('0xFF38BDF8', pui)
+        self.assertIn('0xFFA855F7', pui)
+        ui = (REPO / 'app/src/main/java/dev/peanuts/app/Ui.java').read_text(encoding='utf-8')
+        self.assertIn('PUi.tourSwitch(toggle)', ui, 'Ui rows wear the tour switch')
+
+    def test_demo_images_in_settings_details(self):
+        novice = (REPO / 'app/src/main/java/dev/peanuts/app/NoviceDetail.java').read_text(encoding='utf-8')
+        self.assertIn('WelcomeTour.demo(a, demo)', novice, 'exact demo images in Settings')
+        for title in ('"Cold phone mode") ? 1', '"Adaptive Cold") ? 2', '"EmuFlow ghosting") ? 4'):
+            self.assertIn(title, novice, title)
+        self.assertIn('Color.rgb(91, 33, 182)', novice, 'white Recommended pill, violet words')
+        tour = (UI / 'WelcomeTour.java').read_text(encoding='utf-8')
+        self.assertIn('public static View demo(Activity a, int page)', tour)
+
 if __name__ == '__main__':
     unittest.main()

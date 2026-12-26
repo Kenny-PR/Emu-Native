@@ -5,6 +5,11 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.res.TypedArray;
 import android.database.Cursor;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -409,6 +414,7 @@ public class Sheet extends AlertDialog.Builder {
             top.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);   // the bar says its name and its step
             if (label != null) addView(top, PUi.fill());
             bar = new SeekBar(c);
+            tourBar(c, bar, names);
             bar.setMax(names.length - 1);
             bar.setProgress(index);
             if (label != null) bar.setContentDescription(label);
@@ -445,6 +451,63 @@ public class Sheet extends AlertDialog.Builder {
             value.setText(names[index]);
             bar.setStateDescription(names[index]);
         }
+    }
+
+    /** The welcome-tour slider bar, exact mockup: an 8 dp gradient bar (teal, sky, lilac, pink)
+     *  with a 30 dp white round handle carrying the unit (W, x) in violet. Power budget and
+     *  Resolution wear it, and so does every other named-step slider. */
+    private static void tourBar(Context c, SeekBar bar, String[] names) {
+        String unit = "";
+        for (String n : names) {
+            if (n.contains(" W")) unit = "W";
+            else if (n.contains("x")) unit = "\u00d7";
+        }
+        final String u = unit;
+        final float dens = c.getResources().getDisplayMetrics().density;
+        Drawable track = new Drawable() {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override public void draw(Canvas canvas) {
+                Rect b = getBounds();
+                float h = 8 * dens, y = b.centerY() - h / 2;
+                paint.setShader(new android.graphics.LinearGradient(b.left, 0, b.right, 0,
+                        new int[] {0xFF2DD4BF, 0xFF7DD3FC, 0xFFC4B5FD, 0xFFF9A8D4},
+                        new float[] {0f, 0.45f, 0.75f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                paint.setStyle(Paint.Style.FILL);
+                canvas.drawRoundRect(b.left, y, b.right, y + h, h / 2, h / 2, paint);
+                paint.setShader(null);
+            }
+            @Override public void setAlpha(int a) { paint.setAlpha(a); }
+            @Override public void setColorFilter(ColorFilter f) { paint.setColorFilter(f); }
+            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        };
+        Drawable thumb = new Drawable() {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override public void draw(Canvas canvas) {
+                Rect b = getBounds();
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0x40000000);
+                canvas.drawCircle(b.centerX(), b.centerY() + 2 * dens, 15 * dens, paint);
+                paint.setColor(0xFFFFFFFF);
+                canvas.drawCircle(b.centerX(), b.centerY(), 15 * dens, paint);
+                if (!u.isEmpty()) {
+                    paint.setColor(0xFF6D28D9);
+                    paint.setTextSize(10 * dens);
+                    paint.setFakeBoldText(true);
+                    paint.setTextAlign(Paint.Align.CENTER);
+                    Paint.FontMetrics fm = paint.getFontMetrics();
+                    canvas.drawText(u, b.centerX(), b.centerY() - (fm.ascent + fm.descent) / 2, paint);
+                }
+            }
+            @Override public int getIntrinsicWidth() { return (int) (30 * dens); }
+            @Override public int getIntrinsicHeight() { return (int) (30 * dens); }
+            @Override public void setAlpha(int a) { paint.setAlpha(a); }
+            @Override public void setColorFilter(ColorFilter f) { paint.setColorFilter(f); }
+            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        };
+        bar.setProgressDrawable(track);
+        bar.setThumb(thumb);
+        bar.setSplitTrack(false);
+        bar.setMinHeight((int) (36 * dens));
     }
 
     // ---- Helpers

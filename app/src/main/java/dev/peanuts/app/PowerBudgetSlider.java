@@ -36,6 +36,7 @@ final class PowerBudgetSlider {
         int[] cur = {deci};
         AlertDialog[] dlg = new AlertDialog[1];
         TextView big = Ui.text(c, Prefs.powerBudgetLabel(deci), 34, R.color.pn_text, 700);
+        big.setTextColor(android.graphics.Color.WHITE);   // readable on the dark glass panel, every theme
         big.setGravity(Gravity.CENTER);
         LinearLayout slider = dev.peanuts.ui.Sheet.slider(c, null, steps, index(deci), "Off", "10.0 W", v -> {
             cur[0] = STEPS[v];

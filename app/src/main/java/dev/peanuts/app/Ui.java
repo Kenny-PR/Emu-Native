@@ -628,6 +628,7 @@ final class Ui {
         /** A switch at the end; a tap anywhere on a row without its own action flips it (when it is enabled) */
         Setting toggle(Context c, boolean on, android.widget.CompoundButton.OnCheckedChangeListener l) {
             toggle = new Switch(c);
+            dev.peanuts.ui.PUi.tourSwitch(toggle);
             toggle.setChecked(on);
             toggle.setOnCheckedChangeListener((b, x) -> { dev.peanuts.ui.Feel.toggled(b, x); if (l != null) l.onCheckedChanged(b, x); says(); });   // the value line follows the switch (says)   // Feel.toggled, a switch's haptic
             view.addView(toggle);

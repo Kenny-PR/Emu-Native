@@ -280,6 +280,25 @@ public final class WelcomeTour {
         return root;
     }
 
+    /** The same demo card for a Settings detail page (Cold 1, Adaptive Cold 2, EmuFlow 4):
+     *  the exact approved images, animated once, reduced motion shows the end state. */
+    public static View demo(Activity a, int page) {
+        DemoView d = new DemoView(a);
+        d.page = page;
+        d.setBackground(PUi.round(0x2EFFFFFF, PUi.dp(a, 26), 0x61FFFFFF, PUi.dp(a, 1)));
+        d.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 196)));
+        if (Motion.on()) {
+            d.progress = 0f;
+            android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            anim.setDuration(2800);
+            anim.setInterpolator(Motion.BLOOM);
+            anim.addUpdateListener(v -> { d.progress = (Float) v.getAnimatedValue(); d.invalidate(); });
+            anim.start();
+        }
+        return d;
+    }
+
     /**
      * The mockup's animated demo card, drawn exactly as approved: gradient switch, heat meter
      * easing down, step cards, watts slider with sliding handle, ghosting frames becoming clean,

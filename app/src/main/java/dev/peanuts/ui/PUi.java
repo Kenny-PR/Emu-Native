@@ -12,6 +12,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -579,6 +580,32 @@ public final class PUi {
         return v;
     }
 
+    /** The welcome-tour switch, exact mockup: 52x31, sky-to-violet gradient track when on,
+     *  white at 25 % when off, white round handle. Every Settings switch wears it. */
+    public static void tourSwitch(Switch sw) {
+        Context c = sw.getContext();
+        GradientDrawable on = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {0xFF38BDF8, 0xFFA855F7});
+        on.setCornerRadius(dp(c, 16));
+        on.setSize(dp(c, 52), dp(c, 31));
+        GradientDrawable off = new GradientDrawable();
+        off.setColor(0x40FFFFFF);
+        off.setCornerRadius(dp(c, 16));
+        off.setSize(dp(c, 52), dp(c, 31));
+        StateListDrawable track = new StateListDrawable();
+        track.addState(new int[] {android.R.attr.state_checked}, on);
+        track.addState(new int[] {}, off);
+        GradientDrawable thumb = new GradientDrawable();
+        thumb.setShape(GradientDrawable.OVAL);
+        thumb.setColor(Color.WHITE);
+        thumb.setSize(dp(c, 25), dp(c, 25));
+        sw.setTrackDrawable(track);
+        sw.setThumbDrawable(thumb);
+        sw.setSwitchMinWidth(dp(c, 52));
+        sw.setThumbTextPadding(0);
+        sw.setShowText(false);
+    }
+
     public static ProgressBar progress(Context c) {
         ProgressBar bar = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
         bar.setProgressTintList(ColorStateList.valueOf(col(c, R.color.pn_primary_deep)));
@@ -635,6 +662,7 @@ public final class PUi {
 
         public Setting toggle(Context c, boolean on, android.widget.CompoundButton.OnCheckedChangeListener l) {
             toggle = new Switch(c);
+            tourSwitch(toggle);
             toggle.setChecked(on);
             toggle.setOnCheckedChangeListener(l);
             toggle.setFocusable(false);
