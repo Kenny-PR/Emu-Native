@@ -302,9 +302,16 @@ public final class PeanutsPrefs {
         return p.getString("theme", "frost");
     }
 
-    /** EMU NATIVE welcome tour (dev.peanuts.ui.WelcomeTour): shown once on the first open of this update */
-    public static boolean welcomeTourSeen(Context c) { return of(c).getBoolean("welcome_tour_seen", false); }
-    public static void welcomeTourSeen(Context c, boolean seen) { of(c).edit().putBoolean("welcome_tour_seen", seen).commit(); }
+    /** EMU NATIVE welcome tour (dev.peanuts.ui.WelcomeTour): the tour version last seen, shown once per
+     *  version on the first open of its update. The first tour (text only) wrote the boolean; it counts as
+     *  version 1, so the demo-images tour (version 2) shows again to everyone who saw the first one */
+    public static int welcomeTourSeenVersion(Context c) {
+        android.content.SharedPreferences p = of(c);
+        return p.getInt("welcome_tour_seen_version", p.getBoolean("welcome_tour_seen", false) ? 1 : 0);
+    }
+    public static void welcomeTourSeenVersion(Context c, int version) {
+        of(c).edit().putInt("welcome_tour_seen_version", version).commit();
+    }
     public static void theme(Context c, String key) { of(c).edit().putString("theme", key).commit(); }
     /** Game options › Pictures (dev.peanuts.ui.GamePictures): the game a picture is being picked for, so a pick survives Android making the app anew */
     public static String pictureFor(Context c) { return of(c).getString("picture_for", null); }

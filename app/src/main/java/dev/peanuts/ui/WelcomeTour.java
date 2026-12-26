@@ -30,6 +30,10 @@ import dev.peanuts.app.R;
 public final class WelcomeTour {
     private WelcomeTour() {}
 
+    /** The tour's version: raise it when the tour itself changes, and it shows once again on the next
+     *  open. Version 1 was text only; version 2 is the exact mockup with the animated demo cards */
+    static final int TOUR_VERSION = 2;
+
     private static final String[][] PAGES = {
             {"Welcome", "Welcome to\nEmu Native",
                     "Your Switch games, rebuilt as native apps \u2014 right on your phone. This quick tour shows what makes Emu Native different: steady, cool, and clean on a normal phone.",
@@ -51,10 +55,13 @@ public final class WelcomeTour {
                     "Pretty by default", "Change anytime"},
     };
 
-    /** Whether the tour still waits: not seen yet, and the first-run setup is not in the way */
+    /** Whether the tour still waits: this version not seen yet, and the first-run setup is not in the way */
     public static boolean needed(Activity a) {
-        return !PeanutsPrefs.welcomeTourSeen(a) && !SetupPage.needed(a);
+        return PeanutsPrefs.welcomeTourSeenVersion(a) < TOUR_VERSION && !SetupPage.needed(a);
     }
+
+    /** Settings > Help > Welcome tour: forget it was seen, so it can be watched again any time */
+    public static void reset(Activity a) { PeanutsPrefs.welcomeTourSeenVersion(a, 0); }
 
     /** Back while the tour shows: one page back, or finish from the first page. True when it handled Back */
     public static boolean onBack(Activity a) {
@@ -131,7 +138,7 @@ public final class WelcomeTour {
             if (done) return;
             done = true;
             if (demoAnim != null) demoAnim.cancel();
-            PeanutsPrefs.welcomeTourSeen(a, true);
+            PeanutsPrefs.welcomeTourSeenVersion(a, TOUR_VERSION);
             root.animate().cancel();
             if (!Motion.fades()) { leave(); return; }
             root.animate().alpha(0f).scaleX(1.04f).scaleY(1.04f).setDuration(320)

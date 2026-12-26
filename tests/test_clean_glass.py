@@ -294,8 +294,18 @@ class WelcomeTourLiquidFrostDefault(unittest.TestCase):
                      'NEW DEFAULT', 'Heat load', 'Getting warm', 'Resolution eases',
                      'demoAnim', 'Take the tour', 'Skip tour'):
             self.assertIn(demo, tour, 'exact mockup demo images: ' + demo)
-        self.assertIn('!PeanutsPrefs.welcomeTourSeen(a) && !SetupPage.needed(a)', tour,
-                      'once, and never over the first-run setup')
+        self.assertIn('PeanutsPrefs.welcomeTourSeenVersion(a) < TOUR_VERSION && !SetupPage.needed(a)', tour,
+                      'once per tour version, and never over the first-run setup')
+        self.assertIn('TOUR_VERSION = 2', tour,
+                      'the demo-images tour is version 2: it shows again after the text-only one')
+        prefs = (REPO / 'app/src/main/java/dev/peanuts/PeanutsPrefs.java').read_text(encoding='utf-8')
+        self.assertIn('welcome_tour_seen_version', prefs, 'the seen flag is versioned')
+        self.assertIn('p.getBoolean("welcome_tour_seen", false) ? 1 : 0', prefs,
+                      'the old boolean counts as version 1, never as the current tour')
+        self.assertIn('public static void reset(Activity a)', tour, 'the tour can be watched again')
+        main_row = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
+        self.assertIn('"Welcome tour"', main_row, 'Settings > Help replays the welcome tour')
+        self.assertIn('WelcomeTour.reset(this)', main_row, 'the row forgets the seen flag, then shows it')
         main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
         self.assertIn('WelcomeTour.show(this, frame,', main, 'first open of the update shows the tour')
         self.assertIn('WelcomeTour.onBack(this)', main, 'Back walks the tour')
