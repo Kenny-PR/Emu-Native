@@ -33,7 +33,7 @@ import java.util.function.IntConsumer;
  * up to three buttons) and keeps every behaviour of it; this builder lays it out by fixed rules and makes it work with a controller.
  * <ul>
  * <li>One edge: the title, the text, the rows, a list's items and the buttons' words all start {@link #SIDE} in from the panel's edge.</li>
- * <li>The title at the top ({@link #TOP}), 20 sp, the theme's text colour, {@link #TITLE_GAP} above what follows. Its icon stands before it ({@link #icon}): the one
+ * <li>The title at the top ({@link #TOP}), 24 sp, light on the dark glass panel in every theme, {@link #TITLE_GAP} above what follows. Its icon stands before it ({@link #icon}): the one
  *     its row has in Settings, or one the dialog names. {@link #closes} puts a close button at the end of that line, for a dialog without a buttons' row.</li>
  * <li>The message and the dialog's own view are one column that scrolls (a short screen, the folded phone, landscape). A {@link Body} spaces its parts: a
  *     group of controls {@link #GROUP} from the next, a control {@link #LABEL} under its heading, a helper text {@link #NOTE} under what it explains.</li>
@@ -42,7 +42,8 @@ import java.util.function.IntConsumer;
  * <li>The buttons in a row at the bottom right, {@link #BOTTOM} under the column, their words on the same edge as the title.</li>
  * </ul>
  * The panel itself is the theme's (Theme.Peanuts.Dialog: the card colour, round corners; a look of glass, PeanutsParts.Dialog); over the game the game's own
- * dialog theme, so only the spacing is this builder's there. The colours of the title and the text are the dialog theme's own text colours.
+ * dialog theme, so only the spacing is this builder's there. EMU NATIVE: the panel is dark violet glass in every theme, so the title and
+ * the text straight on the panel are light in every theme; text inside a card of its own keeps the theme's colours.
  * <p>
  * With a controller (the launcher's PadFocus): B cancels, the focus frame shows, a choice list shows its selection, a picked choice and a confirm button click
  * (Feel).

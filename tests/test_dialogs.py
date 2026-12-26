@@ -81,14 +81,23 @@ class Spacing(unittest.TestCase):
     def test_slider(self):
         s = read(UI / 'Sheet.java')
         self.assertIn('lp.leftMargin = -bar.getPaddingLeft();', s, "the track's ends on the text's edges")
-        self.assertIn('value.setTextColor(attr(c, android.R.attr.colorAccent));', s, 'the step in the accent at the end of the line')
+        self.assertIn('value.setTextColor(PANEL_ACCENT);', s, 'the step in the panel accent at the end of the line: light on the dark glass panel in every theme')
         self.assertIn('bar.setStateDescription(names[index]);', s, 'TalkBack says the step')
         self.assertIn('setClipChildren(false);', s, "the thumb is not cut at the track's ends")
 
     def test_theme_colours(self):
+        # EMU NATIVE: the panel is dark violet glass in every theme, so text straight on the panel is
+        # light in every theme (a light theme's dark text was unreadable there); text inside a card
+        # of its own keeps the theme's colours, which fixContrast still reads from the dialog theme.
         s = read(UI / 'Sheet.java')
-        self.assertIn('attr(c, android.R.attr.textColorPrimary)', s, "the dialog theme's own text colour: the launcher's or the game's")
-        self.assertIn('attr(getContext(), android.R.attr.textColorSecondary)', s)
+        self.assertIn('PANEL_TEXT = 0xFFFFFFFF, PANEL_TEXT_2 = 0xFFD9D2F7, PANEL_ACCENT = 0xFFCDBDFF', s,
+                      'panel text colours: white, soft violet, panel accent')
+        self.assertIn('t.setTextColor(PANEL_TEXT);   // on the dark glass panel, whatever the theme', s, 'the title')
+        self.assertIn('t.setTextColor(PANEL_TEXT);   // on the dark glass panel', s, 'a paragraph and a heading')
+        self.assertIn('t.setTextColor(PANEL_TEXT_2);   // on the dark glass panel', s, 'a note')
+        self.assertIn('attr(d.getContext(), android.R.attr.textColorPrimary)', s,
+                      "card text keeps the dialog theme's own text colour: the launcher's or the game's")
+        self.assertIn('attr(d.getContext(), android.R.attr.textColorSecondary)', s)
 
 
 class Helpers(unittest.TestCase):
