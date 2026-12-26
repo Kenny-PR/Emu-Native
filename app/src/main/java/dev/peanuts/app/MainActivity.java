@@ -656,7 +656,7 @@ public final class MainActivity extends Activity {
         help.addView(new Ui.Setting(this, "🧪", "Graphics self-test", v -> startActivity(new Intent(this, SelftestActivity.class))).value("Needs no game").chevron(this).view);
         help.addView(new Ui.Setting(this, "👋", "Welcome tour", v -> {   // EMU NATIVE: watch the tour again any time (WelcomeTour)
             dev.peanuts.ui.WelcomeTour.reset(this);
-            welcomeView = dev.peanuts.ui.WelcomeTour.show(this, frame, () -> welcomeView = null);
+            welcomeView = dev.peanuts.ui.WelcomeTour.show(this, (FrameLayout) bananas.getParent(), () -> welcomeView = null);
         }).value("What makes Emu Native different").chevron(this).view);
         help.addView(new Ui.Setting(this, "📨", "Share log", v -> dev.peanuts.ui.BuildLogUi.shareLog(this, this::shareLog)).value("The newest log").chevron(this).view);   // the newest build instead, when a build log changed after the newest run (Share build log)
         if (SiteLink.on()) {   // the peanuts-native.dev link and reports (BuildConfig.NX_SITE_LINK, SiteLink): the default user's link, and Send log for it
