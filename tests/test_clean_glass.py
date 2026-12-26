@@ -194,5 +194,53 @@ class MorphFromGearMockupLook(unittest.TestCase):
         self.assertIn('state_checked="true"', pill)
 
 
+class GlassBloomLibraryMenu(unittest.TestCase):
+    """Kenjiro 2026-12-26: Glass Bloom (choice D) for the library menu: the hero blooms
+    open with a light sweep across the glass and a tiny overshoot, covers pop in gently
+    one after another, still no bounce."""
+
+    def test_bloom_easing_overshoot_no_bounce(self):
+        motion = (UI / 'Motion.java').read_text(encoding='utf-8')
+        self.assertIn('new PathInterpolator(0.34f, 1.3f, 0.4f, 1f)', motion,
+                      'the mockup easing: a tiny overshoot past full size, then it settles')
+        self.assertIn('BLOOM_MS = 650, SWEEP_MS = 800', motion, 'the mockup timing')
+        bloom = motion[motion.index('Glass Bloom (Kenjiro'):motion.index('static void enterPage')]
+        self.assertNotIn('BounceInterpolator', bloom, 'no bounce, ever')
+        self.assertNotIn('OVERSHOOT', bloom, 'the overshoot is the easing alone, gentle')
+        self.assertIn('set(hero, 0.86f);', bloom, 'the hero blooms from 86 %, as the mockup')
+        self.assertIn('sweep.setTranslationX(-1.2f * w);', bloom, 'the light band starts off the glass')
+        self.assertIn('sweep.animate().translationX(1.2f * w)', bloom, 'and crosses it once')
+        self.assertIn('withEndAction(() -> sweepOff(sweep))', bloom, 'then hides: no band rests on the art')
+        self.assertIn('if (!on()) { sweepOff(sweep); return; }', bloom,
+                      'reduced motion: no sweep, the fade alone')
+        self.assertIn('60L * n', bloom, 'the menu pieces bloom 60 ms apart, as the mockup')
+        self.assertIn('if (r.getVisibility() == View.GONE) continue;', bloom,
+                      'a hidden bar between the tabs and the stage does not stop the entrance')
+
+    def test_hero_blooms_on_swap_covers_pop_on_entrance(self):
+        lib = (UI / 'Library.java').read_text(encoding='utf-8')
+        self.assertIn('if (fade) heroBloom(art);', lib, 'another game chosen: the hero blooms')
+        self.assertIn('Motion.bloomHero(hero, heroSweep);', lib)
+        self.assertIn('if (now - heroBloomAt < 300) { heroFade(art); return; }', lib,
+                      'a held direction swaps faster than a bloom: those fade, no jump back to 86 %')
+        self.assertIn('GradientDrawable.Orientation.TL_BR', lib, 'the diagonal light band')
+        self.assertIn('0x61FFFFFF', lib, 'white at 38 % in the middle, as the mockup')
+        self.assertIn('v.setVisibility(View.INVISIBLE);', lib, 'the sweep is hidden at rest')
+        spot = lib[lib.index('private void spotlight(List<Row> show) {'):lib.index('private FrameLayout heroBox()')]
+        self.assertIn('if (bloomStage) bloomSpotlight(ks, at, sh);', spot,
+                      'the entrance blooms only when the user caused the rebuild, or the first')
+        self.assertIn('Motion.bloomSweep(hero, heroSweep, 120);', spot, 'the sweep crosses on entrance')
+        self.assertIn('Motion.bloomIn(facts, 180, 0.94f);', spot, 'the facts bloom in under the hero')
+        self.assertIn('Motion.bloomIn(frame.getChildAt(j), 300L + 60L * n, 0.88f);', spot,
+                      'covers pop in gently, 300 ms in and 60 ms apart, as the mockup')
+        self.assertIn('HomeShelf.place owns the frame', spot,
+                      'the inner tile pops, never the frame the strip glides')
+        self.assertIn('Motion.bloomRows(l.box, 0);', lib, 'the splash reveal blooms the menu')
+        self.assertIn('if (enter) Motion.bloomRows(box, 0);', lib, 'a tab or filter change blooms the menu')
+        self.assertNotIn('enterRows', lib, 'the old rise entrance is gone, bloom replaces it')
+        motion = (UI / 'Motion.java').read_text(encoding='utf-8')
+        self.assertNotIn('static void enterRows', motion)
+
+
 if __name__ == '__main__':
     unittest.main()

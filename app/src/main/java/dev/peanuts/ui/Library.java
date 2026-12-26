@@ -221,7 +221,9 @@ public final class Library {
     private List<Cover> shelfCovers = Collections.emptyList();
     private FrameLayout hero;            // Spotlight's hero frame, null in the other views
     private int heroGen;                 // the hero's art, so a banner that lands late does not go on another game
-    private View heroScrim, heroPills;   // the hero's bottom scrim and its status pills, rebuilt with its art
+    private View heroScrim, heroPills, heroSweep;   // the hero's bottom scrim, its status pills and the Glass Bloom light sweep, rebuilt with its art
+    private long heroBloomAt;            // when the hero last bloomed: a held direction swaps games faster than a bloom, those fade instead
+    private boolean bloomStage;          // this rebuild was the user's (or the first): Spotlight's hero, facts and covers bloom in
     private LinearLayout facts;          // the chosen game's facts at the large cover
     private LinearLayout stage;          // Row, Carousel and Spotlight: the strip and its facts, between the tabs and the key bar (stageBox)
     private boolean stageLocked;         // the stage holds the page at its top (stageBox; let go when even the least cover does not fit, fit)
@@ -232,9 +234,8 @@ public final class Library {
     private String lostKey, restoreKey;   // the view that lost the focus last, and the one that lost it by being removed (upstream empties the box before fill)
     private long lostAt;
     private boolean restoring;   // the focus is being put back by code: no focus animation, the scale is set
-    private boolean animateNext;   // the next rebuild was caused by the user (a filter, Find): its rows enter (Motion.enterRows)
+    private boolean animateNext;   // the next rebuild was caused by the user (a filter, Find): the menu blooms in (Motion.bloomRows)
     private int lastCells = -1;   // how many cells the last rebuild showed (-1 before the first): the grid's first appearance after an empty one enters too
-    private int enterFirstRow;   // the grid's first row in the box (Motion.enterRows), for the splash's reveal
     private boolean hadNote;   // the last rebuild showed the scan's or the empty library's line (it fades in only when it is new)
     private Cover crackFor; private View crackMark;   // the cover whose build just ended, and its check, while the peanut cracks on it
     private String popReady;   // the title whose build just ended well: its Ready check pops in at the rebuild that shows it
@@ -982,11 +983,12 @@ public final class Library {
     static Library of(Activity a) { return current != null && current.a == a ? current : null; }
     static Library now() { return current; }
 
-    /** Home is revealed after the launch splash: its covers enter staggered, as after a filter change */
+    /** Home is revealed after the launch splash: the menu blooms in (Glass Bloom), as after a tab change */
     public static void enterAfterSplash() {
         Library l = now();
         if (l == null || l.box == null) return;
-        Motion.enterRows(l.box, l.enterFirstRow);
+        Motion.bloomRows(l.box, 0);
+        if (l.view == HomeViews.SPOTLIGHT && l.hero != null && l.shelf != null) l.bloomSpotlight(l.shelfCovers, l.shelf.chosen(), l.shelf);
     }
 
     /** The activity this library draws in */
@@ -1615,8 +1617,7 @@ public final class Library {
         hadNote = note != null;
         if (last != null && docked() && !HomeViews.shelf(view) && filter != BUILDING) PUi.add(box, continueCard(last), 6);   // a phone upright: a card over the games
         PUi.add(box, PcBar.bar(a), 0);   // what the PC does for this device, while it is connected (a card on the second screen instead)
-        int firstRow = box.getChildCount();   // the grid's first row in the box (Motion.enterRows)
-        enterFirstRow = firstRow;
+        int firstRow = box.getChildCount();   // the grid's first row in the box
 
         // the Building filter: the full cards, two per row
         if (filter == BUILDING) {
@@ -1646,6 +1647,8 @@ public final class Library {
             return;
         }
 
+        boolean first = lastCells == 0 && !show.isEmpty();   // the games show after an empty library (the first scan ended): they bloom in as after a tab change
+        bloomStage = user || first;
         if (show.isEmpty() && !find.isEmpty()) noHit();   // Find matched nothing: a sentence and Clear, not an empty page
         else if (view == HomeViews.SPOTLIGHT) spotlight(show);   // before the shelf branch: shelf() is true for Spotlight too
         else if (HomeViews.shelf(view)) shelf(show);
@@ -1669,7 +1672,7 @@ public final class Library {
         FrameLayout fr = frame();
         LinkedHashMap<String, Integer> letters = rail ? HomeOrder.letters(rowNames(show)) : null;
         if (fr != null) fr.post(() -> LetterRail.show(fr, letters, PUi.dp(a, docked() ? 150 : 130), PUi.dp(a, docked() ? 110 : 24), (letter, i) -> goTo(i, false)));
-        boolean first = lastCells == 0 && !show.isEmpty();   // the games show after an empty library (the first scan ended): they enter as after a filter change
+        bloomStage = false;   // Spotlight took it above; another view's rebuild leaves nothing armed for a later one
         lastCells = show.size();
         afterRender(chipRow, keep, page, scrollY, user || first, firstRow);
     }
@@ -1709,7 +1712,7 @@ public final class Library {
     /**
      * After a rebuild: the focus goes back where it was (a shoulder-button filter change puts it on the first cover instead), silently and with no focus
      * animation; without a focus to put back the page keeps its scroll position (the removal moved the focus, and the page with it, to the page's first
-     * view); and the first rows enter when the user caused the rebuild.
+     * view); and the menu blooms in when the user caused the rebuild.
      */
     private void afterRender(LinearLayout chipRow, String keep, android.widget.ScrollView page, int scrollY, boolean enter, int firstRow) {
         if (keep != null && keep.startsWith("cover:")) showCover(keep.substring(6));
@@ -1734,7 +1737,7 @@ public final class Library {
                 }
             });
         }
-        if (enter) Motion.enterRows(box, firstRow);
+        if (enter) Motion.bloomRows(box, 0);   // Glass Bloom: the tabs and the stage or rows bloom in, 60 ms apart
     }
 
     /** After a shoulder-button filter change the first cover (else the chosen chip) takes the focus, so the controller stays in the grid */
@@ -2995,6 +2998,29 @@ public final class Library {
         setRing(ks, at);
         fillFacts(ks.get(at));
         fitHero(sh, HomeViews.SPOTLIGHT);
+        if (bloomStage) bloomSpotlight(ks, at, sh);   // Glass Bloom: the sweep crosses the hero, the facts and the covers pop in
+        bloomStage = false;
+    }
+
+    /**
+     * Glass Bloom's entrance for Spotlight (Kenjiro's pick D): the light sweep crosses the hero's glass, the facts bloom in under it, and the
+     * strip's covers pop in gently one after another from the chosen one (the mockup: 300 ms in, 60 ms apart). The covers' inner tile and mark
+     * pop, never the frame: HomeShelf.place owns the frame's scale, alpha and translation while it glides. The stage itself blooms with the
+     * menu's rows (Motion.bloomRows).
+     */
+    private void bloomSpotlight(List<Cover> ks, int at, HomeShelf sh) {
+        Motion.bloomSweep(hero, heroSweep, 120);
+        if (facts != null) Motion.bloomIn(facts, 180, 0.94f);
+        sh.post(() -> {
+            if (shelf != sh) return;   // rebuilt again before the pop: the new strip has its own entrance, or none
+            int n = 0;
+            for (int i = at; i < ks.size() && n < 8; i++) {
+                FrameLayout frame = ks.get(i).frame;
+                if (frame.getVisibility() != View.VISIBLE || frame.getAlpha() <= 0f) continue;
+                for (int j = 0; j < frame.getChildCount(); j++) Motion.bloomIn(frame.getChildAt(j), 300L + 60L * n, 0.88f);
+                n++;
+            }
+        });
     }
 
     /** The hero's frame: rounded 16 dp, the art clipped to it; the game is named by the strip, so it says nothing to a screen reader */
@@ -3035,7 +3061,7 @@ public final class Library {
         }
         hero.addView(art, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         heroOverlay(k);
-        if (fade) heroFade(art);
+        if (fade) heroBloom(art);
         File banner = GamePictures.banner(a, k.r.id());
         if (!banner.isFile()) { GamePictures.maybeFetchBanner(a, k.r.id()); return; }   // no banner yet: Nlib's, when the switch is on and nothing stands in the way
         new Thread(() -> {
@@ -3057,6 +3083,17 @@ public final class Library {
         }, "peanuts-spotlight-banner").start();
     }
 
+    /**
+     * Another game is the hero: it blooms open (Glass Bloom, Motion.bloomHero) with the light sweep across its glass. A held direction swaps
+     * games faster than a bloom: those fade instead, so the hero never jumps back to 86 % under the player's finger.
+     */
+    private void heroBloom(View art) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - heroBloomAt < 300) { heroFade(art); return; }
+        heroBloomAt = now;
+        Motion.bloomHero(hero, heroSweep);
+    }
+
     /** The hero's art fades in (ENTER; SNAP under reduced motion, as a cover's art does): at once when nothing animates */
     private void heroFade(View v) {
         if (!Motion.fades()) { v.setAlpha(1f); return; }
@@ -3075,7 +3112,8 @@ public final class Library {
         if (hero == null) return;
         if (heroScrim != null && heroScrim.getParent() instanceof ViewGroup) ((ViewGroup) heroScrim.getParent()).removeView(heroScrim);
         if (heroPills != null && heroPills.getParent() instanceof ViewGroup) ((ViewGroup) heroPills.getParent()).removeView(heroPills);
-        heroScrim = null; heroPills = null;
+        if (heroSweep != null && heroSweep.getParent() instanceof ViewGroup) ((ViewGroup) heroSweep.getParent()).removeView(heroSweep);
+        heroScrim = null; heroPills = null; heroSweep = null;
         GradientDrawable scrim = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x2E14082E, 0x00000000, 0x4014082E, 0xCC0D0520});   // SwitchU batch test: a violet veil, top and bottom, so the art melts into Home and the pills read
         scrim.setColors(new int[] {0x2E14082E, 0x00000000, 0x4014082E, 0xCC0D0520}, new float[] {0f, 0.38f, 0.78f, 1f});
         View s = new View(a);
@@ -3103,11 +3141,24 @@ public final class Library {
             pills.addView(p, plp);
             any = true;
         }
-        if (!any) return;   // no status to say: the scrim alone
+        heroSweep = heroSweepView();   // Glass Bloom's light band, over the art and the scrim, under the pills; hidden at rest
+        hero.addView(heroSweep, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (!any) return;   // no status to say: the scrim and the sweep alone
         FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         pp.bottomMargin = PUi.dp(a, 12);
         hero.addView(pills, pp);
         heroPills = pills;
+    }
+
+    /** The Glass Bloom sweep: a soft diagonal band of light (the mockup's 115 degrees, white at 38 % in the middle), hidden until it crosses */
+    private View heroSweepView() {
+        GradientDrawable band = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0x00000000, 0x61FFFFFF, 0x00000000});
+        band.setColors(new int[] {0x00000000, 0x61FFFFFF, 0x00000000}, new float[] {0.3f, 0.5f, 0.7f});
+        View v = new View(a);
+        v.setBackground(band);
+        v.setVisibility(View.INVISIBLE);
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return v;
     }
 
     /** One glass pill over the hero: a check before the state's line, plain text for the play time */

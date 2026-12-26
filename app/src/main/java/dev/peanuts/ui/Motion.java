@@ -159,32 +159,111 @@ final class Motion {
         @Override public void onViewDetachedFromWindow(View v) { v.animate().cancel(); v.removeOnAttachStateChangeListener(this); }
     };
 
+    // ---- Glass Bloom (Kenjiro's pick D, 2026-12-26): the library menu blooms open ----
+
+    /** The mockup's easing and time: cubic-bezier(.34,1.3,.4,1), 650 ms, a tiny overshoot past full size, then it settles. No bounce */
+    static final Interpolator BLOOM = new PathInterpolator(0.34f, 1.3f, 0.4f, 1f);
+    static final int BLOOM_MS = 650, SWEEP_MS = 800;
+
     /**
-     * The rows of box from index first on enter after a rebuild the user caused: each fades in and rises 8 dp (ENTER), STAGGER apart. Only rows inside the
-     * viewport and at most three, decided once in a pre-draw pass after the layout: three bounded layers, whatever the library's size (a fade of the whole
-     * grid would need a layer taller than any texture, or blend every cover every frame).
+     * The library menu enters after a rebuild the user caused (a tab, a filter, Find), and at the splash's reveal: the tabs, the hero's stage or the
+     * grid's rows bloom in from 92 % (BLOOM_MS, BLOOM), 60 ms apart, as the approved mockup. Only pieces inside the viewport and at most six, decided
+     * once in a pre-draw pass after the layout: bounded layers, whatever the library's size (a fade of the whole grid would need a layer taller than
+     * any texture, or blend every cover every frame). Reduced motion: the fade alone, no scale, no stagger. Animators off: nothing.
      */
-    static void enterRows(ViewGroup box, int first) {
-        if (!on() || first >= box.getChildCount()) return;
+    static void bloomRows(ViewGroup box, int first) {
+        if (!enabled || first >= box.getChildCount()) return;
         box.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
                 ViewTreeObserver o = box.getViewTreeObserver();
                 if (o.isAlive()) o.removeOnPreDrawListener(this);
-                float rise = (springs() ? 18 : 8) * box.getResources().getDisplayMetrics().density;
+                if (!box.isAttachedToWindow()) return true;
                 int n = 0;
-                for (int i = first; i < box.getChildCount() && n < MAX_ROWS; i++) {
+                for (int i = first; i < box.getChildCount() && n < 6; i++) {
                     View r = box.getChildAt(i);
-                    if (!r.getGlobalVisibleRect(RECT)) { if (n > 0) break; continue; }
-                    r.setAlpha(0f);
-                    r.setTranslationY(rise);
-                    if (springs()) set(r, ENTER_FROM);
-                    r.addOnAttachStateChangeListener(CANCEL_ON_DETACH);
-                    r.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setStartDelay((long) n * STAGGER).setDuration(time(ENTER)).setInterpolator(ease()).withLayer();
+                    if (r.getVisibility() == View.GONE) continue;   // a hidden bar between the tabs and the stage is not the end of the menu
+                    if (!r.getGlobalVisibleRect(RECT)) { if (n > 0 && r.getHeight() > 0) break; continue; }
+                    bloomIn(r, on() ? 60L * n : 0, 0.92f);
                     n++;
                 }
                 return true;
             }
         });
+    }
+
+    /**
+     * One piece of the menu blooms in: from scale {@code from} and clear to full size and its resting alpha (BLOOM_MS, BLOOM, after delay), the tiny
+     * overshoot in the easing settling it. A cover's inner tile and mark, the facts under the hero. Reduced motion: the fade alone. Animators off:
+     * the end state at once.
+     */
+    static void bloomIn(View v, long delay, float from) {
+        if (v == null) return;
+        v.animate().cancel();
+        float rest = v.getAlpha();   // a piece that rests dimmed, or hidden for its own entrance (a build's check), fades back to there
+        if (!enabled) { v.setAlpha(rest); set(v, 1f); return; }
+        v.setAlpha(0f);
+        v.addOnAttachStateChangeListener(CANCEL_ON_DETACH);
+        if (!on()) {
+            set(v, 1f);
+            v.animate().alpha(rest).setStartDelay(0).setDuration(ENTER).setInterpolator(OUT);
+            return;
+        }
+        set(v, from);
+        v.animate().alpha(rest).scaleX(1f).scaleY(1f).setStartDelay(delay).setDuration(BLOOM_MS).setInterpolator(BLOOM).withLayer();
+    }
+
+    /**
+     * Spotlight's hero blooms when another game is chosen: the frame from 86 % and clear to full size (BLOOM_MS, BLOOM), its pills and scrim with
+     * it, and the light sweep crosses the glass once (SWEEP_MS, the mockup's 115 degree band). Reduced motion: the fade alone, no sweep. Animators
+     * off: the end state at once, the sweep hidden.
+     */
+    static void bloomHero(View hero, View sweep) {
+        if (hero == null) return;
+        hero.animate().cancel();
+        if (!enabled) { hero.setAlpha(1f); set(hero, 1f); sweepOff(sweep); return; }
+        if (!on()) {
+            sweepOff(sweep);
+            set(hero, 1f);
+            hero.setAlpha(0f);
+            hero.addOnAttachStateChangeListener(CANCEL_ON_DETACH);
+            hero.animate().alpha(1f).setStartDelay(0).setDuration(ENTER).setInterpolator(OUT);
+            return;
+        }
+        hero.setAlpha(0f);
+        set(hero, 0.86f);
+        hero.addOnAttachStateChangeListener(CANCEL_ON_DETACH);
+        hero.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(BLOOM_MS).setInterpolator(BLOOM).withLayer();
+        bloomSweep(hero, sweep, 0);
+    }
+
+    /** The light sweep alone, for the menu's entrance (the stage blooms around it): the band crosses the hero's glass once, then hides */
+    static void bloomSweep(View hero, View sweep, long delay) {
+        if (hero == null || sweep == null) return;
+        sweep.animate().cancel();
+        if (!on()) { sweepOff(sweep); return; }
+        hero.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                ViewTreeObserver o = hero.getViewTreeObserver();
+                if (o.isAlive()) o.removeOnPreDrawListener(this);
+                if (!hero.isAttachedToWindow() || hero.getWidth() == 0) { sweepOff(sweep); return true; }
+                float w = hero.getWidth();
+                sweep.setVisibility(View.VISIBLE);
+                sweep.setAlpha(1f);
+                sweep.setTranslationX(-1.2f * w);
+                sweep.addOnAttachStateChangeListener(CANCEL_ON_DETACH);
+                sweep.animate().translationX(1.2f * w).setStartDelay(delay).setDuration(SWEEP_MS).setInterpolator(MORPH)
+                        .withEndAction(() -> sweepOff(sweep));
+                return true;
+            }
+        });
+    }
+
+    /** The sweep at rest: hidden, no translation left on it */
+    private static void sweepOff(View sweep) {
+        if (sweep == null) return;
+        sweep.animate().cancel();
+        sweep.setVisibility(View.INVISIBLE);
+        sweep.setTranslationX(0f);
     }
 
     /**
