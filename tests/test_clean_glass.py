@@ -69,9 +69,6 @@ class CleanGlass(unittest.TestCase):
         self.assertIn('static boolean screenReader(Context c)', haptics,
                       'the accessibility check stands alone, apart from battery saver and heat')
 
-if __name__ == '__main__':
-    unittest.main()
-
 
 class MorphFromGearMockupLook(unittest.TestCase):
     """Kenjiro 2026-12-26: Morph from Gear (choice B) and the mockup's exact look everywhere."""
@@ -109,6 +106,12 @@ class MorphFromGearMockupLook(unittest.TestCase):
         self.assertIn('dp(c, 44), dp(c, 44)', ui, '44 dp icon tile')
         backdrop = (UI / 'Backdrop.java').read_text(encoding='utf-8')
         self.assertIn('0xFF3B2A7A, 0xFF171038, 0xFF0D0A24', backdrop, 'the mockup field gradient')
+        # build 218: an inline comment inside the constructor swallowed its last arguments
+        self.assertIn('0xFF0D0A24}, new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP)));', backdrop,
+                      'the gradient call is whole: no comment inside it')
+        field = (REPO / 'app/src/main/java/dev/peanuts/app/PeanutBackgroundView.java').read_text(encoding='utf-8')
+        self.assertIn('0xFF0D0A24}, new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP);', field,
+                      'the background gradient call is whole too')
         for name in ('pn_parts_dialog.xml', 'pn_dialog_bg.xml'):
             xml = (REPO / 'app/src/main/res/drawable' / name).read_text(encoding='utf-8')
             self.assertIn('android:radius="36dp"', xml, name + ': panel corners')
@@ -124,3 +127,7 @@ class MorphFromGearMockupLook(unittest.TestCase):
         self.assertIn('"EmuFlow is built in and needs no file."', main)
         self.assertIn('Lsfg.choice(this) == FrameGenChoice.LSFG', main,
                       'the DLL status is computed only for LSFG')
+
+
+if __name__ == '__main__':
+    unittest.main()
