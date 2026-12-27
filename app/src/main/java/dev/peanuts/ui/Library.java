@@ -1523,7 +1523,7 @@ public final class Library {
         view = HomeViews.of(PeanutsPrefs.homeView(a));
         // Kenjiro's Switch Classic Glass is the console home: on a console screen (AYN Portal, DeX, TV) the default
         // Spotlight view shows as the Switch menu; choosing another view (or Switch itself) is kept, phone unchanged
-        if (view == HomeViews.SPOTLIGHT && !docked() && widthDp() > heightDp() && widthDp() >= 600) view = HomeViews.SWITCH;
+        if (view == HomeViews.SPOTLIGHT && !PeanutsPrefs.homeViewChosen(a) && !docked() && widthDp() > heightDp() && widthDp() >= 600) view = HomeViews.SWITCH;   // only the untouched default: a Spotlight the player picked stays Spotlight
         switchMenu = view == HomeViews.SWITCH;
         dual = false;   // no second screen any more: the one-screen layout always holds
         split = HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING && !switchMenu;
@@ -4140,7 +4140,7 @@ public final class Library {
 
     /** The View button: the next view; its name shows for a moment under the button (above the dock on a phone) */
     private void nextView(View anchor) {
-        int next = HomeViews.next(HomeViews.of(PeanutsPrefs.homeView(a)));
+        int next = HomeViews.next(view);   // from the view on screen, not the stored word: on a console the stored Spotlight already shows as Switch, so cycling from the word landed on Switch again and the press did nothing
         PeanutsPrefs.homeView(a, HomeViews.KEYS[next]);
         glide();
         HomeDock.toast(frame(), anchor, HomeViews.NAMES[next]);
@@ -4172,7 +4172,7 @@ public final class Library {
      * after: once a view was chosen (Settings writes its row again)
      */
     static void chooseView(Activity a, Runnable after) {
-        int cur = HomeViews.of(PeanutsPrefs.homeView(a));
+        int cur = current != null && current.a == a ? current.view : HomeViews.of(PeanutsPrefs.homeView(a));   // tick what is on screen: on a console the stored Spotlight shows as Switch
         Sheet.Body wrap = new Sheet.Body(a);
         android.widget.RadioGroup g = new android.widget.RadioGroup(a);
         for (int i = 0; i < HomeViews.COUNT; i++) {
@@ -4188,14 +4188,23 @@ public final class Library {
         }
         wrap.group(g);
         AlertDialog[] dlg = new AlertDialog[1];
-        g.setOnCheckedChangeListener((x, id) -> {
-            View v = g.findViewById(id);
-            if (v == null) return;
+        boolean[] handled = {false};
+        java.util.function.Consumer<View> pick = v -> {
+            if (handled[0]) return;
+            handled[0] = true;
             Haptics.play(v, Haptics.Word.CLICK);
             PeanutsPrefs.homeView(a, HomeViews.KEYS[(Integer) v.getTag()]);
             if (after != null) after.run();
             if (dlg[0] != null) v.postDelayed(dlg[0]::dismiss, 160);
+        };
+        g.setOnCheckedChangeListener((x, id) -> {
+            View v = g.findViewById(id);
+            if (v != null) pick.accept(v);
         });
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View rb = g.getChildAt(i);
+            rb.setOnClickListener(v -> { if ((Integer) v.getTag() == cur) pick.accept(v); });   // pressing the ticked view (Switch on a console) still answers: it is kept as the player's own choice and the sheet closes
+        }
         dlg[0] = PUi.sheet(a, "Home view", wrap).setNegativeButton("Cancel", null).show();
     }
 

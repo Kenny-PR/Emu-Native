@@ -359,7 +359,9 @@ public final class PeanutsPrefs {
     public static void librarySortGrouped(Context c, boolean on) { of(c).edit().putBoolean("library_sort_grouped", on).apply(); }
     /** Home's view (the View button, Settings › App › Look › Home view): "spotlight" (default), "grid", "row", "compact", "carousel" or "covers" (dev.peanuts.ui.HomeViews) */
     public static String homeView(Context c) { homeViewMigrate(c); return of(c).getString("home_view", "spotlight"); }
-    public static void homeView(Context c, String key) { of(c).edit().putString("home_view", key).apply(); }
+    public static void homeView(Context c, String key) { of(c).edit().putString("home_view", key).putBoolean("home_view_chosen", true).apply(); }
+    /** True once the player has picked a home view themselves (View button, choose sheet, Settings): an explicit Spotlight then stays Spotlight even on a console screen */
+    public static boolean homeViewChosen(Context c) { return of(c).getBoolean("home_view_chosen", false); }
     /** Once, for the Spotlight-first Home: a stored view from before becomes Spotlight the first time the Home view is read after this build, and the
      *  flag keeps it from running again, so a later choice of another view always sticks */
     private static void homeViewMigrate(Context c) {

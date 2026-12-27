@@ -418,8 +418,14 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('SWITCH = 6, COUNT = 7', views, 'Switch is a home view of its own')
         self.assertIn('"spotlight", "switch"', views)
         self.assertIn('"Spotlight", "Switch"', views)
-        self.assertIn('if (view == HomeViews.SPOTLIGHT && !docked() && widthDp() > heightDp() && widthDp() >= 600) view = HomeViews.SWITCH;',
-                      lib, 'console screens default to the Switch menu, phone unchanged')
+        self.assertIn('if (view == HomeViews.SPOTLIGHT && !PeanutsPrefs.homeViewChosen(a) && !docked() && widthDp() > heightDp() && widthDp() >= 600) view = HomeViews.SWITCH;',
+                      lib, 'console screens default to the Switch menu only while untouched, phone unchanged')
+        self.assertIn('int next = HomeViews.next(view);', lib,
+                      'View cycles from the view on screen: from the stored Spotlight it landed on Switch again and pressing did nothing')
+        self.assertIn('current.view : HomeViews.of(PeanutsPrefs.homeView(a))', lib,
+                      'the choose sheet ticks the view on screen, Switch on a console')
+        self.assertIn('if ((Integer) v.getTag() == cur) pick.accept(v);', lib,
+                      'pressing the ticked Switch view still answers and closes the sheet')
         self.assertIn('else if (view == HomeViews.SWITCH) switchClassic(show);', lib)
         sw = lib[lib.index('private void switchClassic(List<Row> show) {'):lib.index('// ---- Spotlight:')]
         self.assertIn('0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE', sw, 'mockup light frost gradient')
