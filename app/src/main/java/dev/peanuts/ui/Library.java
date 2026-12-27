@@ -2365,7 +2365,7 @@ public final class Library {
             // bounds, so only the right and bottom of the ring showed and the cover read as behind
             // something (build 238). Here the canvas is the parent's (no ancestor clips in Switch),
             // so the whole ring shows round the cover, on the same line the gliding ring takes.
-            if (switchOut < 0 || tile == null || !isActivated() || isFocused()) return;
+            if (switchOut < 0 || tile == null || !isActivated() || isFocused() || isInTouchMode()) return;   // touch selection: grown tile + title/pills say chosen, no blue ring (Kenjiro, build 242); controller focus ring is FocusGlide's, whole outside the tile
             chosenPaint.setStyle(Paint.Style.STROKE);
             chosenPaint.setStrokeWidth(switchStroke);
             chosenPaint.setColor(SWITCH_SKY);
@@ -2390,7 +2390,7 @@ public final class Library {
         SwitchCover(Bitmap bm, float radius, float inset) { this.bm = bm; this.radius = radius; this.inset = inset; }
         @Override public void draw(Canvas c) {
             Rect b = getBounds(); if (b.isEmpty()) return;
-            paint.setColor(0xFFFFFFFF);
+            paint.setColor(0xE6EEF2FF);   // frost-toned backing, not a thick white frame round the picture (build 242)
             c.drawRoundRect(b.left, b.top, b.right, b.bottom, radius, radius, paint);
             float w = b.width() - inset * 2, h = b.height() - inset * 2;
             float k = Math.min(w / bm.getWidth(), h / bm.getHeight());   // fit inside: the whole picture, its own shape
@@ -2465,11 +2465,11 @@ public final class Library {
             float capY = b.top + (b.height() - capH) / 2f;
             c.drawRoundRect(bodyR + stroke * 0.6f, capY, b.right - stroke * 0.4f, capY + capH, capW * 0.45f, capW * 0.45f, paint);
             // the fill, matching the level, inside the outline
-            float in = stroke * 1.7f;
+            float in = stroke * 1.45f;   // tight track: the fill reads at its true proportion (70 % read low behind a thick inset, build 242)
             float fw = Math.max(0f, (bodyR - b.left - in * 2) * Math.min(100, Math.max(0, pct)) / 100f);
             if (fw > 0) {
                 paint.setColor(charging ? 0xFF16A34A : ink);
-                float fr = Math.max(0f, rad - in);
+                float fr = Math.min(Math.max(0f, rad - in), stroke * 1.6f);   // near-square fill end: its edge is the level, plainly
                 c.drawRoundRect(b.left + in, b.top + in, b.left + in + Math.max(fw, fr * 2), b.bottom - in, fr, fr, paint);
             }
             // the outline over the fill's edge
@@ -3279,7 +3279,7 @@ public final class Library {
     private void switchCoverArt(TextView tile, Bitmap b) {
         if (!switchMenu || b == null) return;
         for (Cover k : home.covers) if (k.tile == tile) {
-            tile.setBackground(new SwitchCover(b, sd(24), sd(4)));
+            tile.setBackground(new SwitchCover(b, sd(24), sd(1.5f)));
             tile.setClipToOutline(false);
             tile.setTextColor(Color.TRANSPARENT);
             return;
@@ -3308,7 +3308,7 @@ public final class Library {
         // the status row: avatar and name at the left, clock, Wi-Fi and battery at the right
         LinearLayout status = PUi.row(a);
         status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setPadding(sd(30), sd(2), sd(30), 0);   // the status row near the top edge, 30 sides, scaled
+        status.setPadding(sd(30), 0, sd(30), 0);   // the status row near the top edge, 30 sides, scaled
         FrameLayout avatar = new FrameLayout(a);
         GradientDrawable disc = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF38BDF8, 0xFF6366F1, 0xFFA855F7});
         disc.setShape(GradientDrawable.OVAL);
@@ -3370,11 +3370,11 @@ public final class Library {
         sel.addView(home.title, ttl);
         home.pills = PUi.row(a);
         LinearLayout.LayoutParams pl = PUi.fill();
-        pl.topMargin = sd(5);
+        pl.topMargin = sd(2);
         sel.addView(home.pills, pl);
         sel.setPadding(sd(44), 0, sd(44), 0);   // the mockup main column: 44 dp sides
         LinearLayout.LayoutParams sell = PUi.fill();
-        sell.topMargin = sd(3);   // a tight rhythm: the elements are large, the gaps between them are not
+        sell.topMargin = 0;   // a tight rhythm: the elements are large, the gaps between them are not
         panel.addView(sel, sell);
 
         // one row of big square tiles: the chosen one grows 1.09, lifts 12 dp, sky ring, as the mockup
@@ -3386,7 +3386,8 @@ public final class Library {
         home.tiles = tilesRow;
         tilesRow.setGravity(Gravity.BOTTOM);
         tilesRow.setClipChildren(false);
-        tilesRow.setPadding(sd(44) - PUi.dp(a, 4), sd(30) - PUi.dp(a, 4), sd(44) - PUi.dp(a, 4), sd(2));   // cover edges at main's 44, tile tops 30 under the pills: lift 12, growth 5 and the ring's outer edge 6.5 take 23.5 of it, the ring whole inside the row and clear of the pills
+        tilesRow.setClipToPadding(false);
+        tilesRow.setPadding(sd(44) - PUi.dp(a, 4), sd(38) - PUi.dp(a, 4), sd(44) - PUi.dp(a, 4), 0);   // cover edges at main's 44, tile tops 38 under the pills: lift 12, growth 5 and the ring's outer edge 6.5 take 23.5, the rest is headroom so the grown tile and its check are never flat-cut at the row boundary (build 242: Stray top and check clipped at one line)
         for (Row r : show) {
             Cover k = cover(r, tileDp, 4, true);
             ks.add(k);
@@ -3404,6 +3405,8 @@ public final class Library {
             // frame's bounds and only its right and bottom showed (build 238). No foreground, no
             // ripple mask, no elevation, no layer cut at the bounds: nothing over or through the cover.
             f.setForeground(null);
+            f.setClipChildren(false);   // the grown tile and its check draw whole past the frame top, never flat-cut (build 242)
+            f.setClipToPadding(false);
             f.forceHasOverlappingRendering(false);
             k.tile.forceHasOverlappingRendering(false);
             f.setDefaultFocusHighlightEnabled(false);   // Android's own square highlight never over the tile
@@ -3418,7 +3421,7 @@ public final class Library {
             // chosen or not, so selecting never changes the picture's crop.
             Bitmap art = icons.get(r.id());
             if (art != null) {
-                k.tile.setBackground(new SwitchCover(art, sd(24), sd(4)));
+                k.tile.setBackground(new SwitchCover(art, sd(24), sd(1.5f)));
                 k.tile.setClipToOutline(false);
                 k.tile.setTextColor(Color.TRANSPARENT);
             }
@@ -3491,6 +3494,7 @@ public final class Library {
         home.icons = icons;
         icons.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
         icons.setClipChildren(false);
+        icons.setClipToPadding(false);
         icons.setPadding(0, sd(18), 0, 0);   // room for the focused disc's lift, growth and outside ring, whole inside the row, never cut
         String[][] acts = {{"search", "Find"}, {"add", "Add game"}, {"kit", "Build kits"},
                 {"controller", "Controllers"}, {"settings", "Settings"}, {"sleep", "Sleep"}};
@@ -3509,6 +3513,7 @@ public final class Library {
             icon.setOrientation(LinearLayout.VERTICAL);
             icon.setGravity(Gravity.CENTER_HORIZONTAL);
             icon.setClipChildren(false);
+            icon.setClipToPadding(false);
             icon.setId(View.generateViewId());
             icon.setFocusable(true);
             icon.setClickable(true);
@@ -3646,7 +3651,8 @@ public final class Library {
             f.setActivated(on);
             float scale = on ? 1.09f : 1f, lift = on ? -sd(12) : 0f;   // grow 1.09, lift 12 stage px, scaled
             f.setAlpha(1f);
-            if (animate && Motion.on()) f.animate().scaleX(scale).scaleY(scale).translationY(lift).setDuration(450).setInterpolator(Motion.OUT).start();
+            if (animate && Motion.on()) f.animate().cancel();
+            if (animate && Motion.on()) f.animate().alpha(1f).scaleX(scale).scaleY(scale).translationY(lift).setStartDelay(0).setDuration(450).setInterpolator(Motion.OUT).start();   // a choice cancels the entrance fall: its delay/endY must not hold the lift down or cut the grown top (build 242)
             else { f.animate().cancel(); f.setScaleX(scale); f.setScaleY(scale); f.setTranslationY(lift); }
         }
         if (home.tiles != null) { home.tiles.top = at; home.tiles.invalidate(); }   // drawn last over its neighbours, never moved to the row's end (SwitchRow)
