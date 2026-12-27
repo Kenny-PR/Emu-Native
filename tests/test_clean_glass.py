@@ -474,6 +474,18 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('KitsPage.open(a, false)', sw, 'Build kits icon opens the kits page')
         self.assertIn('ScreensOff.show(a)', sw, 'Sleep icon turns the screens off')
         self.assertNotIn('Nintendo', sw, 'Switch-style only, no copied branding')
+        # Portal, build 233: the chosen tile's icon read cut and a round icon's focus was a square.
+        # The glide ring offsets by the frame's unscaled place, so focusRect must carry the frame's
+        # own 1.09 growth and -12 dp lift, or the ring sits inside the grown tile, across its icon.
+        self.assertIn('float fx = getScaleX(), fy = getScaleY();', lib, 'focus rect carries the frame growth')
+        self.assertIn('out.set(x, y, x + tile.getWidth() * sx * fx, y + tile.getHeight() * sy * fy);', lib,
+                      'the ring wraps the grown tile whole, never cuts its icon')
+        self.assertIn('class SwitchIcon extends LinearLayout implements FocusGlide.Part', lib,
+                      'a round icon says where its disc is')
+        self.assertIn('icon.disc = discF;', sw, 'the ring goes round the disc alone, a circle')
+        self.assertIn('disc.getWidth() * getScaleX() / 2f', lib, 'the disc ring radius is half the disc: round, not square')
+        self.assertEqual(sw.count('setDefaultFocusHighlightEnabled(false)'), 2,
+                         "Android's square focus highlight off on tiles and round icons")
 
 
 if __name__ == '__main__':

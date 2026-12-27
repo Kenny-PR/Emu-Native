@@ -2345,10 +2345,35 @@ public final class Library {
             float sx = tile.getScaleX(), sy = tile.getScaleY();
             float x = tile.getLeft() + tile.getTranslationX() + tile.getPivotX() * (1f - sx);
             float y = tile.getTop() + tile.getTranslationY() + tile.getPivotY() * (1f - sy);
-            out.set(x, y, x + tile.getWidth() * sx, y + tile.getHeight() * sy);
+            // the frame's own growth and lift too (Switch's chosen tile: 1.09 and -12 dp): FocusGlide offsets
+            // this rect by the frame's unscaled place in the window, so without them the ring sat inside the
+            // grown tile and cut across its icon
+            float fx = getScaleX(), fy = getScaleY();
+            x = getPivotX() + (x - getPivotX()) * fx + getTranslationX();
+            y = getPivotY() + (y - getPivotY()) * fy + getTranslationY();
+            out.set(x, y, x + tile.getWidth() * sx * fx, y + tile.getHeight() * sy * fy);
             return true;
         }
-        @Override public float focusRadius() { return ThemeParts.radius(getContext(), ThemeParts.Part.COVER, PUi.dp(getContext(), 16)); }
+        @Override public float focusRadius() { return ThemeParts.radius(getContext(), ThemeParts.Part.COVER, PUi.dp(getContext(), 16)) * getScaleX(); }
+    }
+
+    /**
+     * One Switch round icon (disc over its label): the focus ring goes round the disc alone, a circle. Round the
+     * whole cell it was a rounded square over a round icon, which is what Kenjiro saw on the Portal.
+     */
+    private static final class SwitchIcon extends LinearLayout implements FocusGlide.Part {
+        View disc;
+        SwitchIcon(Context c) { super(c); }
+        @Override public boolean focusRect(android.graphics.RectF out) {
+            if (disc == null || disc.getWidth() == 0) return false;
+            // the cell's own growth and lift (focused: 1.1 and -6 dp), as CoverFrame: FocusGlide offsets by the unscaled place
+            float fx = getScaleX(), fy = getScaleY();
+            float x = getPivotX() + (disc.getLeft() - getPivotX()) * fx + getTranslationX();
+            float y = getPivotY() + (disc.getTop() - getPivotY()) * fy + getTranslationY();
+            out.set(x, y, x + disc.getWidth() * fx, y + disc.getHeight() * fy);
+            return true;
+        }
+        @Override public float focusRadius() { return disc == null ? 0f : disc.getWidth() * getScaleX() / 2f; }
     }
 
     /** One game's cover: its tile at a size with its mark, its state in words, and what a tap, a long press and Y do */
@@ -3071,12 +3096,18 @@ public final class Library {
             f.setHapticFeedbackEnabled(Haptics.enabled());
             f.setContentDescription(placed(k));
             StateListDrawable ring = new StateListDrawable();
-            ring.addState(new int[] {android.R.attr.state_focused}, PUi.round(Color.TRANSPARENT, PUi.dp(a, 24), SWITCH_SKY, PUi.dp(a, 3)));
+            // one ring only: a gliding theme's ring follows the grown tile (CoverFrame.focusRect); the frame's own
+            // focused ring on top of it read as a second line cutting the icon. Activated (chosen by touch) keeps it
+            if (!ThemeParts.glides(a))
+                ring.addState(new int[] {android.R.attr.state_focused}, PUi.round(Color.TRANSPARENT, PUi.dp(a, 24), SWITCH_SKY, PUi.dp(a, 3)));
+            else
+                ring.addState(new int[] {android.R.attr.state_focused}, new ColorDrawable(Color.TRANSPARENT));
             ring.addState(new int[] {android.R.attr.state_activated}, PUi.round(Color.TRANSPARENT, PUi.dp(a, 24), SWITCH_SKY, PUi.dp(a, 3)));
             ring.addState(new int[0], new ColorDrawable(Color.TRANSPARENT));
             RippleDrawable ripple = new RippleDrawable(ColorStateList.valueOf(0x2238BDF8), null,
                     new InsetDrawable(PUi.round(Color.BLACK, PUi.dp(a, 24), 0, 0), PUi.dp(a, 4)));
             f.setForeground(new LayerDrawable(new Drawable[] {ripple, ring}));
+            f.setDefaultFocusHighlightEnabled(false);   // Android's own square highlight never over the tile
             f.setElevation(PUi.dp(a, 6));
             int i = ks.size() - 1;
             bind(f, k, k.tile);
@@ -3152,12 +3183,13 @@ public final class Library {
                 },
                 () -> ScreensOff.show(a)};
         for (int i = 0; i < acts.length; i++) {
-            LinearLayout icon = new LinearLayout(a);
+            SwitchIcon icon = new SwitchIcon(a);
             icon.setOrientation(LinearLayout.VERTICAL);
             icon.setGravity(Gravity.CENTER_HORIZONTAL);
             icon.setClipChildren(false);
             icon.setFocusable(true);
             icon.setClickable(true);
+            icon.setDefaultFocusHighlightEnabled(false);   // Android's square highlight over a round disc: the square Kenjiro saw
             icon.setContentDescription(acts[i][1]);
             FrameLayout discF = new FrameLayout(a);
             discF.setBackground(PUi.round(0xD9FFFFFF, PUi.dp(a, 999), 0x1A17203A, Math.max(1, PUi.dp(a, 1))));
@@ -3169,6 +3201,7 @@ public final class Library {
             glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             discF.addView(glyph, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             int discDp = heightDp() >= 500 ? 56 : 50;   // 56 dp discs as the mockup; shorter screens keep icons and hints inside
+            icon.disc = discF;   // the focus ring's circle (SwitchIcon.focusRect)
             icon.addView(discF, new LinearLayout.LayoutParams(PUi.dp(a, discDp), PUi.dp(a, discDp)));
             TextView label = switchText(acts[i][1], 11.5f, SWITCH_SUB, 750);
             label.setSingleLine(true);
