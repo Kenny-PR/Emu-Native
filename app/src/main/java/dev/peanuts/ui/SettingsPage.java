@@ -41,7 +41,12 @@ public final class SettingsPage {
     private static View explained;
     private SettingsPage() {}
 
-    static final int WIDE_DP = 600, SIDEBAR_DP = 196, PAGE_DP = 1180;   // PAGE_DP: MainActivity.build's Ui.page width for Settings (1180: the mockup panel uses a DeX window, not half of it)
+    static final int WIDE_DP = 600, SIDEBAR_DP = 196, SIDEBAR_CONSOLE_DP = 168, PAGE_DP = 1180;   // PAGE_DP: MainActivity.build's Ui.page width for Settings (1180: the mockup panel uses a DeX window, not half of it)
+
+    /** The sidebar's width: narrower on a console handheld (AYN Portal, about 730 dp wide), where 196 dp starved the right column and its text cut at the edge; DeX and wide windows keep 196 */
+    static int sidebarDp(android.content.Context c) {
+        return c.getResources().getConfiguration().screenWidthDp < 900 ? SIDEBAR_CONSOLE_DP : SIDEBAR_DP;
+    }
 
     private static String current = "library";   // the section that shows
     private static Activity owner;
@@ -101,6 +106,8 @@ public final class SettingsPage {
         for (SettingsSections.Section s : SettingsSections.ALL)
             pages.put(s.key, column(a, s, placed.getOrDefault(s.key, new HashMap<>()), loose.getOrDefault(s.key, new ArrayList<>())));
         entries.clear();
+        if (wide && a.getResources().getConfiguration().screenWidthDp < 900)
+            content.setPadding(PUi.dp(a, 14), PUi.dp(a, 18), PUi.dp(a, 14), PUi.dp(a, 18));   // console: the right column keeps its text inside the screen
         if (wide) sidebar(a, content);
         if (SettingsSections.section(current) == null) current = "library";
         hubPage = wide ? null : hub(a);
@@ -152,7 +159,7 @@ public final class SettingsPage {
     /** About how wide a section's page is, in dp: the page's width (Ui.page's, at most PAGE_DP) less its gutters, less the sidebar where there is one */
     static int paneDp(android.content.Context c) {
         int w = Math.min(c.getResources().getConfiguration().screenWidthDp, PAGE_DP) - 40;
-        return wide ? w - SIDEBAR_DP - 18 : w;
+        return wide ? w - sidebarDp(c) - 14 : w;
     }
 
     /**
@@ -541,7 +548,11 @@ public final class SettingsPage {
         LinearLayout col = (LinearLayout) r.getChildAt(1);
         col.setPadding(PUi.dp(c, 12), 0, PUi.dp(c, 8), 0);
         ((TextView) col.getChildAt(0)).setTextSize(15);
-        if (col.getChildCount() > 1 && col.getChildAt(1) instanceof TextView) ((TextView) col.getChildAt(1)).setMaxLines(8);   // its value whole, as upstream's (PUi cuts at two lines)
+        if (col.getChildCount() > 1 && col.getChildAt(1) instanceof TextView) {
+            TextView val = (TextView) col.getChildAt(1);
+            val.setMaxLines(8);   // its value whole, as upstream's (PUi cuts at two lines)
+            val.setEllipsize(android.text.TextUtils.TruncateAt.END);   // console: a long value wraps or ends cleanly, never cut at the screen edge
+        }
     }
 
     /** A section's icon on this device (Screens: one screen or two) */
@@ -780,13 +791,16 @@ public final class SettingsPage {
         View scrim = at + 1 < frame.getChildCount() ? frame.getChildAt(at + 1) : null;   // Ui.page's scrim under the status bar, above both
         ScrollView side = new Side(a);
         side.setClipToPadding(false);
+        side.setClipChildren(false);   // the selected entry's shadow and ring are never cut at the sidebar's edge
         side.setVerticalScrollBarEnabled(false);
         side.setFillViewport(true);
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setBackground(PUi.glassPanel(a));   // wide: the sidebar is part of the same mockup panel
-        col.setPadding(PUi.dp(a, 18), PUi.dp(a, 22), PUi.dp(a, 18), PUi.dp(a, 22));
+        boolean console = a.getResources().getConfiguration().screenWidthDp < 900;
+        col.setPadding(PUi.dp(a, console ? 14 : 18), PUi.dp(a, 22), PUi.dp(a, console ? 14 : 18), PUi.dp(a, 22));
         col.setClipToOutline(true);
+        col.setClipChildren(false);
         LinearLayout h = PUi.row(a);
         h.setMinimumHeight(PUi.dp(a, 48));
         h.addView(PUi.back(a, v -> back(a)));
@@ -797,6 +811,8 @@ public final class SettingsPage {
         col.addView(h);
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
+        card.setClipChildren(false);
+        card.setClipToPadding(false);
         for (SettingsSections.Section s : SettingsSections.ALL) {
             View e = entry(a, s, v -> picked(v, s.key));
             entries.add(e);
@@ -804,14 +820,14 @@ public final class SettingsPage {
         }
         PUi.add(col, card, 16, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         side.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(PUi.dp(a, SIDEBAR_DP), ViewGroup.LayoutParams.MATCH_PARENT);
+        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(PUi.dp(a, sidebarDp(a)), ViewGroup.LayoutParams.MATCH_PARENT);
         frame.addView(side, at + 1, sp);
         scroll.setOnApplyWindowInsetsListener((v, in) -> {   // Ui.page's gutter and width, the sidebar in its left part
             Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             int w = a.getResources().getDisplayMetrics().widthPixels;
-            int gutter = PUi.dp(a, a.getResources().getConfiguration().screenWidthDp < 360 ? 16 : 20);
+            int gutter = PUi.dp(a, a.getResources().getConfiguration().screenWidthDp < 360 ? 16 : a.getResources().getConfiguration().screenWidthDp < 900 ? 14 : 20);   // console: a slimmer gutter, the right column fits whole
             int edge = Math.max(gutter, (w - i.left - i.right - PUi.dp(a, PAGE_DP)) / 2);
-            v.setPadding(edge + i.left + PUi.dp(a, SIDEBAR_DP + 18), i.top + PUi.dp(a, 8), edge + i.right, i.bottom + PUi.dp(a, 24));
+            v.setPadding(edge + i.left + PUi.dp(a, sidebarDp(a) + 14), i.top + PUi.dp(a, 8), edge + i.right, i.bottom + PUi.dp(a, 24));
             side.setPadding(0, i.top + PUi.dp(a, 8), 0, i.bottom + PUi.dp(a, 24));
             if (sp.leftMargin != edge + i.left) { sp.leftMargin = edge + i.left; side.setLayoutParams(sp); }
             if (scrim != null && scrim.getLayoutParams() != null && scrim.getLayoutParams().height != i.top) { scrim.getLayoutParams().height = i.top; scrim.requestLayout(); }

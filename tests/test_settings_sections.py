@@ -170,6 +170,16 @@ class Wiring(unittest.TestCase):
         self.assertIn('edge + i.right, i.bottom + PUi.dp(a, 24));', side, "the page's bottom gutter")
         self.assertIn('side.setPadding(0, i.top + PUi.dp(a, 8), 0, i.bottom + PUi.dp(a, 24));', side, 'the sidebar keeps the same')
 
+    def test_console_sidebar_narrower_right_column_fits(self):
+        """Console handheld (AYN Portal, about 730 dp): the sidebar narrows to 168 dp, gutter and gap slim to 14, panel padding tightens,
+        so the right column's text fits whole instead of cutting at the edge; the selected entry's shadow is not clipped. DeX keeps 196."""
+        page = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
+        self.assertIn('SIDEBAR_CONSOLE_DP = 168', page)
+        self.assertIn('screenWidthDp < 900 ? SIDEBAR_CONSOLE_DP : SIDEBAR_DP', page)
+        self.assertIn('PUi.dp(a, sidebarDp(a) + 14)', page)
+        self.assertIn('side.setClipChildren(false);', page)
+        self.assertIn('content.setPadding(PUi.dp(a, 14), PUi.dp(a, 18), PUi.dp(a, 14), PUi.dp(a, 18));', page)
+
     def test_tablet_back_from_advanced_keeps_the_section(self):
         # On a tablet, Advanced replaced Settings' column, and Back from Advanced landed on the tiles
         # (#315's review). The tiles come back only by Back from a section's page (showHub) and when Home is built (homeBuilt)
