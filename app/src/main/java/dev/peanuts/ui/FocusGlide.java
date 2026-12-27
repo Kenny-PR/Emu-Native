@@ -3,6 +3,7 @@ package dev.peanuts.ui;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.ColorFilter;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
@@ -28,11 +29,23 @@ import java.lang.ref.WeakReference;
  */
 public final class FocusGlide extends Drawable {
 
-    /** A focusable view whose focus shows round a part of it, not round the whole view (in the view's own coordinates; false: round the whole view) */
+    /**
+     * A focusable view whose focus shows round a part of it, not round the whole view. The rect is in the
+     * view's own untransformed coordinates (a child's drawn place inside it, with the child's own scale and
+     * translation, but NOT the view's): FocusGlide applies the view's and every parent's transform exactly
+     * once. Adding the view's lift here as well double-counted it (getLocationInWindow already carries it),
+     * which put the ring a whole lift above the chosen Switch tile and its round icons on the Portal.
+     */
     public interface Part {
         boolean focusRect(RectF out);
         /** The corner radius of that part, in pixels */
         float focusRadius();
+        /** How far outside the part the ring sits, in pixels (the covers' 4 dp; the Switch mockup's 3 stage px, scaled) */
+        default float focusOut() { return -1f; }
+        /** A clean outline colour of its own (the Switch sky), or 0 for the theme's glass ring */
+        default int focusColor() { return 0; }
+        /** The clean outline's stroke, in pixels */
+        default float focusStroke() { return 0f; }
     }
 
     private static final java.util.Map<View, FocusGlide> RINGS = new java.util.WeakHashMap<>();
@@ -149,15 +162,41 @@ public final class FocusGlide extends Drawable {
         invalidateSelf();
     }
 
-    /** v's place in the root, as drawn (its scale and translation), 4 dp outside it; or its Part's */
+    private final Matrix matrix = new Matrix(), step = new Matrix();
+    private final float[] pts = new float[8];
+
+    /**
+     * v's place in the root, as drawn, the ring's gap outside it; or its Part's. The rect starts in v's own
+     * coordinates and each ancestor's transform is composed exactly once, the way drawing does it: the
+     * view's matrix (scale about its pivot, translation), its place in its parent, the parent's scroll,
+     * then the parent's matrix, and so on to the root. getLocationInWindow cannot be combined with a
+     * hand-added lift or growth: it already carries the translation and the pivot's displacement, so the
+     * ring landed a whole lift above the control it belonged to (the blank band over the chosen tile).
+     */
     private boolean rect(View v, RectF out) {
         if (v.getWidth() == 0) return false;
-        v.getLocationInWindow(a);
-        root.getLocationInWindow(b);
-        float x = a[0] - b[0], y = a[1] - b[1];
-        if (v instanceof Part && ((Part) v).focusRect(out)) out.offset(x, y);
-        else out.set(x, y, x + v.getWidth() * v.getScaleX(), y + v.getHeight() * v.getScaleY());
-        out.inset(-this.out, -this.out);
+        if (!(v instanceof Part && ((Part) v).focusRect(out))) out.set(0, 0, v.getWidth(), v.getHeight());
+        matrix.reset();
+        View cur = v;
+        while (cur != null && cur != root) {
+            step.set(cur.getMatrix());
+            step.postTranslate(cur.getLeft(), cur.getTop());
+            matrix.postConcat(step);
+            android.view.ViewParent parent = cur.getParent();
+            if (!(parent instanceof View)) break;
+            View p = (View) parent;
+            if (p.getScrollX() != 0 || p.getScrollY() != 0) matrix.postTranslate(-p.getScrollX(), -p.getScrollY());
+            cur = p;
+        }
+        pts[0] = out.left; pts[1] = out.top; pts[2] = out.right; pts[3] = out.top;
+        pts[4] = out.right; pts[5] = out.bottom; pts[6] = out.left; pts[7] = out.bottom;
+        matrix.mapPoints(pts);
+        float l = Math.min(Math.min(pts[0], pts[2]), Math.min(pts[4], pts[6]));
+        float t = Math.min(Math.min(pts[1], pts[3]), Math.min(pts[5], pts[7]));
+        float r = Math.max(Math.max(pts[0], pts[2]), Math.max(pts[4], pts[6]));
+        float bo = Math.max(Math.max(pts[1], pts[3]), Math.max(pts[5], pts[7]));
+        float gap = v instanceof Part && ((Part) v).focusOut() >= 0 ? ((Part) v).focusOut() : this.out;
+        out.set(l - gap, t - gap, r + gap, bo + gap);
         return true;
     }
 
@@ -173,10 +212,16 @@ public final class FocusGlide extends Drawable {
             else if (d instanceof Glass.Shape) r = ((Glass.Shape) d).rad;
         }
         if (r < 0) r = ThemeParts.radius(v.getContext(), ThemeParts.Part.CARD, PUi.dp(v.getContext(), 16));
-        return Math.min(r, Math.min(v.getWidth(), v.getHeight()) / 2f) + out;
+        float gap = v instanceof Part && ((Part) v).focusOut() >= 0 ? ((Part) v).focusOut() : out;
+        return Math.min(r, Math.min(v.getWidth(), v.getHeight()) / 2f) + gap;
     }
 
-    @Override public void draw(Canvas c) { paint.draw(c, cur, radius, alpha); }
+    @Override public void draw(Canvas c) {
+        View v = target.get();
+        if (v instanceof Part && ((Part) v).focusColor() != 0)
+            paint.drawClean(c, cur, radius, alpha, ((Part) v).focusColor(), ((Part) v).focusStroke());
+        else paint.draw(c, cur, radius, alpha);
+    }
 
     @Override public void setAlpha(int a) {}
     @Override public void setColorFilter(ColorFilter cf) {}

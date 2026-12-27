@@ -194,10 +194,12 @@ public final class KitsPage extends Activity {
             col.setOrientation(LinearLayout.VERTICAL);
             col.setPadding(PUi.dp(c, 10), 0, 0, 0);
             name = PUi.text(c, title, 14, R.color.pn_text, 700);
-            name.setSingleLine(true);
+            if (PUi.console(c)) name.setTextColor(PUi.CONSOLE_INK);
+            name.setMaxLines(2);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             line = PUi.text(c, "", 12, R.color.pn_text_2, 400);
-            line.setSingleLine(true);
+            if (PUi.console(c)) line.setTextColor(PUi.CONSOLE_SUB);
+            line.setMaxLines(2);   // four across a 640 dp console: one line cut ".pnk or older .zip"
             line.setEllipsize(android.text.TextUtils.TruncateAt.END);
             col.addView(name);
             col.addView(line);

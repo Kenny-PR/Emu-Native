@@ -42,6 +42,30 @@ public final class HomeViewsJvmTest {
         check("narrow landscape keeps views", HomeViews.switchOnly(540, 360), false);
         check("square keeps views", HomeViews.switchOnly(700, 700), false);
 
+        // the Switch stage (960x540 mockup px) scaled whole to the screen, never its numbers as dp:
+        // at 730x411 the unscaled menu overflowed the height and spread the icons across the whole width
+        check("Portal stage scale", Math.round(HomeViews.switchScale(730, 411) * 1000), 760);
+        check("Portal 640 stage scale", Math.round(HomeViews.switchScale(640, 360) * 1000), 667);
+        check("stage itself 1:1", Math.round(HomeViews.switchScale(960, 540) * 1000), 1000);
+        check("bigger console caps at the stage", Math.round(HomeViews.switchScale(1280, 720) * 1000), 1000);
+        check("phone upright scales to its width", Math.round(HomeViews.switchScale(411, 891) * 1000), 642);
+        for (int[] g : new int[][] {{730, 411}, {640, 360}, {960, 540}}) {
+            float sc = HomeViews.switchScale(g[0], g[1]);
+            // bounds in dp, from the mockup measures Library draws with (stage px x scale)
+            check(g[0] + " tile", Math.round(112 * sc), g[0] == 730 ? 85 : g[0] == 640 ? 75 : 112);
+            check(g[0] + " disc", Math.round(56 * sc), g[0] == 730 ? 43 : g[0] == 640 ? 37 : 56);
+            check(g[0] + " title sp", Math.round(40 * sc), g[0] == 730 ? 30 : g[0] == 640 ? 27 : 40);
+            float iconsW = (6 * 78 + 5 * 26) * sc;   // six 78 cells, 26 apart: 598 stage px, centred
+            check(g[0] + " icons fit with margin", iconsW < g[0] - 2 * 44 * sc, true);
+            float pillsBottom = 78 + 13 + 5 + 46 + 10 + 28;   // main top, kicker, title, pills (Android line heights)
+            float chosenRingTop = pillsBottom + 34 - 12 - 112 * 0.09f / 2 - 3;   // tile top, lift, growth, outline offset
+            check(g[0] + " chosen ring clears the pills", chosenRingTop > pillsBottom + 10, true);
+            float tileBottom = (pillsBottom + 34 + 112) * sc;
+            float iconsTop = g[1] - 52 * sc - 77 * sc;   // cell bottom 52 up, cell 77 tall
+            check(g[0] + " tiles clear the icons", tileBottom < iconsTop, true);
+            check(g[0] + " hints inside", g[1] - 18 * sc <= g[1] && 52 * sc < g[1], true);
+        }
+
         // the dock: a phone held upright only
         check("phone upright", HomeViews.dock(411, 891, 411), true);
         check("phone on its side", HomeViews.dock(891, 411, 411), false);

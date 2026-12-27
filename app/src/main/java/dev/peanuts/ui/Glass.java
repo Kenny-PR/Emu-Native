@@ -223,6 +223,29 @@ public final class Glass {
             fleck.setStrokeCap(Paint.Cap.ROUND);
         }
 
+        /**
+         * The Switch menu's ring (Kenjiro's mockup A): one clean sky outline with a soft sky glow, no white
+         * top, no dark inner line. The glass tube's dark inner stroke read as a second, offset edge under
+         * the chosen tile on the Portal. strokePx is the mockup's 3 stage pixels at the stage's scale.
+         */
+        void drawClean(Canvas c, RectF r, float radius, float alpha, int color, float strokePx) {
+            if (alpha <= 0.01f || r.isEmpty()) return;
+            float rad = Math.min(radius, Math.min(r.width(), r.height()) / 2f);
+            for (int i = 3; i >= 1; i--) {
+                glow.setStrokeWidth(strokePx + i * 2.4f * d);
+                glow.setColor(alpha(color, alpha * (0.16f / i)));
+                at.set(r);
+                at.inset(-i * 1.1f * d, -i * 1.1f * d);
+                c.drawRoundRect(at, rad + i * 1.1f * d, rad + i * 1.1f * d, glow);
+            }
+            tube.setShader(null);
+            shadedTop = shadedBottom = Float.NaN;   // the glass tube's gradient is made again next time
+            tube.setStrokeWidth(strokePx);
+            tube.setColor(alpha(color, alpha));
+            c.drawRoundRect(r, rad, rad, tube);
+            tube.setStrokeWidth(3f * d);
+        }
+
         /** r: the ring's middle line; radius its corners */
         void draw(Canvas c, RectF r, float radius, float alpha) {
             if (alpha <= 0.01f || r.isEmpty()) return;

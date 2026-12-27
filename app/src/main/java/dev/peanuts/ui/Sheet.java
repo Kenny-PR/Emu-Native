@@ -535,6 +535,17 @@ public class Sheet extends AlertDialog.Builder {
         if (!inCard) {
             // straight on the dark violet glass panel: light text in every theme (Liquid frost's dark text was unreadable there)
             if (contrast(tv.getCurrentTextColor(), 0xFF2A1B5E) < 3.0) tv.setTextColor(PANEL_TEXT);
+            if (edit && contrast(tv.getCurrentHintTextColor(), 0xFF2A1B5E) < 3.0) tv.setHintTextColor(0xB3FFFFFF);
+            if (tv.getText() instanceof android.text.Spanned) {   // coloured spans (a radio's subtitle) keep their colour past setTextColor: recolour the unreadable ones
+                android.text.Spannable sp = new android.text.SpannableString(tv.getText());
+                for (android.text.style.ForegroundColorSpan f : sp.getSpans(0, sp.length(), android.text.style.ForegroundColorSpan.class))
+                    if (contrast(f.getForegroundColor(), 0xFF2A1B5E) < 3.0) {
+                        int st = sp.getSpanStart(f), en = sp.getSpanEnd(f), fl = sp.getSpanFlags(f);
+                        sp.removeSpan(f);
+                        sp.setSpan(new android.text.style.ForegroundColorSpan(0xCCFFFFFF), st, en, fl);
+                    }
+                tv.setText(sp);
+            }
             return;
         }
         if (contrast(tv.getCurrentTextColor(), bg) < 3.0 && contrast(fg, bg) > contrast(tv.getCurrentTextColor(), bg)) tv.setTextColor(fg);

@@ -953,7 +953,7 @@ public final class GameSheet {
         c.setPadding(p, PUi.dp(a, wide ? 12 : 8), p, PUi.dp(a, wide ? 10 : 8));
         c.setMinimumHeight(PUi.dp(a, wide ? 128 : 60));
         c.setBackground(ThemeParts.pressable(a, wide ? ThemeParts.Part.CARD : ThemeParts.Part.ROW, wide ? PUi.col(a, R.color.pn_card) : Color.TRANSPARENT, PUi.dp(a, wide ? 16 : 14), wide ? PUi.col(a, R.color.pn_card_stroke) : 0, wide ? PUi.dp(a, 1) : 0));
-        c.setFocusable(true);
+        c.setFocusable(action != null);   // a card with no action is not a dead D-pad stop
         TextView tile = PUi.text(a, "", 17, R.color.pn_text, 400);
         tile.setGravity(Gravity.CENTER);
         tile.setBackground(ThemeParts.surface(a, ThemeParts.Part.TILE, PUi.col(a, R.color.pn_tint), PUi.dp(a, 11), 0, 0));

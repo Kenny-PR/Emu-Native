@@ -167,8 +167,9 @@ public final class AmiiboPage {
         e.setHint("Search all amiibo");
         e.setText(query);
         e.setTextSize(15);
-        e.setTextColor(PUi.col(a, R.color.pn_text));
-        e.setHintTextColor(PUi.col(a, R.color.pn_text_2));
+        e.setTextColor(PUi.console(a) ? PUi.CONSOLE_INK : PUi.col(a, R.color.pn_text));
+        e.setHintTextColor(PUi.console(a) ? PUi.CONSOLE_SUB : PUi.col(a, R.color.pn_text_2));
+        e.setDefaultFocusHighlightEnabled(false);   // Android's square highlight never over the rounded field
         e.setBackground(PUi.round(PUi.col(a, R.color.pn_card), PUi.dp(a, 14), PUi.col(a, R.color.pn_card_stroke), PUi.dp(a, 1)));
         e.setPadding(PUi.dp(a, 14), PUi.dp(a, 10), PUi.dp(a, 14), PUi.dp(a, 10));
         android.graphics.drawable.Drawable mag = Icons.get(a, "search", Icons.Ink.QUIET);
@@ -202,7 +203,8 @@ public final class AmiiboPage {
     }
 
     private static void grid(Activity a, LinearLayout into, List<Item> items) {
-        int cols = wide ? 6 : 3;
+        int pane = a.getResources().getConfiguration().screenWidthDp - (wide ? 268 : 40);   // the pane, not the window: six across a 372 dp pane cut every name
+        int cols = pane >= 620 ? 6 : pane >= 420 ? 4 : 3;
         LinearLayout row = null;
         for (int i = 0; i < items.size(); i++) {
             if (i % cols == 0) { row = PUi.row(a); row.setGravity(Gravity.TOP); PUi.add(into, row, i == 0 ? 8 : 10); }
@@ -346,6 +348,7 @@ public final class AmiiboPage {
             View remove = PUi.button(a, "Remove from yours", PUi.Kind.QUIET, Feel.button(v -> removeOwn(a, own, x)));
             PUi.add(body, remove, 22, PUi.wrap());
         }
+        pic.setFocusable(true);   // the detail page's first stop is its picture, as the post below asks
         body.post(() -> { View f = body.findFocus(); if (f == null) pic.requestFocus(); });
     }
 

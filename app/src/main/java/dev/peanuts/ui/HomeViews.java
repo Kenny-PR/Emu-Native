@@ -47,6 +47,20 @@ final class HomeViews {
     static boolean switchOnly(int widthDp, int heightDp) { return widthDp > heightDp && widthDp >= 600; }
 
     /**
+     * The Switch mockup's stage is 960x540 and every measure in it is a stage pixel, not a dp: on the Portal
+     * (730x411 dp, or 640x360 at a larger display size) the whole stage scales by this factor, so the title,
+     * tiles, discs, gaps and hints keep the mockup's proportions and the menu fits the height exactly.
+     * Using the stage numbers as dp made everything a third too large on the Portal: the icons spread across
+     * the whole width and the hints fell off the bottom. A bigger console screen caps at the stage itself
+     * (1:1, the spacer takes the extra height); a phone upright, where Switch is only a chosen view, scales
+     * to its width so the six round icons still fit across it.
+     */
+    static float switchScale(int widthDp, int heightDp) {
+        if (widthDp > heightDp) return Math.min(1f, Math.min(widthDp / 960f, heightDp / 540f));
+        return Math.min(1f, widthDp / 640f);
+    }
+
+    /**
      * Which of the library's buttons show, in their order (Find, Sort, View, Build all, Add), in the bar or the dock that holds them: none there without
      * games (games: the library has some and they are this place's; the empty state's big Add game button is the way in then); Find and Sort from two
      * games on, Find also while it has words to clear; View and Add with any game; Build all while it would build something

@@ -625,6 +625,7 @@ final class Ui {
         Setting chevron(Context c) {
             ImageView ch = new ImageView(c);
             ch.setImageDrawable(icon(c, R.drawable.ic_chevron, R.color.pn_text_2));
+            if (dev.peanuts.ui.PUi.console(c)) ch.setColorFilter(dev.peanuts.ui.PUi.CONSOLE_SUB);
             ch.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             view.addView(ch, new LinearLayout.LayoutParams(dp(c, 20), dp(c, 20)));
             return this;
@@ -636,6 +637,8 @@ final class Ui {
             dev.peanuts.ui.PUi.tourSwitch(toggle);
             toggle.setChecked(on);
             toggle.setOnCheckedChangeListener((b, x) -> { dev.peanuts.ui.Feel.toggled(b, x); if (l != null) l.onCheckedChanged(b, x); says(); });   // the value line follows the switch (says)   // Feel.toggled, a switch's haptic
+            toggle.setFocusable(false);   // the row is the one D-pad stop; the switch itself was a second, shrinking ring
+            toggle.setClickable(false);
             view.addView(toggle);
             if (!view.hasOnClickListeners()) view.setOnClickListener(v -> { if (toggle.isEnabled()) toggle.toggle(); });
             return this;
@@ -717,7 +720,7 @@ final class Ui {
             for (int i = 0; i < items.length; i++) {
                 boolean on = i == k;
                 items[i].setBackground(on && !ThemeParts.slides(c) ? ThemeParts.surface(c, ThemeParts.Part.PRIMARY, col(c, R.color.pn_primary), dp(c, 11), 0, 0) : ThemeParts.pressable(c, ThemeParts.Part.ROW, Color.TRANSPARENT, dp(c, 11), 0, 0));
-                items[i].setTextColor(col(c, on ? R.color.pn_on_primary : R.color.pn_text_2));
+                items[i].setTextColor(on ? col(c, R.color.pn_on_primary) : dev.peanuts.ui.PUi.console(c) ? dev.peanuts.ui.PUi.CONSOLE_SUB : col(c, R.color.pn_text_2));
                 items[i].setSelected(on);
             }
             ThemeParts.slide(this, items[k], ThemeParts.Part.PRIMARY, col(c, R.color.pn_primary), dp(c, 11));

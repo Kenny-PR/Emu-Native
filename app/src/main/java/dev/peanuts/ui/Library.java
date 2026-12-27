@@ -236,6 +236,8 @@ public final class Library {
     private TextView switchKicker, switchTitle;   // Switch: the chosen game's kicker and name on top
     private LinearLayout switchPills;    // Switch: its state, play time and Cold pills
     private List<Cover> switchCovers = Collections.emptyList();   // Switch: the tile row's covers
+    private float switchScaleF = 1f;   // Switch: the mockup stage's scale on this screen (HomeViews.switchScale)
+    public static boolean switchTileFocused;   // a Switch tile has the focus: X is its game page, not Settings (MainActivity)
     private LinearLayout facts;          // the chosen game's facts at the large cover
     private LinearLayout stage;          // Row, Carousel and Spotlight: the strip and its facts, between the tabs and the key bar (stageBox)
     private boolean stageLocked;         // the stage holds the page at its top (stageBox; let go when even the least cover does not fit, fit)
@@ -1492,7 +1494,7 @@ public final class Library {
         List<BuildQueue.Item> waiting = queueWaiting(), stoppedQ = queueStopped();   // the build queue's other games (issue #348): Up next, and the ones it stopped
         int building = (pc != null ? 1 : 0) + (buildCard ? 1 : 0) + waiting.size() + stoppedQ.size();
         if (building == 0 && filter == BUILDING) filter = ALL;   // the last job finished: the filter goes away
-        if (building == 0) ScreensOff.hide();   // nothing builds any more: the screens come back by themselves
+        if (building == 0) ScreensOff.buildEnded();   // nothing builds any more: the screens come back by themselves
         int all = rows.size(), ready = 0, toBuild = 0, noProfile = 0;
         List<Row> bl = new ArrayList<>(), rd = new ArrayList<>(), bd = new ArrayList<>(), np = new ArrayList<>();
         for (Row r : rows) {
@@ -2339,22 +2341,26 @@ public final class Library {
     /** A cover container whose gliding focus ring hugs its inner scaled tile instead of the padded outer frame */
     private static final class CoverFrame extends FrameLayout implements FocusGlide.Part {
         TextView tile;
+        float switchOut = -1f, switchStroke, switchRadius;   // the Switch menu's clean sky ring, at the stage's scale; -1: the theme's glass ring
         CoverFrame(Context c) { super(c); }
         @Override public boolean focusRect(android.graphics.RectF out) {
             if (tile == null || tile.getWidth() == 0) return false;
+            // the tile's drawn place inside this frame (its own scale and translation). The frame's own
+            // growth and lift (Switch's chosen tile: 1.09, lifted) are FocusGlide's to apply, exactly once:
+            // adding them here too put the ring a whole lift above the cover, over the pills (build 234)
             float sx = tile.getScaleX(), sy = tile.getScaleY();
             float x = tile.getLeft() + tile.getTranslationX() + tile.getPivotX() * (1f - sx);
             float y = tile.getTop() + tile.getTranslationY() + tile.getPivotY() * (1f - sy);
-            // the frame's own growth and lift too (Switch's chosen tile: 1.09 and -12 dp): FocusGlide offsets
-            // this rect by the frame's unscaled place in the window, so without them the ring sat inside the
-            // grown tile and cut across its icon
-            float fx = getScaleX(), fy = getScaleY();
-            x = getPivotX() + (x - getPivotX()) * fx + getTranslationX();
-            y = getPivotY() + (y - getPivotY()) * fy + getTranslationY();
-            out.set(x, y, x + tile.getWidth() * sx * fx, y + tile.getHeight() * sy * fy);
+            out.set(x, y, x + tile.getWidth() * sx, y + tile.getHeight() * sy);
             return true;
         }
-        @Override public float focusRadius() { return ThemeParts.radius(getContext(), ThemeParts.Part.COVER, PUi.dp(getContext(), 16)) * getScaleX(); }
+        @Override public float focusRadius() {
+            return switchOut >= 0 ? switchRadius * getScaleX()
+                    : ThemeParts.radius(getContext(), ThemeParts.Part.COVER, PUi.dp(getContext(), 16)) * getScaleX();
+        }
+        @Override public float focusOut() { return switchOut; }
+        @Override public int focusColor() { return switchOut >= 0 ? SWITCH_SKY : 0; }
+        @Override public float focusStroke() { return switchStroke; }
     }
 
     /**
@@ -2363,17 +2369,20 @@ public final class Library {
      */
     private static final class SwitchIcon extends LinearLayout implements FocusGlide.Part {
         View disc;
+        float ringOut, ringStroke;   // the mockup's outline offset and stroke, at the stage's scale
         SwitchIcon(Context c) { super(c); }
         @Override public boolean focusRect(android.graphics.RectF out) {
             if (disc == null || disc.getWidth() == 0) return false;
-            // the cell's own growth and lift (focused: 1.1 and -6 dp), as CoverFrame: FocusGlide offsets by the unscaled place
-            float fx = getScaleX(), fy = getScaleY();
-            float x = getPivotX() + (disc.getLeft() - getPivotX()) * fx + getTranslationX();
-            float y = getPivotY() + (disc.getTop() - getPivotY()) * fy + getTranslationY();
-            out.set(x, y, x + disc.getWidth() * fx, y + disc.getHeight() * fy);
+            // the disc alone, in the cell's own coordinates: FocusGlide applies the cell's focused growth
+            // and lift (1.1, lifted) exactly once. Adding them here too offset the ring above the disc,
+            // leaving the white crescent over the gradient fill (build 234)
+            out.set(disc.getLeft(), disc.getTop(), disc.getLeft() + disc.getWidth(), disc.getTop() + disc.getHeight());
             return true;
         }
         @Override public float focusRadius() { return disc == null ? 0f : disc.getWidth() * getScaleX() / 2f; }
+        @Override public float focusOut() { return ringOut; }
+        @Override public int focusColor() { return SWITCH_SKY; }
+        @Override public float focusStroke() { return ringStroke; }
     }
 
     /** One game's cover: its tile at a size with its mark, its state in words, and what a tap, a long press and Y do */
@@ -2998,8 +3007,12 @@ public final class Library {
         }
     }
 
+    /** A mockup stage measure at this screen's scale, in pixels (sd(112) is the tile: 85 dp on the Portal) */
+    private int sd(float stagePx) { return PUi.dp(a, stagePx * switchScaleF); }
+
     private void switchClassic(List<Row> show) {
         if (show.isEmpty()) return;
+        switchScaleF = HomeViews.switchScale(widthDp(), heightDp());   // the 960x540 stage scaled whole to this screen, never its numbers as dp
         stageBox(true);
         stage = new LinearLayout(a);
         stage.setOrientation(LinearLayout.VERTICAL);
@@ -3012,29 +3025,29 @@ public final class Library {
         GradientDrawable frost = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE});
         frost.setColors(new int[] {0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE}, new float[] {0f, 0.55f, 1f});   // the mockup light frost: #f4f7ff, #e3e9fb 55 %, #dbeafe
         panel.setBackground(frost);   // the mockup stage itself: full bleed, no card corners, no shadow, no inset
-        panel.setPadding(0, 0, 0, PUi.dp(a, 18));   // hints 18 dp off the bottom, as the mockup; sides live on the rows (status 30, main 44)
+        panel.setPadding(0, 0, 0, sd(18));   // hints 18 dp off the bottom, as the mockup; sides live on the rows (status 30, main 44)
         stage.addView(panel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // the status row: avatar and name at the left, clock, Wi-Fi and battery at the right
         LinearLayout status = PUi.row(a);
         status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setPadding(PUi.dp(a, 30), PUi.dp(a, 16), PUi.dp(a, 30), 0);   // the mockup status row: 16 top, 30 sides
+        status.setPadding(sd(30), sd(16), sd(30), 0);   // the mockup status row: 16 top, 30 sides
         FrameLayout avatar = new FrameLayout(a);
         GradientDrawable disc = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF38BDF8, 0xFF6366F1, 0xFFA855F7});
         disc.setShape(GradientDrawable.OVAL);
         avatar.setBackground(disc);
-        avatar.setElevation(PUi.dp(a, 4));
+        avatar.setElevation(sd(2));
         ImageView emu = new ImageView(a);
         emu.setImageResource(R.drawable.ic_peanut_happy);   // the white emu silhouette, as the logo
         emu.setColorFilter(0xFFFFFFFF);
-        emu.setPadding(PUi.dp(a, 6), PUi.dp(a, 6), PUi.dp(a, 6), PUi.dp(a, 6));
+        emu.setPadding(sd(6), sd(6), sd(6), sd(6));
         emu.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         avatar.addView(emu, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        status.addView(avatar, new LinearLayout.LayoutParams(PUi.dp(a, 38), PUi.dp(a, 38)));
+        status.addView(avatar, new LinearLayout.LayoutParams(sd(38), sd(38)));
         LinearLayout who = new LinearLayout(a);
         who.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams whol = PUi.wrap();
-        whol.leftMargin = PUi.dp(a, 11);
+        whol.leftMargin = sd(11);
         who.addView(switchText("Emu Native", 15, SWITCH_INK, 800));
         who.addView(switchText("Your games, ready", 11.5f, SWITCH_SUB, 650));
         status.addView(who, whol);
@@ -3044,14 +3057,14 @@ public final class Library {
         if (switchWifi()) {
             TextView wifi = switchText("Wi-Fi", 14, SWITCH_INK, 700);
             LinearLayout.LayoutParams wl = PUi.wrap();
-            wl.leftMargin = PUi.dp(a, 14);
+            wl.leftMargin = sd(14);
             status.addView(wifi, wl);
         }
         int batt = switchBattery();
         if (batt >= 0) {
             TextView bp = switchText(batt + " %", 14, SWITCH_INK, 700);
             LinearLayout.LayoutParams bl = PUi.wrap();
-            bl.leftMargin = PUi.dp(a, 14);
+            bl.leftMargin = sd(14);
             status.addView(bp, bl);
         }
         panel.addView(status, PUi.fill());
@@ -3062,30 +3075,30 @@ public final class Library {
         switchKicker = switchText("Ready to play", 11, SWITCH_KICKER, 850);
         switchKicker.setLetterSpacing(0.18f);
         sel.addView(switchKicker, PUi.wrap());
-        switchTitle = switchText("", heightDp() >= 500 ? 40 : 34, SWITCH_INK, 880);   // 40 sp as the mockup; a shorter console screen keeps the whole menu in sight
+        switchTitle = switchText("", 40, SWITCH_INK, 880);   // the mockup's 40, at the stage's scale (30 sp on the Portal)
         switchTitle.setLetterSpacing(-0.03f);
         switchTitle.setSingleLine(true);
         switchTitle.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams ttl = PUi.fill();
-        ttl.topMargin = PUi.dp(a, 5);
+        ttl.topMargin = sd(5);
         sel.addView(switchTitle, ttl);
         switchPills = PUi.row(a);
         LinearLayout.LayoutParams pl = PUi.fill();
-        pl.topMargin = PUi.dp(a, 10);
+        pl.topMargin = sd(10);
         sel.addView(switchPills, pl);
-        sel.setPadding(PUi.dp(a, 44), 0, PUi.dp(a, 44), 0);   // the mockup main column: 44 dp sides
+        sel.setPadding(sd(44), 0, sd(44), 0);   // the mockup main column: 44 dp sides
         LinearLayout.LayoutParams sell = PUi.fill();
-        sell.topMargin = PUi.dp(a, heightDp() >= 500 ? 24 : 12);
+        sell.topMargin = sd(24);   // main top 78: status 54 + 24
         panel.addView(sel, sell);
 
         // one row of big square tiles: the chosen one grows 1.09, lifts 12 dp, sky ring, as the mockup
-        int tileDp = heightDp() >= 500 ? 112 : heightDp() >= 420 ? 96 : 84;
+        int tileDp = Math.round(112 * switchScaleF);   // the mockup tile, scaled: 85 dp at 730x411, 75 at 640x360
         List<Cover> ks = new ArrayList<>();
         List<String> ids = new ArrayList<>();
         LinearLayout tilesRow = PUi.row(a);
         tilesRow.setGravity(Gravity.BOTTOM);
         tilesRow.setClipChildren(false);
-        tilesRow.setPadding(PUi.dp(a, 38), PUi.dp(a, 20), PUi.dp(a, 44), PUi.dp(a, 6));   // headroom: lift 12 + scale growth, the ring never cuts   // main's 44 sides (the frame's own 6 included), room above for the chosen tile's lift
+        tilesRow.setPadding(sd(44) - PUi.dp(a, 4), sd(34) - PUi.dp(a, 4), sd(44) - PUi.dp(a, 4), sd(6));   // cover edges at main's 44, tile tops 34 under the pills (the frame's 4 dp pad inside both); the chosen tile lifts into that 34, clear of the pills
         for (Row r : show) {
             Cover k = cover(r, tileDp, 4, true);
             ks.add(k);
@@ -3099,16 +3112,25 @@ public final class Library {
             // one ring only: a gliding theme's ring follows the grown tile (CoverFrame.focusRect); the frame's own
             // focused ring on top of it read as a second line cutting the icon. Activated (chosen by touch) keeps it
             if (!ThemeParts.glides(a))
-                ring.addState(new int[] {android.R.attr.state_focused}, PUi.round(Color.TRANSPARENT, PUi.dp(a, 24), SWITCH_SKY, PUi.dp(a, 3)));
+                ring.addState(new int[] {android.R.attr.state_focused}, PUi.round(Color.TRANSPARENT, sd(24), SWITCH_SKY, Math.max(1, sd(3))));
             else
                 ring.addState(new int[] {android.R.attr.state_focused}, new ColorDrawable(Color.TRANSPARENT));
-            ring.addState(new int[] {android.R.attr.state_activated}, PUi.round(Color.TRANSPARENT, PUi.dp(a, 24), SWITCH_SKY, PUi.dp(a, 3)));
+            ring.addState(new int[] {android.R.attr.state_activated}, PUi.round(Color.TRANSPARENT, sd(24), SWITCH_SKY, Math.max(1, sd(3))));
             ring.addState(new int[0], new ColorDrawable(Color.TRANSPARENT));
             RippleDrawable ripple = new RippleDrawable(ColorStateList.valueOf(0x2238BDF8), null,
-                    new InsetDrawable(PUi.round(Color.BLACK, PUi.dp(a, 24), 0, 0), PUi.dp(a, 4)));
+                    new InsetDrawable(PUi.round(Color.BLACK, sd(24), 0, 0), PUi.dp(a, 4)));
             f.setForeground(new LayerDrawable(new Drawable[] {ripple, ring}));
             f.setDefaultFocusHighlightEnabled(false);   // Android's own square highlight never over the tile
-            f.setElevation(PUi.dp(a, 6));
+            f.setElevation(sd(2));   // a soft shadow, never the hard dark duplicate edge elevation 6 drew under the tile
+            if (f instanceof CoverFrame) {   // the clean sky ring: outline offset 3, stroke 3, corners 24, all at the stage's scale
+                CoverFrame cf = (CoverFrame) f;
+                cf.switchOut = sd(3); cf.switchStroke = Math.max(1, sd(3)); cf.switchRadius = sd(24);
+            }
+            k.tile.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), sd(24)); }
+            });
+            k.tile.setClipToOutline(true);   // the mockup tile's 24 corners, scaled, on the cover itself
+            switchScaleMarks(f, k.tile);
             int i = ks.size() - 1;
             bind(f, k, k.tile);
             f.setOnClickListener(v -> {   // a tap chooses, a second tap on the chosen one starts it, as the mockup
@@ -3125,7 +3147,7 @@ public final class Library {
                 }
                 if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_Y) {
                     Haptics.play(v, Haptics.Word.HEAVY);
-                    k.second().run();
+                    k.secondAction().run();   // Y: Stop / Remove from queue for a building game, else its page, as every other view
                     return true;
                 }
                 if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_X) {
@@ -3137,12 +3159,12 @@ public final class Library {
             });
             f.setOnFocusChangeListener((v, foc) -> {
                 noteFocus("cover:" + k.r.id(), foc);
-                if (foc) switchSelect(ks, i, true);
+                if (foc) { switchTileFocused = true; switchSelect(ks, i, true); }
             });
             track(f, "cover:" + r.id(), k.tile);
             coverOf.put(r.id(), k);
             LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(PUi.dp(a, tileDp + 8), PUi.dp(a, tileDp + 8));
-            if (i > 0) fl.leftMargin = PUi.dp(a, 16);
+            if (i > 0) fl.leftMargin = sd(16) - PUi.dp(a, 8);   // 16 between covers; the frames' pads are 8 of it
             tilesRow.addView(f, fl);
         }
         switchCovers = ks;
@@ -3153,7 +3175,7 @@ public final class Library {
         scroll.setClipToPadding(false);
         scroll.addView(tilesRow, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams scl = PUi.fill();
-        scl.topMargin = PUi.dp(a, heightDp() >= 500 ? 14 : 2);   // with the row's headroom, the mockup's 34 dp under the pills
+        scl.topMargin = 0;   // the row's own top padding is the mockup's 34 under the pills
         panel.addView(scroll, scl);
         int at = HomeViews.indexOf(ids, chosenId);
         chosenId = ids.get(at);
@@ -3161,7 +3183,7 @@ public final class Library {
         switchSelect(ks, at, false);
         scroll.post(() -> {   // the chosen tile in sight when Home opens on a later game
             View f = ks.get(at).frame;
-            scroll.scrollTo(Math.max(0, f.getLeft() - PUi.dp(a, 44)), 0);
+            scroll.scrollTo(Math.max(0, f.getLeft() - sd(44) + PUi.dp(a, 4)), 0);
         });
 
         panel.addView(PUi.spacer(a), new LinearLayout.LayoutParams(1, 0, 1f));   // the mockup's icons and hints sit at the bottom, whatever the screen height
@@ -3169,7 +3191,7 @@ public final class Library {
         LinearLayout icons = PUi.row(a);
         icons.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
         icons.setClipChildren(false);
-        icons.setPadding(0, PUi.dp(a, 10), 0, 0);   // room for the focused disc's lift and scale, never cut
+        icons.setPadding(0, sd(12), 0, 0);   // room for the focused disc's lift, growth and ring, never cut
         String[][] acts = {{"search", "Find"}, {"add", "Add game"}, {"kit", "Build kits"},
                 {"controller", "Controllers"}, {"settings", "Settings"}, {"sleep", "Sleep"}};
         Runnable[] runs = {
@@ -3181,7 +3203,7 @@ public final class Library {
                     a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_X));
                     a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_X));
                 },
-                () -> ScreensOff.show(a)};
+                () -> ScreensOff.show(a, false)};   // Sleep: stays until tapped, no build words
         for (int i = 0; i < acts.length; i++) {
             SwitchIcon icon = new SwitchIcon(a);
             icon.setOrientation(LinearLayout.VERTICAL);
@@ -3192,22 +3214,23 @@ public final class Library {
             icon.setDefaultFocusHighlightEnabled(false);   // Android's square highlight over a round disc: the square Kenjiro saw
             icon.setContentDescription(acts[i][1]);
             FrameLayout discF = new FrameLayout(a);
-            discF.setBackground(PUi.round(0xD9FFFFFF, PUi.dp(a, 999), 0x1A17203A, Math.max(1, PUi.dp(a, 1))));
-            discF.setElevation(PUi.dp(a, 4));
+            discF.setBackground(PUi.round(0xD9FFFFFF, PUi.dp(a, 999), 0x1A17203A, Math.max(1, sd(1))));
+            discF.setElevation(sd(2));
             ImageView glyph = new ImageView(a);
             Drawable g = CoverMarks.icon(a, acts[i][0], SWITCH_SUB);
             if (g != null) glyph.setImageDrawable(g);
-            glyph.setPadding(PUi.dp(a, 15), PUi.dp(a, 15), PUi.dp(a, 15), PUi.dp(a, 15));
+            glyph.setPadding(sd(15), sd(15), sd(15), sd(15));
             glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             discF.addView(glyph, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            int discDp = heightDp() >= 500 ? 56 : 50;   // 56 dp discs as the mockup; shorter screens keep icons and hints inside
+            int discDp = Math.round(56 * switchScaleF);   // the mockup disc, scaled: 43 dp at 730x411, 37 at 640x360
             icon.disc = discF;   // the focus ring's circle (SwitchIcon.focusRect)
+            icon.ringOut = sd(3); icon.ringStroke = Math.max(1, sd(3));
             icon.addView(discF, new LinearLayout.LayoutParams(PUi.dp(a, discDp), PUi.dp(a, discDp)));
             TextView label = switchText(acts[i][1], 11.5f, SWITCH_SUB, 750);
             label.setSingleLine(true);
             label.setAlpha(0f);
             LinearLayout.LayoutParams ll = PUi.wrap();
-            ll.topMargin = PUi.dp(a, 7);
+            ll.topMargin = sd(7);
             icon.addView(label, ll);
             Runnable run = runs[i];
             String iconKey = "switch:" + acts[i][1];
@@ -3216,17 +3239,18 @@ public final class Library {
             track(icon, iconKey, null);   // before the focus listener below: track's own would replace it
             icon.setOnFocusChangeListener((v, foc) -> {
                 noteFocus(iconKey, foc);
+                if (foc) switchTileFocused = false;   // X from a round icon still opens Settings (the Settings icon synthesises it)
+                icon.setAlpha(1f);   // a focus change mid-entrance never leaves the icon faded
                 if (foc) {
                     GradientDrawable on = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xBF38BDF8, 0xBFA855F7});
-                    on.setShape(GradientDrawable.OVAL);
-                    on.setStroke(PUi.dp(a, 3), SWITCH_SKY);
+                    on.setShape(GradientDrawable.OVAL);   // no stroke of its own: the focus ring is the one sky outline round it
                     discF.setBackground(on);
                     glyph.setColorFilter(0xFFFFFFFF);
                     label.setAlpha(1f);
-                    if (Motion.on()) icon.animate().scaleX(1.1f).scaleY(1.1f).translationY(-PUi.dp(a, 6)).setDuration(300).setInterpolator(Motion.OUT).start();
-                    else { icon.setScaleX(1.1f); icon.setScaleY(1.1f); icon.setTranslationY(-PUi.dp(a, 6)); }
+                    if (Motion.on()) icon.animate().scaleX(1.1f).scaleY(1.1f).translationY(-sd(6)).setDuration(300).setInterpolator(Motion.OUT).start();
+                    else { icon.setScaleX(1.1f); icon.setScaleY(1.1f); icon.setTranslationY(-sd(6)); }
                 } else {
-                    discF.setBackground(PUi.round(0xD9FFFFFF, PUi.dp(a, 999), 0x1A17203A, Math.max(1, PUi.dp(a, 1))));
+                    discF.setBackground(PUi.round(0xD9FFFFFF, PUi.dp(a, 999), 0x1A17203A, Math.max(1, sd(1))));
                     glyph.clearColorFilter();
                     label.setAlpha(0f);
                     icon.animate().cancel();
@@ -3235,26 +3259,27 @@ public final class Library {
                     icon.setTranslationY(0f);
                 }
             });
-            LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(PUi.dp(a, 78), ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) il.leftMargin = PUi.dp(a, 26);
+            LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(sd(78), ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) il.leftMargin = sd(26);
             icons.addView(icon, il);
         }
         LinearLayout.LayoutParams icl = PUi.fill();
-        icl.topMargin = PUi.dp(a, 6);
+        icl.topMargin = 0;   // icons' cell bottom 52 above the stage bottom: hints 32 + 2 + panel 18, all scaled
         panel.addView(icons, icl);
         LinearLayout hints = PUi.row(a);
         hints.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         switchHint(hints, "+", "Options", () -> { Cover k = switchChosen(); if (k != null) k.hold.run(); });
         switchHint(hints, "B", "Back", () -> { if (!find.isEmpty() || filter != ALL) { find = ""; filter = ALL; animateNext = true; render(); } });
         switchHint(hints, "A", "Start", () -> { Cover k = switchChosen(); if (k != null) k.tap.run(); });
-        hints.setPadding(0, 0, PUi.dp(a, 24), 0);   // hints 34 dp off the right edge, as the mockup (their own 10 included)
+        hints.setPadding(0, 0, sd(24), 0);   // hints 34 dp off the right edge, as the mockup (their own 10 included)
         LinearLayout.LayoutParams hl = PUi.fill();
-        hl.topMargin = PUi.dp(a, 2);
+        hl.topMargin = sd(2);
         panel.addView(hints, hl);
         if (bloomStage) {   // falling into place, as the mockup: status, title, tiles, icons, hints
             switchFall(status, 50);
             switchFall(sel, 240);
-            for (int i = 0; i < ks.size() && i < 10; i++) switchFall(ks.get(i).frame, 420 + 70L * i);
+            for (int i = 0; i < ks.size() && i < 10; i++)
+                switchFall(ks.get(i).frame, 420 + 70L * i, ks.get(i).r.id().equals(chosenId) ? -sd(12) : 0f);   // the chosen tile lands lifted, as selected
             for (int i = 0; i < icons.getChildCount(); i++) switchFall(icons.getChildAt(i), 920 + 60L * i);
             switchFall(hints, 1050);
         }
@@ -3276,7 +3301,7 @@ public final class Library {
         switchKicker.setText(k.r.status() == READY && !k.building ? "Ready to play" : k.state);
         switchTitle.setText(k.name);
         switchPills.removeAllViews();
-        switchPills.addView(switchPill(k.state, true), PUi.wrap());
+        switchPills.addView(switchPill(k.state, true, 240), PUi.wrap());
         dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
         CharSequence second = null;
         if (e != null && e.ms > 0) {
@@ -3287,40 +3312,43 @@ public final class Library {
         else if (k.r.status() == NO_PROFILE) second = "Waiting for a kit";
         if (second != null) {
             LinearLayout.LayoutParams l = PUi.wrap();
-            l.leftMargin = PUi.dp(a, 8);
-            switchPills.addView(switchPill(second, false), l);
+            l.leftMargin = sd(8);
+            switchPills.addView(switchPill(second, false, 380), l);
         }
         LinearLayout.LayoutParams cl = PUi.wrap();
-        cl.leftMargin = PUi.dp(a, 8);
-        switchPills.addView(switchPill(PUi.joined("Cold", "30 fps"), false), cl);
+        cl.leftMargin = sd(8);
+        switchPills.addView(switchPill(PUi.joined("Cold", "30 fps"), false, 170), cl);
         for (int i = 0; i < ks.size(); i++) {
             FrameLayout f = ks.get(i).frame;
             boolean on = i == at;
             f.setActivated(on);
-            float scale = on ? 1.09f : 1f, lift = on ? -PUi.dp(a, 12) : 0f;
+            float scale = on ? 1.09f : 1f, lift = on ? -sd(12) : 0f;   // grow 1.09, lift 12 stage px, scaled
+            f.setAlpha(1f);
             if (animate && Motion.on()) f.animate().scaleX(scale).scaleY(scale).translationY(lift).setDuration(450).setInterpolator(Motion.OUT).start();
             else { f.animate().cancel(); f.setScaleX(scale); f.setScaleY(scale); f.setTranslationY(lift); }
         }
     }
 
     /** Switch: one white glass pill on the light frost, a teal dot before the state's words */
-    private View switchPill(CharSequence text, boolean dot) {
+    private View switchPill(CharSequence text, boolean dot, int maxStagePx) {
         LinearLayout p = PUi.row(a);
         p.setGravity(Gravity.CENTER_VERTICAL);
-        p.setBackground(PUi.round(0xB8FFFFFF, PUi.dp(a, 999), 0x2417203A, Math.max(1, PUi.dp(a, 1))));
-        p.setPadding(PUi.dp(a, 13), PUi.dp(a, 7), PUi.dp(a, 13), PUi.dp(a, 7));
+        p.setBackground(PUi.round(0xB8FFFFFF, PUi.dp(a, 999), 0x2417203A, Math.max(1, sd(1))));
+        p.setPadding(sd(13), sd(7), sd(13), sd(7));
         if (dot) {
             View d = new View(a);
             GradientDrawable o = new GradientDrawable();
             o.setShape(GradientDrawable.OVAL);
             o.setColor(0xFF0D9488);
             d.setBackground(o);
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(PUi.dp(a, 7), PUi.dp(a, 7));
-            dl.rightMargin = PUi.dp(a, 7);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(sd(7), sd(7));
+            dl.rightMargin = sd(7);
             p.addView(d, dl);
         }
         TextView t = switchText(text, 12, 0xFF26315A, 750);
         t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setMaxWidth(sd(maxStagePx));   // the three pills together never pass the main column (the mockup wraps; one line, ellipsised, keeps the tile row's place)
         p.addView(t, PUi.wrap());
         return p;
     }
@@ -3329,14 +3357,14 @@ public final class Library {
     private void switchHint(LinearLayout hints, String key, String word, Runnable run) {
         LinearLayout h = PUi.row(a);
         h.setGravity(Gravity.CENTER_VERTICAL);
-        h.setPadding(PUi.dp(a, 10), PUi.dp(a, 4), PUi.dp(a, 10), PUi.dp(a, 4));
+        h.setPadding(sd(10), sd(4), sd(10), sd(4));
         TextView k = switchText(key, 12, SWITCH_SUB, 800);
         k.setGravity(Gravity.CENTER);
-        k.setBackground(PUi.round(Color.TRANSPARENT, PUi.dp(a, 999), SWITCH_SUB, PUi.dp(a, 2)));
-        h.addView(k, new LinearLayout.LayoutParams(PUi.dp(a, 24), PUi.dp(a, 24)));
+        k.setBackground(PUi.round(Color.TRANSPARENT, PUi.dp(a, 999), SWITCH_SUB, sd(2)));
+        h.addView(k, new LinearLayout.LayoutParams(sd(24), sd(24)));
         TextView t = switchText(word, 13, SWITCH_SUB, 750);
         LinearLayout.LayoutParams tl = PUi.wrap();
-        tl.leftMargin = PUi.dp(a, 7);
+        tl.leftMargin = sd(7);
         h.addView(t, tl);
         h.setOnClickListener(v -> { Haptics.play(v, Haptics.Word.CLICK); run.run(); });
         h.setFocusable(false);
@@ -3346,17 +3374,37 @@ public final class Library {
 
     /** Switch: dark words on the light frost, readable in every theme (the panel is light by design, as the mockup) */
     private TextView switchText(CharSequence s, float sp, int color, int weight) {
-        TextView t = PUi.text(a, s, sp, R.color.pn_text, weight);
+        TextView t = PUi.text(a, s, sp * switchScaleF, R.color.pn_text, weight);   // stage px, scaled with the stage
         t.setTextColor(color);
+        t.setIncludeFontPadding(false);   // the mockup's line heights, not Android's extra font padding pushing the menu off the bottom
+        t.setLineSpacing(0, 1.05f);
         return t;
     }
 
+    /** A cover's marks at the stage's scale: the mockup check is 20 across, 8 in from the corner (22+ and 12 in unscaled read oversized) */
+    private void switchScaleMarks(FrameLayout frame, View tile) {
+        for (int i = 0; i < frame.getChildCount(); i++) {
+            View c = frame.getChildAt(i);
+            if (c == tile || !(c.getLayoutParams() instanceof FrameLayout.LayoutParams)) continue;
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) c.getLayoutParams();
+            if (lp.height <= 0 || lp.height > PUi.dp(a, 30)) continue;   // the NO SUPPORT tape and progress ring keep the cover's size
+            lp.height = sd(20);
+            if (lp.width > 0) lp.width = sd(20);
+            int m = PUi.dp(a, 4) + sd(8);   // the frame's pad, then the mockup's 8 in from the cover's corner
+            lp.setMargins(m, m, m, m);
+            if (c instanceof TextView) ((TextView) c).setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f * switchScaleF);
+            c.setLayoutParams(lp);
+        }
+    }
+
     /** Switch: a piece falls into place on the menu's entrance (the mockup's rain: from 90 dp above, a tiny settle) */
-    private void switchFall(View v, long delay) {
+    private void switchFall(View v, long delay) { switchFall(v, delay, 0f); }
+
+    private void switchFall(View v, long delay, float endY) {
         if (!Motion.on()) return;
         v.setAlpha(0f);
-        v.setTranslationY(-PUi.dp(a, 90));
-        v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(800).setInterpolator(Motion.OUT).start();
+        v.setTranslationY(endY - sd(90));
+        v.animate().alpha(1f).translationY(endY).setStartDelay(delay).setDuration(800).setInterpolator(Motion.OUT).start();
     }
 
     /** Switch: Wi-Fi stands in the status row only while the device is on it */

@@ -138,7 +138,7 @@ public final class OnlineArea {
             state.addView(line);
             Button out = say.action == null ? null : PUi.button(a, say.action, PUi.Kind.PRIMARY, Feel.button(v -> wayOut(a, uid, say.way, titleId, again, openArea)));
             if (out != null) { out.setContentDescription(say.sentence + " " + say.action); PUi.add(state, out, 10); }
-            else { state.setFocusable(true); state.setContentDescription(say.sentence); }
+            else state.setContentDescription(say.sentence);   // words alone are not a dead D-pad stop
         }
         PUi.add(body, state, 6);
 
@@ -169,7 +169,6 @@ public final class OnlineArea {
         if (s.requiredVersion != null) {
             PUi.Setting ver = new PUi.Setting(a, "", NextendoText.VERSION, null).value(NextendoText.version(s.requiredVersion, r == null ? null : r.installed));
             dev.peanuts.users.UserFace.rowIcon(a, ver.view, r != null && s.requiredVersion.equals(r.installed) ? "check" : "update");
-            ver.view.setFocusable(true);
             card.addView(ver.view);
         }
         PUi.add(body, card, 12);

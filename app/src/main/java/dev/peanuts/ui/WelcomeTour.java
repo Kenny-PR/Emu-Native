@@ -250,8 +250,16 @@ public final class WelcomeTour {
         cardScroll.setFillViewport(true);
         cardScroll.setClipToPadding(false);
         cardScroll.setFocusable(true);   // a controller can scroll the card; the focus never leaves the tour
+        cardScroll.setDefaultFocusHighlightEnabled(false);
+        boolean twoCol = compact && landscape;   // a console handheld: words left, demo right, everything in sight without scrolling the card
         LinearLayout inner = new LinearLayout(a);
-        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setOrientation(twoCol ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        LinearLayout words = inner;
+        if (twoCol) {
+            words = new LinearLayout(a);
+            words.setOrientation(LinearLayout.VERTICAL);
+            inner.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f));
+        }
         cardScroll.addView(inner, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         card.addView(cardScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -273,24 +281,25 @@ public final class WelcomeTour {
             titleLp.topMargin = PUi.dp(a, 2);
             headWords.addView(title, titleLp);
             head.addView(headWords, hwLp);
-            inner.addView(head, PUi.fill());
+            words.addView(head, PUi.fill());
         } else {
-            inner.addView(kicker, PUi.fill());
+            words.addView(kicker, PUi.fill());
             LinearLayout.LayoutParams titleLp = PUi.fill();
             titleLp.topMargin = PUi.dp(a, 8);
-            inner.addView(title, titleLp);
+            words.addView(title, titleLp);
         }
         TextView body = PUi.text(a, "", compact ? 14 : 16, android.R.color.white, 400);
         body.setAlpha(0.92f);
         body.setLineSpacing(0, 1.25f);
         LinearLayout.LayoutParams bodyLp = PUi.fill();
         bodyLp.topMargin = PUi.dp(a, compact ? 8 : 12);
-        inner.addView(body, bodyLp);
+        words.addView(body, bodyLp);
         DemoView demo = new DemoView(a);
         demo.setBackground(PUi.round(0x2EFFFFFF, PUi.dp(a, 26), 0x61FFFFFF, PUi.dp(a, 1)));
-        LinearLayout.LayoutParams demoLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, compact ? 140 : 196));
-        demoLp.topMargin = PUi.dp(a, compact ? 10 : 18);
+        LinearLayout.LayoutParams demoLp = twoCol
+                ? new LinearLayout.LayoutParams(0, PUi.dp(a, Math.max(140, cf.screenHeightDp - 110)), 1f)
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, compact ? 140 : 196));
+        if (twoCol) demoLp.leftMargin = PUi.dp(a, 14); else demoLp.topMargin = PUi.dp(a, compact ? 10 : 18);
         inner.addView(demo, demoLp);
         LinearLayout chips = PUi.row(a);
         HorizontalScrollView chipsScroll = new HorizontalScrollView(a);   // chips never cut: they scroll sideways on a narrow screen
@@ -300,7 +309,7 @@ public final class WelcomeTour {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams chipsLp = PUi.fill();
         chipsLp.topMargin = PUi.dp(a, compact ? 10 : 18);
-        inner.addView(chipsScroll, chipsLp);
+        words.addView(chipsScroll, chipsLp);
 
         LinearLayout dots = PUi.row(a);
         dots.setGravity(Gravity.CENTER);

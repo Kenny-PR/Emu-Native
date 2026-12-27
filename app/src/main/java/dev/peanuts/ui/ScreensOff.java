@@ -34,9 +34,14 @@ public final class ScreensOff {
 
     public static boolean on() { return !shown.isEmpty(); }
 
+    private static boolean forBuild;   // shown for a build: it goes by itself when the build ends; Sleep stays until tapped
+
     /** Covers the activity's display and every other display with black; a tap on any of them uncovers all */
-    public static void show(Activity a) {
+    public static void show(Activity a) { show(a, true); }
+
+    public static void show(Activity a, boolean build) {
         if (on()) return;
+        forBuild = build;
         Dialog own = new Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         cover(own, a, true);
         shown.add(own);
@@ -58,6 +63,9 @@ public final class ScreensOff {
         dev.peanuts.ctl.Ctl.screen();   // the control interface's status file says whether the screens are off
     }
 
+    /** Library's render: no build is left, so a build's cover goes; a Sleep cover stays */
+    public static void buildEnded() { if (forBuild) hide(); }
+
     public static void hide() {
         if (shown.isEmpty()) return;
         List<Dialog> l = new ArrayList<>(shown);
@@ -71,7 +79,7 @@ public final class ScreensOff {
         root.setBackgroundColor(Color.BLACK);
         if (hint) {   // said once, then gone: nothing stays lit
             TextView t = new TextView(d.getContext());
-            t.setText("The build goes on. Tap a screen to bring it back.");
+            t.setText(forBuild ? "The build goes on. Tap a screen to bring it back." : "Tap a screen to bring it back.");
             t.setTextColor(0xFF8A8A8A);
             t.setTextSize(16);
             t.setGravity(Gravity.CENTER);
@@ -80,6 +88,7 @@ public final class ScreensOff {
         }
         root.setOnClickListener(v -> hide());
         root.setFocusable(true);
+        root.setDefaultFocusHighlightEnabled(false);   // no Android highlight over the black cover
         root.setOnKeyListener((v, code, ev) -> { if (ev.getAction() == android.view.KeyEvent.ACTION_UP) hide(); return true; });   // a button of the pad does the same
         d.setContentView(root);
         d.setCancelable(true);

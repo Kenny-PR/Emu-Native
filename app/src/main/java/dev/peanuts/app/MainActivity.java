@@ -316,7 +316,7 @@ public final class MainActivity extends Activity {
             if (k == KeyEvent.KEYCODE_BUTTON_X) return true;
         }
         // handle Home's Settings shortcut before dispatching to the focused view
-        if (k == KeyEvent.KEYCODE_BUTTON_X && !settingsPage && settingsGame == null && !advancedOpen) {
+        if (k == KeyEvent.KEYCODE_BUTTON_X && !settingsPage && settingsGame == null && !advancedOpen && !dev.peanuts.ui.Library.switchTileFocused) {   // a focused Switch tile keeps X for its game page
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) page(true);
             return true;
         }

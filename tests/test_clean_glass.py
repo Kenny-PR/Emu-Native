@@ -443,43 +443,51 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('new float[] {0f, 0.55f, 1f}', sw, 'frost stops')
         self.assertIn('"Your games, ready"', sw, 'status row words')
         self.assertIn('R.drawable.ic_peanut_happy', sw, 'the emu avatar disc')
-        self.assertIn('heightDp() >= 500 ? 40 : 34', sw, 'chosen game named at 40 sp on top, shorter consoles keep the menu in sight')
+        self.assertIn('switchScaleF = HomeViews.switchScale(widthDp(), heightDp())', sw, 'the 960x540 stage scaled whole to the screen, never its numbers as dp (the Portal overflow)')
+        self.assertIn('switchTitle = switchText("", 40, SWITCH_INK, 880)', sw, 'chosen game named at the mockup 40, scaled with the stage')
         self.assertIn('switchChrome(switchMenu && !rows.isEmpty() && filter != BUILDING)', lib,
                       'Switch takes the whole screen: no library header above the mockup')
         self.assertIn('c.setVisibility(on ? View.GONE : View.VISIBLE)', lib, 'header rows hide in Switch, back after')
         self.assertIn('pg.setPadding(0, 0, 0, 0)', lib, 'no page gutter round the frost: full bleed as the mockup stage')
         self.assertNotIn('frost.setCornerRadius', sw, 'no inset card corners: the stage is the screen')
-        self.assertIn('panel.setPadding(0, 0, 0, PUi.dp(a, 18))', sw, 'hints 18 dp off the bottom, inside the screen')
-        self.assertIn('status.setPadding(PUi.dp(a, 30), PUi.dp(a, 16), PUi.dp(a, 30), 0)', sw, 'mockup status padding')
-        self.assertIn('sel.setPadding(PUi.dp(a, 44), 0, PUi.dp(a, 44), 0)', sw, 'mockup main column sides')
+        self.assertIn('panel.setPadding(0, 0, 0, sd(18))', sw, 'hints 18 stage px off the bottom, scaled, inside the screen')
+        self.assertIn('status.setPadding(sd(30), sd(16), sd(30), 0)', sw, 'mockup status padding, scaled')
+        self.assertIn('sel.setPadding(sd(44), 0, sd(44), 0)', sw, 'mockup main column sides, scaled')
         self.assertIn('panel.addView(PUi.spacer(a), new LinearLayout.LayoutParams(1, 0, 1f))', sw,
                       'icons and hints pinned at the bottom, never cut below the fold')
         self.assertIn('box.setClipChildren(!on)', lib, 'chosen tile scale/lift never clipped by the box')
         self.assertIn('content.setClipChildren(!on)', lib, 'nor by the page column')
         self.assertIn('pg.setClipChildren(!on)', lib, 'nor by the page scroll')
-        self.assertIn('PUi.dp(a, 20), PUi.dp(a, 44), PUi.dp(a, 6)', sw, 'tile headroom for lift and ring')
+        self.assertIn('sd(34) - PUi.dp(a, 4)', sw, 'tile tops 34 stage px under the pills: the chosen lift and ring clear them')
         self.assertIn('switchKicker.setLetterSpacing(0.18f)', sw, 'kicker tracking')
-        self.assertIn('heightDp() >= 500 ? 112', sw, 'big square 112 dp tiles on a console screen')
-        self.assertIn('float scale = on ? 1.09f : 1f, lift = on ? -PUi.dp(a, 12) : 0f;', sw,
-                      'chosen tile grows 1.09 and lifts 12 dp, as the mockup')
+        self.assertIn('int tileDp = Math.round(112 * switchScaleF)', sw, 'the mockup 112 tile at the stage scale: 85 dp on the Portal')
+        self.assertIn('float scale = on ? 1.09f : 1f, lift = on ? -sd(12) : 0f;', sw,
+                      'chosen tile grows 1.09 and lifts 12 stage px, scaled, as the mockup')
         self.assertIn('SWITCH_SKY = 0xFF38BDF8', lib, 'sky ring on the chosen tile')
         for word in ('"Find"', '"Add game"', '"Build kits"', '"Controllers"', '"Settings"', '"Sleep"'):
             self.assertIn(word, sw, f'round icon {word}')
-        self.assertIn('int discDp = heightDp() >= 500 ? 56 : 50;', sw, '56 dp round glass discs, shorter screens keep them inside')
-        self.assertIn('PUi.dp(a, 78)', sw, '78 dp icon cells, 26 dp apart')
+        self.assertIn('int discDp = Math.round(56 * switchScaleF)', sw, 'the mockup 56 disc at the stage scale: 43 dp on the Portal')
+        self.assertIn('sd(78)', sw, '78 stage px icon cells, 26 apart, scaled: the row is 62% of the width as in the mockup, not 82%')
         for hint in ('switchHint(hints, "+", "Options"', 'switchHint(hints, "B", "Back"', 'switchHint(hints, "A", "Start"'):
             self.assertIn(hint, sw, f'corner hint {hint}')
         self.assertIn('PUi.joined("Cold", "30 fps")', sw, 'Cold pill beside state and play time')
-        self.assertIn('switchFall(ks.get(i).frame, 420 + 70L * i)', sw, 'tiles fall into place staggered')
+        self.assertIn('switchFall(ks.get(i).frame, 420 + 70L * i,', sw, 'tiles fall into place staggered, the chosen landing lifted')
         self.assertIn('KitsPage.open(a, false)', sw, 'Build kits icon opens the kits page')
-        self.assertIn('ScreensOff.show(a)', sw, 'Sleep icon turns the screens off')
+        self.assertIn('ScreensOff.show(a, false)', sw, 'Sleep icon turns the screens off, stays until tapped')
         self.assertNotIn('Nintendo', sw, 'Switch-style only, no copied branding')
-        # Portal, build 233: the chosen tile's icon read cut and a round icon's focus was a square.
-        # The glide ring offsets by the frame's unscaled place, so focusRect must carry the frame's
-        # own 1.09 growth and -12 dp lift, or the ring sits inside the grown tile, across its icon.
-        self.assertIn('float fx = getScaleX(), fy = getScaleY();', lib, 'focus rect carries the frame growth')
-        self.assertIn('out.set(x, y, x + tile.getWidth() * sx * fx, y + tile.getHeight() * sy * fy);', lib,
-                      'the ring wraps the grown tile whole, never cuts its icon')
+        # Portal, builds 233-234: the ring sat a whole lift above the chosen tile (blank band over the
+        # cover, over the pills) and above the focused disc (white crescent over the gradient), because
+        # focusRect added the view's lift/growth on top of a window location that already carried them.
+        # The contract now: focusRect is the part in the view's own coordinates, FocusGlide composes
+        # every ancestor transform exactly once, as drawing does.
+        glide = (UI / 'FocusGlide.java').read_text(encoding='utf-8')
+        self.assertIn('matrix.postConcat(step)', glide, 'each ancestor transform composed exactly once')
+        self.assertIn('step.set(cur.getMatrix())', glide, 'scale about the pivot and translation from the view matrix')
+        self.assertNotIn('v.getLocationInWindow(a)', glide, 'no window location to double-count the lift against')
+        self.assertIn('out.set(x, y, x + tile.getWidth() * sx, y + tile.getHeight() * sy);', lib,
+                      'the tile rect in the frame coordinates only; the frame lift is applied once, by FocusGlide')
+        self.assertIn('out.set(disc.getLeft(), disc.getTop()', lib, 'the disc rect in the cell coordinates only')
+        self.assertIn('drawClean', glide, 'the Switch ring is one clean sky outline, no dark inner duplicate edge')
         self.assertIn('class SwitchIcon extends LinearLayout implements FocusGlide.Part', lib,
                       'a round icon says where its disc is')
         self.assertIn('icon.disc = discF;', sw, 'the ring goes round the disc alone, a circle')

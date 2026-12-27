@@ -572,7 +572,7 @@ public final class GamePage {
             }
             LayoutParams cp = (LayoutParams) cover.getLayoutParams();
             others += cp.topMargin + cp.bottomMargin;
-            int side = Math.max(PUi.dp(getContext(), 56), Math.min(MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight(), MeasureSpec.getSize(h) - others));
+            int side = Math.max(0, Math.min(MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight(), MeasureSpec.getSize(h) - others));   // the cover gives up its room before Play clips off the panel (news/shader lines at 360 dp tall); no 56 dp floor
             if (cp.width != side) { cp.width = side; cp.height = side; super.onMeasure(w, h); }
         }
 
@@ -795,7 +795,7 @@ public final class GamePage {
         LinearLayout t = upright ? new LinearLayout(a) : PUi.row(a);
         if (upright) t.setOrientation(LinearLayout.VERTICAL);
         t.setTag(new Tile(ar.key));
-        t.setMinimumHeight(PUi.dp(a, upright ? 104 : quiet ? 48 : 60));
+        t.setMinimumHeight(PUi.dp(a, upright ? 104 : quiet ? 48 : 72));   // room for the line's two lines in the narrow console pane
         int pad = PUi.dp(a, upright ? 12 : 10);
         t.setPadding(pad, PUi.dp(a, upright ? 12 : 8), pad, PUi.dp(a, upright ? 12 : 8));
         t.setBackground(ThemeParts.pressable(a, ThemeParts.Part.CARD, quiet ? Color.TRANSPARENT : PUi.col(a, R.color.pn_card), PUi.dp(a, 16), PUi.col(a, R.color.pn_card_stroke), PUi.dp(a, 1)));
@@ -805,11 +805,13 @@ public final class GamePage {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(upright ? 0 : PUi.dp(a, 12), upright ? PUi.dp(a, 8) : 0, PUi.dp(a, 4), 0);
         TextView name = PUi.text(a, ar.label, 15, R.color.pn_text, 600);
+        if (PUi.console(a)) name.setTextColor(PUi.CONSOLE_INK);
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         col.addView(name);
         TextView l = PUi.text(a, line == null ? "" : line, 13, R.color.pn_text_2, 400);
-        if (upright) l.setMaxLines(2); else l.setSingleLine(true);
+        if (PUi.console(a)) l.setTextColor(PUi.CONSOLE_SUB);
+        l.setMaxLines(2);   // the console pane is 372-462 dp: one line cut most area lines mid-word
         l.setEllipsize(android.text.TextUtils.TruncateAt.END);
         l.setVisibility(line == null || line.length() == 0 ? View.GONE : View.VISIBLE);
         col.addView(l);

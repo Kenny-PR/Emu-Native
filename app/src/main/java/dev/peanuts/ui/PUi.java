@@ -609,7 +609,8 @@ public final class PUi {
         on.setCornerRadius(dp(c, 16));
         on.setSize(dp(c, 52), dp(c, 31));
         GradientDrawable off = new GradientDrawable();
-        off.setColor(0x40FFFFFF);
+        off.setColor(console(c) ? 0x3317203A : 0x40FFFFFF);   // console rows are white glass: a white off track was invisible there
+        if (console(c)) off.setStroke(Math.max(1, dp(c, 1)), 0x4017203A);
         off.setCornerRadius(dp(c, 16));
         off.setSize(dp(c, 52), dp(c, 31));
         StateListDrawable track = new StateListDrawable();
@@ -618,6 +619,7 @@ public final class PUi {
         GradientDrawable thumb = new GradientDrawable();
         thumb.setShape(GradientDrawable.OVAL);
         thumb.setColor(Color.WHITE);
+        if (console(c)) thumb.setStroke(Math.max(1, dp(c, 1)), 0x3317203A);
         thumb.setSize(dp(c, 25), dp(c, 25));
         sw.setTrackDrawable(track);
         sw.setThumbDrawable(thumb);
@@ -679,6 +681,7 @@ public final class PUi {
         public Setting chevron(Context c) {
             ImageView ch = new ImageView(c);
             ch.setImageDrawable(icon(c, R.drawable.ic_chevron, R.color.pn_text_2));
+            if (console(c)) ch.setColorFilter(CONSOLE_SUB);   // dark themes' pn_text_2 vanishes on the white console row
             ch.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             view.addView(ch, new LinearLayout.LayoutParams(dp(c, 20), dp(c, 20)));
             return this;
@@ -740,7 +743,7 @@ public final class PUi {
             for (int i = 0; i < items.length; i++) {
                 boolean on = i == k;
                 items[i].setBackground(on && !ThemeParts.slides(c) ? ThemeParts.surface(c, ThemeParts.Part.PRIMARY, col(c, R.color.pn_primary), dp(c, 11), 0, 0) : ThemeParts.pressable(c, ThemeParts.Part.ROW, Color.TRANSPARENT, dp(c, 11), 0, 0));
-                items[i].setTextColor(col(c, on ? R.color.pn_on_primary : R.color.pn_text_2));
+                items[i].setTextColor(on ? col(c, R.color.pn_on_primary) : console(c) ? CONSOLE_SUB : col(c, R.color.pn_text_2));   // unselected words readable on the white console track in every theme
                 items[i].setSelected(on);
             }
             ThemeParts.slide(this, items[k], ThemeParts.Part.PRIMARY, col(c, R.color.pn_primary), dp(c, 11));
