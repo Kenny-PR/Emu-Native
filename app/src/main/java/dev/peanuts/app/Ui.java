@@ -314,6 +314,12 @@ final class Ui {
         int side0 = Math.max(gutter0, (w0 - dp(a, maxWidthDp)) / 2);
         scroll.setPadding(side0, dp(a, 8), side0, barBelow ? dp(a, 16) : dp(a, 24));
         scroll.setOnApplyWindowInsetsListener((v, in) -> {
+            if (dev.peanuts.ui.PUi.FULL_BLEED_TAG.equals(v.getTag())) {   // the Switch menu: frost to all four edges, no inset box round it (build 236)
+                v.setPadding(0, 0, 0, 0);
+                scrim.getLayoutParams().height = 0;
+                scrim.requestLayout();
+                return in;
+            }
             Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             int w = a.getResources().getDisplayMetrics().widthPixels;
             int gutter = dp(a, a.getResources().getConfiguration().screenWidthDp < 360 ? 16 : 20);

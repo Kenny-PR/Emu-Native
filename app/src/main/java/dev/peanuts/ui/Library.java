@@ -233,6 +233,7 @@ public final class Library {
     private boolean consoleShelf;        // Spotlight on a console screen: Kenjiro's Spotlight Shelf, hero and covers in one glass card
     private boolean switchMenu;          // Switch Classic Glass (Kenjiro's pick A): the console home menu, light frost
     private int[] switchChromePad;       // Switch: the page scroll's own padding, kept while the menu takes the whole screen (switchChrome)
+    private int[] switchChromeMargins;   // Switch: the game box's own margins, kept the same way
     private TextView switchKicker, switchTitle;   // Switch: the chosen game's kicker and name on top
     private LinearLayout switchPills;    // Switch: its state, play time and Cold pills
     private List<Cover> switchCovers = Collections.emptyList();   // Switch: the tile row's covers
@@ -2928,6 +2929,8 @@ public final class Library {
         stage.setOrientation(LinearLayout.VERTICAL);
         stage.setGravity(Gravity.CENTER_VERTICAL);
         stage.setClipChildren(false);
+        stage.setPadding(0, 0, 0, 0);
+        stage.setElevation(0);
         LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         if (box.getChildCount() > 0) stl.topMargin = PUi.dp(a, 8);
         box.addView(stage, stl);
@@ -2986,11 +2989,20 @@ public final class Library {
             View c = content.getChildAt(i);
             if (c != box) c.setVisibility(on ? View.GONE : View.VISIBLE);
         }
+        content.setPadding(0, 0, 0, 0);   // the page column itself never insets the frost
         if (box.getLayoutParams() instanceof LinearLayout.LayoutParams) {
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) box.getLayoutParams();
-            lp.topMargin = on ? 0 : PUi.dp(a, 16);   // buildHome's gap under the header: none when there is no header
+            if (on) {
+                if (switchChromeMargins == null) switchChromeMargins = new int[] {lp.leftMargin, lp.topMargin, lp.rightMargin, lp.bottomMargin};
+                lp.setMargins(0, 0, 0, 0);   // no margin on any edge: the stage is the screen, not a box in it
+            } else if (switchChromeMargins != null) {
+                lp.setMargins(switchChromeMargins[0], switchChromeMargins[1], switchChromeMargins[2], switchChromeMargins[3]);
+                switchChromeMargins = null;
+            }
             box.setLayoutParams(lp);
         }
+        box.setElevation(0);   // no shadow frame round the menu
+        content.setElevation(0);
         // the chosen tile grows 1.09 and lifts 12 dp past its frame: no parent may clip it (the cut selected icon)
         box.setClipChildren(!on);
         content.setClipChildren(!on);
@@ -2999,20 +3011,27 @@ public final class Library {
         pg.setClipChildren(!on);
         if (on) {
             if (switchChromePad == null) switchChromePad = new int[] {pg.getPaddingLeft(), pg.getPaddingTop(), pg.getPaddingRight(), pg.getPaddingBottom()};
+            // Ui.page's insets listener reapplies its gutter and 900 dp max width on every insets dispatch,
+            // which drew the inset rounded box round the menu in build 236; the tag tells it to keep the
+            // frost at all four edges (and the top scrim at height 0) until the menu leaves
+            pg.setTag(PUi.FULL_BLEED_TAG);
             pg.setPadding(0, 0, 0, 0);
+            pg.requestApplyInsets();
             pg.scrollTo(0, 0);
         } else if (switchChromePad != null) {
+            pg.setTag(null);
             pg.setPadding(switchChromePad[0], switchChromePad[1], switchChromePad[2], switchChromePad[3]);
             switchChromePad = null;
+            pg.requestApplyInsets();   // the page's gutter, max width and scrim come back from its own listener
         }
     }
 
-    /** A mockup stage measure at this screen's scale, in pixels (sd(112) is the tile: 85 dp on the Portal) */
+    /** A mockup stage measure at this screen's scale, in pixels (sd(112) is the tile: 151 dp on the Portal, 115 at 730x411) */
     private int sd(float stagePx) { return PUi.dp(a, stagePx * switchScaleF); }
 
     private void switchClassic(List<Row> show) {
         if (show.isEmpty()) return;
-        switchScaleF = HomeViews.switchScale(widthDp(), heightDp());   // the 960x540 stage scaled whole to this screen, never its numbers as dp
+        switchScaleF = HomeViews.switchScale(widthDp(), heightDp());   // sized by the screen height (HomeViews.switchScale): big console proportions, five tiles, full height
         stageBox(true);
         stage = new LinearLayout(a);
         stage.setOrientation(LinearLayout.VERTICAL);
@@ -3022,16 +3041,17 @@ public final class Library {
         LinearLayout panel = new LinearLayout(a);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setClipChildren(false);
+        panel.setElevation(0);   // no shadow frame: the frost itself is the screen
         GradientDrawable frost = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE});
         frost.setColors(new int[] {0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE}, new float[] {0f, 0.55f, 1f});   // the mockup light frost: #f4f7ff, #e3e9fb 55 %, #dbeafe
         panel.setBackground(frost);   // the mockup stage itself: full bleed, no card corners, no shadow, no inset
-        panel.setPadding(0, 0, 0, sd(18));   // hints 18 dp off the bottom, as the mockup; sides live on the rows (status 30, main 44)
+        panel.setPadding(0, 0, 0, sd(6));   // hints just off the bottom edge; sides live on the rows (status 30, main 44), all scaled
         stage.addView(panel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // the status row: avatar and name at the left, clock, Wi-Fi and battery at the right
         LinearLayout status = PUi.row(a);
         status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setPadding(sd(30), sd(16), sd(30), 0);   // the mockup status row: 16 top, 30 sides
+        status.setPadding(sd(30), sd(6), sd(30), 0);   // the status row near the top edge, 30 sides, scaled
         FrameLayout avatar = new FrameLayout(a);
         GradientDrawable disc = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF38BDF8, 0xFF6366F1, 0xFFA855F7});
         disc.setShape(GradientDrawable.OVAL);
@@ -3040,10 +3060,10 @@ public final class Library {
         ImageView emu = new ImageView(a);
         emu.setImageResource(R.drawable.ic_peanut_happy);   // the white emu silhouette, as the logo
         emu.setColorFilter(0xFFFFFFFF);
-        emu.setPadding(sd(6), sd(6), sd(6), sd(6));
+        emu.setPadding(sd(5), sd(5), sd(5), sd(5));
         emu.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         avatar.addView(emu, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        status.addView(avatar, new LinearLayout.LayoutParams(sd(38), sd(38)));
+        status.addView(avatar, new LinearLayout.LayoutParams(sd(34), sd(34)));
         LinearLayout who = new LinearLayout(a);
         who.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams whol = PUi.wrap();
@@ -3069,36 +3089,36 @@ public final class Library {
         }
         panel.addView(status, PUi.fill());
 
-        // the chosen game named on top: kicker, name at 40 sp, its pills
+        // the chosen game named on top: kicker, name at 40 stage px (54 sp on the Portal), its pills
         LinearLayout sel = new LinearLayout(a);
         sel.setOrientation(LinearLayout.VERTICAL);
         switchKicker = switchText("Ready to play", 11, SWITCH_KICKER, 850);
         switchKicker.setLetterSpacing(0.18f);
         sel.addView(switchKicker, PUi.wrap());
-        switchTitle = switchText("", 40, SWITCH_INK, 880);   // the mockup's 40, at the stage's scale (30 sp on the Portal)
+        switchTitle = switchText("", 40, SWITCH_INK, 880);   // the mockup's 40 stage px, at the height scale (54 sp on the Portal)
         switchTitle.setLetterSpacing(-0.03f);
         switchTitle.setSingleLine(true);
         switchTitle.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams ttl = PUi.fill();
-        ttl.topMargin = sd(5);
+        ttl.topMargin = sd(3);
         sel.addView(switchTitle, ttl);
         switchPills = PUi.row(a);
         LinearLayout.LayoutParams pl = PUi.fill();
-        pl.topMargin = sd(10);
+        pl.topMargin = sd(6);
         sel.addView(switchPills, pl);
         sel.setPadding(sd(44), 0, sd(44), 0);   // the mockup main column: 44 dp sides
         LinearLayout.LayoutParams sell = PUi.fill();
-        sell.topMargin = sd(24);   // main top 78: status 54 + 24
+        sell.topMargin = sd(8);   // a tight rhythm: the elements are large, the gaps between them are not
         panel.addView(sel, sell);
 
         // one row of big square tiles: the chosen one grows 1.09, lifts 12 dp, sky ring, as the mockup
-        int tileDp = Math.round(112 * switchScaleF);   // the mockup tile, scaled: 85 dp at 730x411, 75 at 640x360
+        int tileDp = Math.round(112 * switchScaleF);   // the mockup tile at the height scale: 151 dp on the Portal, 115 at 730x411, 101 at 640x360
         List<Cover> ks = new ArrayList<>();
         List<String> ids = new ArrayList<>();
         LinearLayout tilesRow = PUi.row(a);
         tilesRow.setGravity(Gravity.BOTTOM);
         tilesRow.setClipChildren(false);
-        tilesRow.setPadding(sd(44) - PUi.dp(a, 4), sd(34) - PUi.dp(a, 4), sd(44) - PUi.dp(a, 4), sd(6));   // cover edges at main's 44, tile tops 34 under the pills (the frame's 4 dp pad inside both); the chosen tile lifts into that 34, clear of the pills
+        tilesRow.setPadding(sd(44) - PUi.dp(a, 4), sd(24) - PUi.dp(a, 4), sd(44) - PUi.dp(a, 4), sd(2));   // cover edges at main's 44, tile tops 24 under the pills: the chosen lift, growth and ring take 20 of it, clear of the pills
         for (Row r : show) {
             Cover k = cover(r, tileDp, 4, true);
             ks.add(k);
@@ -3176,6 +3196,7 @@ public final class Library {
         scroll.addView(tilesRow, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams scl = PUi.fill();
         scl.topMargin = 0;   // the row's own top padding is the mockup's 34 under the pills
+        panel.addView(PUi.spacer(a), new LinearLayout.LayoutParams(1, 0, 1f));   // extra height (DeX/TV) is shared above and below the tiles, never one empty band
         panel.addView(scroll, scl);
         int at = HomeViews.indexOf(ids, chosenId);
         chosenId = ids.get(at);
@@ -3186,7 +3207,7 @@ public final class Library {
             scroll.scrollTo(Math.max(0, f.getLeft() - sd(44) + PUi.dp(a, 4)), 0);
         });
 
-        panel.addView(PUi.spacer(a), new LinearLayout.LayoutParams(1, 0, 1f));   // the mockup's icons and hints sit at the bottom, whatever the screen height
+        panel.addView(PUi.spacer(a), new LinearLayout.LayoutParams(1, 0, 2f));   // the icons and hints sit at the bottom, whatever the screen height
         // the round glass icons under the tiles, and the hints in the corner
         LinearLayout icons = PUi.row(a);
         icons.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
@@ -3222,7 +3243,7 @@ public final class Library {
             glyph.setPadding(sd(15), sd(15), sd(15), sd(15));
             glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             discF.addView(glyph, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            int discDp = Math.round(56 * switchScaleF);   // the mockup disc, scaled: 43 dp at 730x411, 37 at 640x360
+            int discDp = Math.round(56 * switchScaleF);   // the mockup disc at the height scale: 76 dp on the Portal, 58 at 730x411, 50 at 640x360
             icon.disc = discF;   // the focus ring's circle (SwitchIcon.focusRect)
             icon.ringOut = sd(3); icon.ringStroke = Math.max(1, sd(3));
             icon.addView(discF, new LinearLayout.LayoutParams(PUi.dp(a, discDp), PUi.dp(a, discDp)));
@@ -3230,7 +3251,7 @@ public final class Library {
             label.setSingleLine(true);
             label.setAlpha(0f);
             LinearLayout.LayoutParams ll = PUi.wrap();
-            ll.topMargin = sd(7);
+            ll.topMargin = sd(4);
             icon.addView(label, ll);
             Runnable run = runs[i];
             String iconKey = "switch:" + acts[i][1];
@@ -3264,7 +3285,7 @@ public final class Library {
             icons.addView(icon, il);
         }
         LinearLayout.LayoutParams icl = PUi.fill();
-        icl.topMargin = 0;   // icons' cell bottom 52 above the stage bottom: hints 32 + 2 + panel 18, all scaled
+        icl.topMargin = 0;   // the icons' cell sits above the hints, which sit at the bottom edge
         panel.addView(icons, icl);
         LinearLayout hints = PUi.row(a);
         hints.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
@@ -3273,7 +3294,7 @@ public final class Library {
         switchHint(hints, "A", "Start", () -> { Cover k = switchChosen(); if (k != null) k.tap.run(); });
         hints.setPadding(0, 0, sd(24), 0);   // hints 34 dp off the right edge, as the mockup (their own 10 included)
         LinearLayout.LayoutParams hl = PUi.fill();
-        hl.topMargin = sd(2);
+        hl.topMargin = 0;
         panel.addView(hints, hl);
         if (bloomStage) {   // falling into place, as the mockup: status, title, tiles, icons, hints
             switchFall(status, 50);
@@ -3334,7 +3355,7 @@ public final class Library {
         LinearLayout p = PUi.row(a);
         p.setGravity(Gravity.CENTER_VERTICAL);
         p.setBackground(PUi.round(0xB8FFFFFF, PUi.dp(a, 999), 0x2417203A, Math.max(1, sd(1))));
-        p.setPadding(sd(13), sd(7), sd(13), sd(7));
+        p.setPadding(sd(14), sd(6), sd(14), sd(6));
         if (dot) {
             View d = new View(a);
             GradientDrawable o = new GradientDrawable();
@@ -3345,7 +3366,7 @@ public final class Library {
             dl.rightMargin = sd(7);
             p.addView(d, dl);
         }
-        TextView t = switchText(text, 12, 0xFF26315A, 750);
+        TextView t = switchText(text, 13, 0xFF26315A, 750);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setMaxWidth(sd(maxStagePx));   // the three pills together never pass the main column (the mockup wraps; one line, ellipsised, keeps the tile row's place)

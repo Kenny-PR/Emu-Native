@@ -47,16 +47,17 @@ final class HomeViews {
     static boolean switchOnly(int widthDp, int heightDp) { return widthDp > heightDp && widthDp >= 600; }
 
     /**
-     * The Switch mockup's stage is 960x540 and every measure in it is a stage pixel, not a dp: on the Portal
-     * (730x411 dp, or 640x360 at a larger display size) the whole stage scales by this factor, so the title,
-     * tiles, discs, gaps and hints keep the mockup's proportions and the menu fits the height exactly.
-     * Using the stage numbers as dp made everything a third too large on the Portal: the icons spread across
-     * the whole width and the hints fell off the bottom. A bigger console screen caps at the stage itself
-     * (1:1, the spacer takes the extra height); a phone upright, where Switch is only a chosen view, scales
-     * to its width so the six round icons still fit across it.
+     * The Switch mockup's stage is 960x540, but its proportions read too small on a handheld (build 236 on
+     * the Portal, a 960x540 dp screen: seven tiles across, small title/discs/hints, a large empty frost
+     * band). A console menu is sized by the screen's height instead: the stage measures are drawn at
+     * height/400, so the tile is 151 dp on the Portal (115 at 730x411, 101 at 640x360), five tiles show,
+     * and the compressed vertical rhythm (Library.switchClassic: 397 stage units tall) fills the height
+     * with the hints inside. The width term keeps the six round icons on a narrow landscape screen, and
+     * 1.5 caps DeX/TV (168 dp tiles; the spacers distribute the extra height). A phone upright, where
+     * Switch is only a chosen view, still scales to its width so the round icons fit across it.
      */
     static float switchScale(int widthDp, int heightDp) {
-        if (widthDp > heightDp) return Math.min(1f, Math.min(widthDp / 960f, heightDp / 540f));
+        if (widthDp > heightDp) return Math.min(1.5f, Math.min(widthDp / 700f, heightDp / 400f));
         return Math.min(1f, widthDp / 640f);
     }
 

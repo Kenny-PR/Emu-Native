@@ -443,31 +443,44 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('new float[] {0f, 0.55f, 1f}', sw, 'frost stops')
         self.assertIn('"Your games, ready"', sw, 'status row words')
         self.assertIn('R.drawable.ic_peanut_happy', sw, 'the emu avatar disc')
-        self.assertIn('switchScaleF = HomeViews.switchScale(widthDp(), heightDp())', sw, 'the 960x540 stage scaled whole to the screen, never its numbers as dp (the Portal overflow)')
-        self.assertIn('switchTitle = switchText("", 40, SWITCH_INK, 880)', sw, 'chosen game named at the mockup 40, scaled with the stage')
+        self.assertIn('switchScaleF = HomeViews.switchScale(widthDp(), heightDp())', sw, 'sized by the screen height: build 236 read too small at the mockup proportions, seven tiles and an empty band')
+        self.assertIn('switchTitle = switchText("", 40, SWITCH_INK, 880)', sw, 'chosen game named at 40 stage px, 54 sp on the Portal at the height scale')
         self.assertIn('switchChrome(switchMenu && !rows.isEmpty() && filter != BUILDING)', lib,
                       'Switch takes the whole screen: no library header above the mockup')
         self.assertIn('c.setVisibility(on ? View.GONE : View.VISIBLE)', lib, 'header rows hide in Switch, back after')
         self.assertIn('pg.setPadding(0, 0, 0, 0)', lib, 'no page gutter round the frost: full bleed as the mockup stage')
+        # Build 236: an inset rounded box round the whole menu. Ui.page's insets listener reapplied its
+        # gutter and 900 dp max width after switchChrome zeroed the padding; the full-bleed tag stops it.
+        self.assertIn('pg.setTag(PUi.FULL_BLEED_TAG)', lib, 'the page stays full bleed through every insets dispatch')
+        self.assertIn('pg.requestApplyInsets()', lib, 'the tag takes effect at once, scrim included')
+        self.assertIn('lp.setMargins(0, 0, 0, 0)', lib, 'no box margin on any edge')
+        self.assertIn('content.setPadding(0, 0, 0, 0)', lib, 'the page column never insets the frost')
+        self.assertIn('panel.setElevation(0)', sw, 'no shadow frame round the menu')
+        ui_page = (UI.parent / 'app' / 'Ui.java').read_text(encoding='utf-8')
+        self.assertIn('PUi.FULL_BLEED_TAG.equals(v.getTag())', ui_page,
+                      'Ui.page honours the full-bleed tag: no gutter, no max width, no top scrim')
+        views_src = (UI / 'HomeViews.java').read_text(encoding='utf-8')
+        self.assertIn('Math.min(1.5f, Math.min(widthDp / 700f, heightDp / 400f))', views_src,
+                      'height-sized console scale, capped for DeX/TV')
         self.assertNotIn('frost.setCornerRadius', sw, 'no inset card corners: the stage is the screen')
-        self.assertIn('panel.setPadding(0, 0, 0, sd(18))', sw, 'hints 18 stage px off the bottom, scaled, inside the screen')
-        self.assertIn('status.setPadding(sd(30), sd(16), sd(30), 0)', sw, 'mockup status padding, scaled')
+        self.assertIn('panel.setPadding(0, 0, 0, sd(6))', sw, 'hints just off the bottom edge, inside the screen')
+        self.assertIn('status.setPadding(sd(30), sd(6), sd(30), 0)', sw, 'status row near the top edge, scaled')
         self.assertIn('sel.setPadding(sd(44), 0, sd(44), 0)', sw, 'mockup main column sides, scaled')
-        self.assertIn('panel.addView(PUi.spacer(a), new LinearLayout.LayoutParams(1, 0, 1f))', sw,
-                      'icons and hints pinned at the bottom, never cut below the fold')
+        self.assertIn('new LinearLayout.LayoutParams(1, 0, 2f)', sw,
+                      'extra height shared above and below the tiles, icons and hints at the bottom, never one empty band')
         self.assertIn('box.setClipChildren(!on)', lib, 'chosen tile scale/lift never clipped by the box')
         self.assertIn('content.setClipChildren(!on)', lib, 'nor by the page column')
         self.assertIn('pg.setClipChildren(!on)', lib, 'nor by the page scroll')
-        self.assertIn('sd(34) - PUi.dp(a, 4)', sw, 'tile tops 34 stage px under the pills: the chosen lift and ring clear them')
+        self.assertIn('sd(24) - PUi.dp(a, 4)', sw, 'tile tops 24 stage px under the pills: the chosen lift, growth and ring take 20, clear of them')
         self.assertIn('switchKicker.setLetterSpacing(0.18f)', sw, 'kicker tracking')
-        self.assertIn('int tileDp = Math.round(112 * switchScaleF)', sw, 'the mockup 112 tile at the stage scale: 85 dp on the Portal')
+        self.assertIn('int tileDp = Math.round(112 * switchScaleF)', sw, 'the 112 tile at the height scale: 151 dp on the Portal, five across')
         self.assertIn('float scale = on ? 1.09f : 1f, lift = on ? -sd(12) : 0f;', sw,
                       'chosen tile grows 1.09 and lifts 12 stage px, scaled, as the mockup')
         self.assertIn('SWITCH_SKY = 0xFF38BDF8', lib, 'sky ring on the chosen tile')
         for word in ('"Find"', '"Add game"', '"Build kits"', '"Controllers"', '"Settings"', '"Sleep"'):
             self.assertIn(word, sw, f'round icon {word}')
-        self.assertIn('int discDp = Math.round(56 * switchScaleF)', sw, 'the mockup 56 disc at the stage scale: 43 dp on the Portal')
-        self.assertIn('sd(78)', sw, '78 stage px icon cells, 26 apart, scaled: the row is 62% of the width as in the mockup, not 82%')
+        self.assertIn('int discDp = Math.round(56 * switchScaleF)', sw, 'the 56 disc at the height scale: 76 dp on the Portal')
+        self.assertIn('sd(78)', sw, '78 stage px icon cells, 26 apart, at the height scale: 807 dp wide on the Portal, inside the screen')
         for hint in ('switchHint(hints, "+", "Options"', 'switchHint(hints, "B", "Back"', 'switchHint(hints, "A", "Start"'):
             self.assertIn(hint, sw, f'corner hint {hint}')
         self.assertIn('PUi.joined("Cold", "30 fps")', sw, 'Cold pill beside state and play time')

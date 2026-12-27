@@ -42,6 +42,8 @@ import android.widget.TextView;
  * </ul>
  */
 public final class PUi {
+    /** Ui.page's scroll carries this tag while a page (the Switch menu) bleeds to all four screen edges: no gutter, no max width, no top scrim, whatever the window insets say */
+    public static final String FULL_BLEED_TAG = "emunative.full.bleed";
     private PUi() {}
 
     public enum Kind { PRIMARY, TONAL, SOFT, DANGER, QUIET, GLASS }   // SOFT: an outlined button for use on a tinted surface; GLASS: frosted glass, white at 12 % with a white 28 % hairline

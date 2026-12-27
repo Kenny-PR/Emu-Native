@@ -42,28 +42,37 @@ public final class HomeViewsJvmTest {
         check("narrow landscape keeps views", HomeViews.switchOnly(540, 360), false);
         check("square keeps views", HomeViews.switchOnly(700, 700), false);
 
-        // the Switch stage (960x540 mockup px) scaled whole to the screen, never its numbers as dp:
-        // at 730x411 the unscaled menu overflowed the height and spread the icons across the whole width
-        check("Portal stage scale", Math.round(HomeViews.switchScale(730, 411) * 1000), 760);
-        check("Portal 640 stage scale", Math.round(HomeViews.switchScale(640, 360) * 1000), 667);
-        check("stage itself 1:1", Math.round(HomeViews.switchScale(960, 540) * 1000), 1000);
-        check("bigger console caps at the stage", Math.round(HomeViews.switchScale(1280, 720) * 1000), 1000);
+        // the Switch menu is sized by the screen height (build 236: the mockup's own proportions read too
+        // small on the Portal, seven tiles across and a large empty band): height/400, capped at 1.5
+        check("Portal 730 height scale", Math.round(HomeViews.switchScale(730, 411) * 1000), 1028);
+        check("Portal 640 height scale", Math.round(HomeViews.switchScale(640, 360) * 1000), 900);
+        check("Portal itself height scale", Math.round(HomeViews.switchScale(960, 540) * 1000), 1350);
+        check("bigger console caps at 1.5", Math.round(HomeViews.switchScale(1280, 720) * 1000), 1500);
+        check("narrow landscape keeps icons on screen", Math.round(HomeViews.switchScale(600, 360) * 1000), 857);
         check("phone upright scales to its width", Math.round(HomeViews.switchScale(411, 891) * 1000), 642);
-        for (int[] g : new int[][] {{730, 411}, {640, 360}, {960, 540}}) {
+        for (int[] g : new int[][] {{730, 411}, {640, 360}, {960, 540}, {1280, 720}}) {
             float sc = HomeViews.switchScale(g[0], g[1]);
-            // bounds in dp, from the mockup measures Library draws with (stage px x scale)
-            check(g[0] + " tile", Math.round(112 * sc), g[0] == 730 ? 85 : g[0] == 640 ? 75 : 112);
-            check(g[0] + " disc", Math.round(56 * sc), g[0] == 730 ? 43 : g[0] == 640 ? 37 : 56);
-            check(g[0] + " title sp", Math.round(40 * sc), g[0] == 730 ? 30 : g[0] == 640 ? 27 : 40);
+            // bounds in dp, from the measures Library draws with (stage px x scale)
+            check(g[0] + " tile", Math.round(112 * sc), g[0] == 730 ? 115 : g[0] == 640 ? 101 : g[0] == 960 ? 151 : 168);
+            check(g[0] + " disc", Math.round(56 * sc), g[0] == 730 ? 58 : g[0] == 640 ? 50 : g[0] == 960 ? 76 : 84);
+            check(g[0] + " title sp", Math.round(40 * sc), g[0] == 730 ? 41 : g[0] == 640 ? 36 : g[0] == 960 ? 54 : 60);
             float iconsW = (6 * 78 + 5 * 26) * sc;   // six 78 cells, 26 apart: 598 stage px, centred
-            check(g[0] + " icons fit with margin", iconsW < g[0] - 2 * 44 * sc, true);
-            float pillsBottom = 78 + 13 + 5 + 46 + 10 + 28;   // main top, kicker, title, pills (Android line heights)
-            float chosenRingTop = pillsBottom + 34 - 12 - 112 * 0.09f / 2 - 3;   // tile top, lift, growth, outline offset
-            check(g[0] + " chosen ring clears the pills", chosenRingTop > pillsBottom + 10, true);
-            float tileBottom = (pillsBottom + 34 + 112) * sc;
-            float iconsTop = g[1] - 52 * sc - 77 * sc;   // cell bottom 52 up, cell 77 tall
-            check(g[0] + " tiles clear the icons", tileBottom < iconsTop, true);
-            check(g[0] + " hints inside", g[1] - 18 * sc <= g[1] && 52 * sc < g[1], true);
+            check(g[0] + " icons fit with margin", iconsW < g[0] - 2 * 30 * sc, true);
+            // the vertical rhythm in stage units (Library.switchClassic): status 6+34, sel margin 8,
+            // kicker 12, title 3+42, pills 6+25, tile row 24+112+2 (frame pad inside), icons 12+56+4+13,
+            // hints 24, panel bottom 6: 397 of the 400 the scale budgets, so nothing is cut and no band is left
+            float pillsBottom = 40 + 8 + 12 + 3 + 42 + 6 + 25;
+            float chosenRingTop = pillsBottom + 24 - 12 - 112 * 0.09f / 2 - 3;   // tile top, lift, growth, outline offset
+            check(g[0] + " chosen ring clears the pills", chosenRingTop > pillsBottom + 3, true);
+            float contentH = 397 * sc;
+            check(g[0] + " menu fills the height, hints inside", contentH <= g[1] && contentH > g[1] - 130, true);
+            float extra = Math.max(0, g[1] - contentH);   // shared by the two spacers, 1:2 above and below the tiles
+            float tileFrameBottom = (pillsBottom + 24 + 112 + 2) * sc + extra / 3;
+            float iconsRingTop = g[1] - (6 + 24 + 85) * sc;   // hints and panel bottom under the icon cells; the focused ring reaches the cell top
+            check(g[0] + " tiles clear the focused disc ring", iconsRingTop - tileFrameBottom > 3 * sc, true);
+            // five tiles show across the main column, not seven: big console tiles
+            float visible = (g[0] - 88 * sc + 16 * sc) / (128 * sc);
+            check(g[0] + " about five tiles visible", visible > 4.4f && visible < 6.2f, true);
         }
 
         // the dock: a phone held upright only
