@@ -57,9 +57,14 @@ class Ambient(unittest.TestCase):
         main = read(BANANA / 'MainActivity.java')
         self.assertIn('bananas.stopWhenIdle();', main)
         for hook in ('@Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { awake(); return super.dispatchTouchEvent(e); }',
-                     '@Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) { awake(); return super.dispatchGenericMotionEvent(e); }',
                      'private static void awake() { dev.peanuts.ui.Ambient.poke(android.os.SystemClock.uptimeMillis()); }'):
             self.assertIn(hook, main)
+        stick = method(main, '@Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {')
+        self.assertLess(stick.index('awake();'), stick.index('return true;'),
+                        'a stick move wakes the background before the welcome tour traps it')
+        self.assertIn('if (welcomeView != null && (e.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) != 0) return true;',
+                      stick, 'the stick never moves the games behind the welcome tour')
+        self.assertIn('return super.dispatchGenericMotionEvent(e);', stick)
         keys = method(main, '@Override public boolean dispatchKeyEvent(KeyEvent e) {')
         self.assertLess(keys.index('awake();'), keys.index('return true;'), 'a controller key wakes it before any shortcut returns')
         self.assertIn('awake();', method(main, '@Override public void onWindowFocusChanged(boolean focus) {'))
