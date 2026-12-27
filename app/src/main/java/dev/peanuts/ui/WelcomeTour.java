@@ -88,6 +88,7 @@ public final class WelcomeTour {
         final Activity a;
         final FrameLayout root;
         final LinearLayout card;
+        final ScrollView scroll;
         final TextView kicker, title, body;
         final LinearLayout chips, dots;
         final DemoView demo;
@@ -97,9 +98,9 @@ public final class WelcomeTour {
         int page;
         boolean done;
 
-        State(Activity a, FrameLayout root, LinearLayout card, TextView kicker, TextView title, TextView body,
+        State(Activity a, FrameLayout root, LinearLayout card, ScrollView scroll, TextView kicker, TextView title, TextView body,
               LinearLayout chips, LinearLayout dots, DemoView demo, Button back, Button next, Runnable onDone) {
-            this.a = a; this.root = root; this.card = card; this.kicker = kicker; this.title = title; this.body = body;
+            this.a = a; this.root = root; this.card = card; this.scroll = scroll; this.kicker = kicker; this.title = title; this.body = body;
             this.chips = chips; this.dots = dots; this.demo = demo; this.back = back; this.next = next; this.onDone = onDone;
         }
 
@@ -141,7 +142,16 @@ public final class WelcomeTour {
             back.setVisibility(page == 0 ? View.INVISIBLE : View.VISIBLE);
             next.setText(page == PAGES.length - 1 ? "Start exploring" : "Next");   // one clear Next on every page but the last
             card.setContentDescription(p[1] + ". " + p[2]);
-            Motion.bloomIn(card, 0, 0.94f);   // Glass Bloom between pages: calm, tiny overshoot, no bounce
+            scroll.scrollTo(0, 0);   // every page starts at its title, never scrolled into the blank under the chips
+            // The card rests fully visible. Reset that before the bloom: bloomIn fades back to the alpha it
+            // finds, so a page change landing mid-fade (or a first show before the window attaches, on a
+            // console) left the whole card invisible over a blank blue screen (Kenjiro's Portal, build 231)
+            card.animate().cancel();
+            card.setAlpha(1f);
+            card.setScaleX(1f);
+            card.setScaleY(1f);
+            if (card.isAttachedToWindow()) Motion.bloomIn(card, 0, 0.94f);   // Glass Bloom between pages: calm, tiny overshoot, no bounce
+            else card.post(() -> Motion.bloomIn(card, 0, 0.94f));   // first show: bloom once attached, never into the void
         }
 
         /** The Next button, and the controller's A button: the next page, or finish from the last */
@@ -191,7 +201,7 @@ public final class WelcomeTour {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         int width = Math.min(PUi.dp(a, landscape ? 880 : 560),
                 a.getResources().getDisplayMetrics().widthPixels - PUi.dp(a, compact ? 32 : 40));
-        root.addView(column, new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+        root.addView(column, new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP));   // top, never vertically centred: the footer belongs at the bottom
 
         // The emu on its blue-to-purple disc, gently bobbing: alive, calm, never cartoonish
         int discDp = compact ? 52 : 112;
@@ -217,14 +227,21 @@ public final class WelcomeTour {
                         }
                     }).start();
         }
-        Motion.bloomIn(disc, 0, 0.82f);
+        disc.setAlpha(1f);
+        disc.post(() -> Motion.bloomIn(disc, 0, 0.82f));   // once attached, for the same reason as the card
 
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(PUi.round(0x33FFFFFF, PUi.dp(a, 36), 0x40FFFFFF, PUi.dp(a, 1)));
         card.setPadding(PUi.dp(a, compact ? 18 : 26), PUi.dp(a, compact ? 14 : 24),
                 PUi.dp(a, compact ? 18 : 26), PUi.dp(a, compact ? 14 : 24));
-        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
+        // On a console the card gets an explicit height (window less the root padding, the footer and its
+        // margin), not a weight: on Kenjiro's Portal the weighted card collapsed and the footer floated at
+        // mid-screen over blank blue (build 231). Explicit height fills the screen either way the column
+        // is measured, and the words scroll inside the card
+        LinearLayout.LayoutParams cardLp = compact
+                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, Math.max(140, cf.screenHeightDp - 82)))
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
         if (!compact) cardLp.topMargin = PUi.dp(a, 26);
         column.addView(card, cardLp);
 
@@ -237,7 +254,7 @@ public final class WelcomeTour {
         inner.setOrientation(LinearLayout.VERTICAL);
         cardScroll.addView(inner, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        card.addView(cardScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        card.addView(cardScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         TextView kicker = PUi.text(a, "", 12, android.R.color.white, 800);
         kicker.setLetterSpacing(0.18f);
@@ -354,7 +371,7 @@ public final class WelcomeTour {
         cardScroll.setNextFocusLeftId(cardScroll.getId());
         cardScroll.setNextFocusRightId(cardScroll.getId());
 
-        State state = new State(a, root, card, kicker, title, body, chips, dots, demo, back, next, onDone);
+        State state = new State(a, root, card, cardScroll, kicker, title, body, chips, dots, demo, back, next, onDone);
         current = state;   // Back finds the tour here
         back.setOnClickListener(v -> state.show(state.page - 1));
         skip.setOnClickListener(v -> state.finish());

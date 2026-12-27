@@ -318,9 +318,15 @@ class WelcomeTourLiquidFrostDefault(unittest.TestCase):
         # and the library loads only after the tour.
         tour = (UI / 'WelcomeTour.java').read_text(encoding='utf-8')
         self.assertIn('boolean compact = cf.screenHeightDp < 600;', tour, 'short console screens are compact')
-        self.assertIn('ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER', tour, 'the column fills the window height')
-        self.assertIn('new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1)', tour,
-                      'the card takes the height that is left')
+        self.assertIn('Gravity.CENTER_HORIZONTAL | Gravity.TOP', tour,
+                      'the column is pinned to the top, never vertically centred with the footer mid-screen')
+        self.assertIn('Math.max(140, cf.screenHeightDp - 82)', tour,
+                      'on a console the card has an explicit height, not a weight that collapsed on the Portal')
+        self.assertIn('card.setAlpha(1f);', tour,
+                      'the card rests fully visible: a bloom never fades it back to a mid-fade alpha')
+        self.assertIn('card.post(() -> Motion.bloomIn(card, 0, 0.94f))', tour,
+                      'the first bloom waits for attach, never into the void')
+        self.assertIn('scroll.scrollTo(0, 0);', tour, 'every page starts at its title')
         self.assertIn('ScrollView cardScroll = new ScrollView(a);', tour, 'words and demo scroll inside the card')
         self.assertIn('column.addView(buttons, buttonsLp);', tour, 'the footer is under the card, always on screen')
         self.assertIn('next.setMinWidth(PUi.dp(a, 160));', tour, 'a clear, wide Next button')
