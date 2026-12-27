@@ -30,6 +30,7 @@ import android.widget.ListAdapter;
 import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
+import android.widget.SpinnerAdapter;
 import android.widget.TextView;
 
 import dev.peanuts.app.R;
@@ -574,11 +575,16 @@ public class Sheet extends AlertDialog.Builder {
     }
 
     /** A choice list's adapter with the panel's ink on every item (see create) */
-    private final class PanelAdapter implements ListAdapter {
+    private final class PanelAdapter implements ListAdapter, SpinnerAdapter {
         private final ListAdapter inner;
         PanelAdapter(ListAdapter inner) { this.inner = inner; }
         @Override public View getView(int pos, View convert, ViewGroup parent) { return paint(inner.getView(pos, convert, parent), pos); }
-        @Override public View getDropDownView(int pos, View convert, ViewGroup parent) { return paint(inner.getDropDownView(pos, convert, parent), pos); }
+        @Override public View getDropDownView(int pos, View convert, ViewGroup parent) {
+            View v = inner instanceof SpinnerAdapter
+                    ? ((SpinnerAdapter) inner).getDropDownView(pos, convert, parent)
+                    : inner.getView(pos, convert, parent);
+            return paint(v, pos);
+        }
         private View paint(View v, int pos) {
             Context c = getContext();
             boolean on = isEnabled(pos);
