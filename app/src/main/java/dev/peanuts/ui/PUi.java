@@ -743,7 +743,7 @@ public final class PUi {
             for (int i = 0; i < items.length; i++) {
                 boolean on = i == k;
                 items[i].setBackground(on && !ThemeParts.slides(c) ? ThemeParts.surface(c, ThemeParts.Part.PRIMARY, col(c, R.color.pn_primary), dp(c, 11), 0, 0) : ThemeParts.pressable(c, ThemeParts.Part.ROW, Color.TRANSPARENT, dp(c, 11), 0, 0));
-                items[i].setTextColor(on ? col(c, R.color.pn_on_primary) : console(c) ? CONSOLE_SUB : col(c, R.color.pn_text_2));   // unselected words readable on the white console track in every theme
+                items[i].setTextColor(on ? col(c, R.color.pn_on_primary) : dev.peanuts.ui.PUi.console(c) ? dev.peanuts.ui.PUi.CONSOLE_SUB : col(c, R.color.pn_text_2));
                 items[i].setSelected(on);
             }
             ThemeParts.slide(this, items[k], ThemeParts.Part.PRIMARY, col(c, R.color.pn_primary), dp(c, 11));
