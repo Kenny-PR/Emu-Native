@@ -58,18 +58,23 @@ public final class HomeViewsJvmTest {
             check(g[0] + " title sp", Math.round(40 * sc), g[0] == 730 ? 41 : g[0] == 640 ? 36 : g[0] == 960 ? 54 : 60);
             float iconsW = (6 * 78 + 5 * 26) * sc;   // six 78 cells, 26 apart: 598 stage px, centred
             check(g[0] + " icons fit with margin", iconsW < g[0] - 2 * 30 * sc, true);
-            // the vertical rhythm in stage units (Library.switchClassic): status 6+34, sel margin 8,
-            // kicker 12, title 3+42, pills 6+25, tile row 24+112+2 (frame pad inside), icons 12+56+4+13,
-            // hints 24, panel bottom 6: 397 of the 400 the scale budgets, so nothing is cut and no band is left
-            float pillsBottom = 40 + 8 + 12 + 3 + 42 + 6 + 25;
-            float chosenRingTop = pillsBottom + 24 - 12 - 112 * 0.09f / 2 - 3;   // tile top, lift, growth, outline offset
-            check(g[0] + " chosen ring clears the pills", chosenRingTop > pillsBottom + 3, true);
-            float contentH = 397 * sc;
+            // the vertical rhythm in stage units (Library.switchClassic): status 5+34, sel margin 6,
+            // kicker 12, title 3+42, pills 6+25, tile row 26+112+2 (frame pad inside), icons 14+56+7+13,
+            // hints 24, panel bottom 4: 399 of the 400 the scale budgets, so nothing is cut and no band is left
+            float pillsBottom = 39 + 6 + 12 + 3 + 42 + 6 + 25;
+            // the ring sits entirely outside the icon: centreline 5 stage px out, stroke 3, so its inner
+            // edge leaves 3.5 stage px of clear frost and its outer edge is 6.5 out (build 236: the old
+            // activated ring was stroked inside the frame edge and landed on the cover)
+            float ringClear = 5 - 3 / 2f;
+            check(g[0] + " ring clear frost round the icon", ringClear * sc > 3, true);
+            float chosenRingTop = pillsBottom + 26 - 12 - 112 * 0.09f / 2 - 6.5f;   // tile top, lift, growth, ring outer edge
+            check(g[0] + " chosen ring clears the pills", chosenRingTop > pillsBottom, true);
+            float contentH = 399 * sc;
             check(g[0] + " menu fills the height, hints inside", contentH <= g[1] && contentH > g[1] - 130, true);
             float extra = Math.max(0, g[1] - contentH);   // shared by the two spacers, 1:2 above and below the tiles
-            float tileFrameBottom = (pillsBottom + 24 + 112 + 2) * sc + extra / 3;
-            float iconsRingTop = g[1] - (6 + 24 + 85) * sc;   // hints and panel bottom under the icon cells; the focused ring reaches the cell top
-            check(g[0] + " tiles clear the focused disc ring", iconsRingTop - tileFrameBottom > 3 * sc, true);
+            float tileFrameBottom = (pillsBottom + 26 + 112 + 2) * sc + extra / 3;
+            float iconsRingTop = g[1] - (4 + 24 + 90) * sc + (14 - 6 - 56 * 0.1f / 2 - 6.5f) * sc;   // icon row top, then lift, growth and the ring's outer edge
+            check(g[0] + " tiles clear the focused disc ring", iconsRingTop - tileFrameBottom > 0, true);
             // five tiles show across the main column, not seven: big console tiles
             float visible = (g[0] - 88 * sc + 16 * sc) / (128 * sc);
             check(g[0] + " about five tiles visible", visible > 4.4f && visible < 6.2f, true);

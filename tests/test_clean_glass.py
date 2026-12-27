@@ -463,15 +463,15 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('Math.min(1.5f, Math.min(widthDp / 700f, heightDp / 400f))', views_src,
                       'height-sized console scale, capped for DeX/TV')
         self.assertNotIn('frost.setCornerRadius', sw, 'no inset card corners: the stage is the screen')
-        self.assertIn('panel.setPadding(0, 0, 0, sd(6))', sw, 'hints just off the bottom edge, inside the screen')
-        self.assertIn('status.setPadding(sd(30), sd(6), sd(30), 0)', sw, 'status row near the top edge, scaled')
+        self.assertIn('panel.setPadding(0, 0, 0, sd(4))', sw, 'hints just off the bottom edge, inside the screen')
+        self.assertIn('status.setPadding(sd(30), sd(5), sd(30), 0)', sw, 'status row near the top edge, scaled')
         self.assertIn('sel.setPadding(sd(44), 0, sd(44), 0)', sw, 'mockup main column sides, scaled')
         self.assertIn('new LinearLayout.LayoutParams(1, 0, 2f)', sw,
                       'extra height shared above and below the tiles, icons and hints at the bottom, never one empty band')
         self.assertIn('box.setClipChildren(!on)', lib, 'chosen tile scale/lift never clipped by the box')
         self.assertIn('content.setClipChildren(!on)', lib, 'nor by the page column')
         self.assertIn('pg.setClipChildren(!on)', lib, 'nor by the page scroll')
-        self.assertIn('sd(24) - PUi.dp(a, 4)', sw, 'tile tops 24 stage px under the pills: the chosen lift, growth and ring take 20, clear of them')
+        self.assertIn('sd(26) - PUi.dp(a, 4)', sw, 'tile tops 26 stage px under the pills: lift, growth and the outside ring take 23.5, clear of them')
         self.assertIn('switchKicker.setLetterSpacing(0.18f)', sw, 'kicker tracking')
         self.assertIn('int tileDp = Math.round(112 * switchScaleF)', sw, 'the 112 tile at the height scale: 151 dp on the Portal, five across')
         self.assertIn('float scale = on ? 1.09f : 1f, lift = on ? -sd(12) : 0f;', sw,
@@ -507,6 +507,20 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('disc.getWidth() * getScaleX() / 2f', lib, 'the disc ring radius is half the disc: round, not square')
         self.assertEqual(sw.count('setDefaultFocusHighlightEnabled(false)'), 2,
                          "Android's square focus highlight off on tiles and round icons")
+        # build 236: a line overlapped the chosen icon. The activated ring was stroked inside the
+        # frame's edge (4 dp from the cover), so its inner edge landed on the cover, on nearly the
+        # same line as the gliding ring; the glow reached back across the gap; the cover's glass rim
+        # stroked inside the picture's edge; elevation drew a shadow edge. One ring now, entirely
+        # outside the icon with clear frost, glow outward only, no rim, no elevation, no ripple mask.
+        self.assertIn('cf.switchOut = sd(5)', sw, 'tile ring centreline 5 stage px out: 3.5 of clear frost')
+        self.assertIn('icon.ringOut = sd(5)', sw, 'disc ring centreline 5 stage px out: 3.5 of clear frost')
+        self.assertIn('PUi.dp(a, 4) - sd(6.5f)', sw, 'chosen-not-focused ring expanded past the frame to the same outside line')
+        self.assertNotIn('new RippleDrawable', sw, 'no ripple mask line over the tile')
+        self.assertIn('f.setElevation(0)', sw, 'no shadow edge under the chosen tile')
+        self.assertIn('discF.setElevation(0)', sw, 'no shadow line under the disc')
+        self.assertIn('((LayerDrawable) tileBg).getDrawable(0)', sw, 'cover glass rim off in this menu: picture alone')
+        glass = (UI / 'Glass.java').read_text(encoding='utf-8')
+        self.assertIn('float out = (glowW - strokePx) / 2f;', glass, 'glow starts at the ring inner edge, spreads outward only')
 
 
 if __name__ == '__main__':

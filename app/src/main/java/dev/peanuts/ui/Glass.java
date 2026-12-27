@@ -232,11 +232,15 @@ public final class Glass {
             if (alpha <= 0.01f || r.isEmpty()) return;
             float rad = Math.min(radius, Math.min(r.width(), r.height()) / 2f);
             for (int i = 3; i >= 1; i--) {
-                glow.setStrokeWidth(strokePx + i * 2.4f * d);
+                float glowW = strokePx + i * 0.9f * d;   // a short halo: its outer edge stays clear of the pills above and the label below
+                glow.setStrokeWidth(glowW);
                 glow.setColor(alpha(color, alpha * (0.16f / i)));
+                // the glow starts at the ring's inner edge and spreads outward only: centred on a rect
+                // just outside the ring, its wide stroke reached back across the clear frost to the icon
+                float out = (glowW - strokePx) / 2f;
                 at.set(r);
-                at.inset(-i * 1.1f * d, -i * 1.1f * d);
-                c.drawRoundRect(at, rad + i * 1.1f * d, rad + i * 1.1f * d, glow);
+                at.inset(-out, -out);
+                c.drawRoundRect(at, rad + out, rad + out, glow);
             }
             tube.setShader(null);
             shadedTop = shadedBottom = Float.NaN;   // the glass tube's gradient is made again next time
