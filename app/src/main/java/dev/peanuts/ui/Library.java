@@ -224,6 +224,7 @@ public final class Library {
     private View heroScrim, heroPills, heroSweep;   // the hero's bottom scrim, its status pills and the Glass Bloom light sweep, rebuilt with its art
     private long heroBloomAt;            // when the hero last bloomed: a held direction swaps games faster than a bloom, those fade instead
     private boolean bloomStage;          // this rebuild was the user's (or the first): Spotlight's hero, facts and covers bloom in
+    private boolean consoleShelf;        // Spotlight on a console screen: Kenjiro's Spotlight Shelf, hero and covers in one glass card
     private LinearLayout facts;          // the chosen game's facts at the large cover
     private LinearLayout stage;          // Row, Carousel and Spotlight: the strip and its facts, between the tabs and the key bar (stageBox)
     private boolean stageLocked;         // the stage holds the page at its top (stageBox; let go when even the least cover does not fit, fit)
@@ -2920,13 +2921,14 @@ public final class Library {
      */
     private void spotlight(List<Row> show) {
         if (show.isEmpty()) return;
+        consoleShelf = !docked() && widthDp() > heightDp() && widthDp() >= 600;   // a console screen (AYN Portal, DeX, TV): the Spotlight Shelf mockup
         int content = Math.min(widthDp(), 900) - 40;
-        int big = PUi.dp(a, 104), small = PUi.dp(a, 96), gap = PUi.dp(a, 14);
+        int big = PUi.dp(a, consoleShelf ? 64 : 104), small = PUi.dp(a, consoleShelf ? 56 : 96), gap = PUi.dp(a, consoleShelf ? 10 : 14);
         List<Cover> ks = new ArrayList<>();
         List<View> views = new ArrayList<>();
         List<String> ids = new ArrayList<>();
         for (Row r : show) {
-            Cover k = cover(r, 96, 4, true);   // the frame less the 4 dp the glow ring needs on each side, as a grid cell's
+            Cover k = cover(r, consoleShelf ? 56 : 96, 4, true);   // the frame less the 4 dp the glow ring needs on each side, as a grid cell's; the shelf's covers are 56 dp, as the mockup
             ks.add(k); views.add(k.frame); ids.add(r.id());
         }
         shelfCovers = ks;
@@ -2983,10 +2985,47 @@ public final class Library {
         box.addView(stage, stl);
         hero = heroBox();
         int heroPx = Math.min(PUi.dp(a, 240), Math.round(content * 0.62f * a.getResources().getDisplayMetrics().density));
-        PUi.add(stage, hero, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heroPx));
-        PUi.add(stage, facts, 12);
         factsKeys = facts;
-        PUi.add(stage, sh, 12);
+        if (consoleShelf) {
+            // Spotlight Shelf (Kenjiro's pick D, exact mockup): hero and covers inside one glass card, full width.
+            // Banner on top (title and pills bottom-left in heroOverlay, Play and Game page bottom-right as the
+            // facts), the shelf of covers inside the same card at the bottom; no separate facts or covers row.
+            LinearLayout card = new LinearLayout(a);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(PUi.glass(a, 28));
+            card.setClipToOutline(true);
+            card.setElevation(PUi.dp(a, 8));
+            FrameLayout top = new FrameLayout(a);
+            top.addView(hero, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            facts.setGravity(Gravity.END);
+            FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
+            flp.rightMargin = PUi.dp(a, 26);
+            flp.bottomMargin = PUi.dp(a, 18);
+            top.addView(facts, flp);
+            card.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(PUi.dp(a, 140), heroPx - PUi.dp(a, 84))));
+            LinearLayout shelfWrap = new LinearLayout(a);
+            shelfWrap.setOrientation(LinearLayout.VERTICAL);
+            GradientDrawable shelfBg = new GradientDrawable();
+            shelfBg.setColor(0x6B140C46);   // the mockup shelf: rgba(20,12,70,.42)
+            float r28 = PUi.dp(a, 28);
+            shelfBg.setCornerRadii(new float[] {0, 0, 0, 0, r28, r28, r28, r28});
+            shelfWrap.setBackground(shelfBg);
+            View divider = new View(a);
+            divider.setBackgroundColor(0x47FFFFFF);   // border-top: white at 28 %, as the mockup
+            shelfWrap.addView(divider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, PUi.dp(a, 1))));
+            LinearLayout.LayoutParams shlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            shlp.leftMargin = PUi.dp(a, 16);
+            shlp.rightMargin = PUi.dp(a, 16);
+            shlp.topMargin = PUi.dp(a, 12);
+            shlp.bottomMargin = PUi.dp(a, 14);
+            shelfWrap.addView(sh, shlp);
+            card.addView(shelfWrap, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            PUi.add(stage, card, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
+            PUi.add(stage, hero, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heroPx));
+            PUi.add(stage, facts, 12);
+            PUi.add(stage, sh, 12);
+        }
         if (!docked() && Pads.connected(a)) {   // a wide screen with a controller: what the keys do, at the bottom, as a console's home says it
             keyBar = new LinearLayout(a);
             keyBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -3027,10 +3066,16 @@ public final class Library {
         });
     }
 
-    /** The hero's frame: rounded 16 dp, the art clipped to it; the game is named by the strip, so it says nothing to a screen reader */
+    /** The hero's frame: rounded 16 dp (28 dp on the console Spotlight Shelf card), the art clipped to it; the game is named by the strip, so it says nothing to a screen reader */
     private FrameLayout heroBox() {
         FrameLayout f = new FrameLayout(a);
-        f.setBackground(PUi.round(PUi.col(a, R.color.pn_card), PUi.dp(a, 16), 0, 0));
+        if (consoleShelf) {
+            GradientDrawable top = new GradientDrawable();
+            top.setColor(PUi.col(a, R.color.pn_card));
+            float r28 = PUi.dp(a, 28);
+            top.setCornerRadii(new float[] {r28, r28, r28, r28, 0, 0, 0, 0});   // banner top corners only: its bottom meets the shelf inside the card
+            f.setBackground(top);
+        } else f.setBackground(PUi.round(PUi.col(a, R.color.pn_card), PUi.dp(a, 16), 0, 0));
         f.setClipToOutline(true);
         f.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return f;
@@ -3120,8 +3165,14 @@ public final class Library {
         if (heroPills != null && heroPills.getParent() instanceof ViewGroup) ((ViewGroup) heroPills.getParent()).removeView(heroPills);
         if (heroSweep != null && heroSweep.getParent() instanceof ViewGroup) ((ViewGroup) heroSweep.getParent()).removeView(heroSweep);
         heroScrim = null; heroPills = null; heroSweep = null;
-        GradientDrawable scrim = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x2E14082E, 0x00000000, 0x4014082E, 0xCC0D0520});   // SwitchU batch test: a violet veil, top and bottom, so the art melts into Home and the pills read
-        scrim.setColors(new int[] {0x2E14082E, 0x00000000, 0x4014082E, 0xCC0D0520}, new float[] {0f, 0.38f, 0.78f, 1f});
+        GradientDrawable scrim;
+        if (consoleShelf) {   // the Spotlight Shelf shade: dark at the left where the title stands, clear over the art at the right
+            scrim = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0xAD080424, 0x33080424, 0x00000000});
+            scrim.setColors(new int[] {0xAD080424, 0x33080424, 0x00000000}, new float[] {0f, 0.52f, 0.76f});
+        } else {
+            scrim = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x2E14082E, 0x00000000, 0x4014082E, 0xCC0D0520});   // SwitchU batch test: a violet veil, top and bottom, so the art melts into Home and the pills read
+            scrim.setColors(new int[] {0x2E14082E, 0x00000000, 0x4014082E, 0xCC0D0520}, new float[] {0f, 0.38f, 0.78f, 1f});
+        }
         View s = new View(a);
         s.setBackground(scrim);
         s.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -3149,6 +3200,33 @@ public final class Library {
         }
         heroSweep = heroSweepView();   // Glass Bloom's light band, over the art and the scrim, under the pills; hidden at rest
         hero.addView(heroSweep, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (consoleShelf) {
+            // the mockup info row: the title at 40 sp, the pills beside it, bottom-left inside the banner;
+            // room at the right for Play and Game page when no controller key bar says them
+            LinearLayout info = new LinearLayout(a);
+            info.setOrientation(LinearLayout.HORIZONTAL);
+            info.setGravity(Gravity.CENTER_VERTICAL);
+            info.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            TextView title = PUi.text(a, k.name, 40, R.color.pn_text, 800);
+            title.setTextColor(0xFFFFFFFF);
+            title.setLetterSpacing(-0.035f);
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            title.setMaxWidth(PUi.dp(a, 420));
+            info.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (any) {
+                LinearLayout.LayoutParams plp2 = PUi.wrap();
+                plp2.leftMargin = PUi.dp(a, 20);
+                info.addView(pills, plp2);
+            }
+            FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
+            ip.leftMargin = PUi.dp(a, 28);
+            ip.rightMargin = PUi.dp(a, keyBar == null ? 330 : 28);
+            ip.bottomMargin = PUi.dp(a, 18);
+            hero.addView(info, ip);
+            heroPills = info;
+            return;
+        }
         if (!any) return;   // no status to say: the scrim and the sweep alone
         FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         pp.bottomMargin = PUi.dp(a, 12);
@@ -3172,8 +3250,8 @@ public final class Library {
         LinearLayout p = new LinearLayout(a);
         p.setOrientation(LinearLayout.HORIZONTAL);
         p.setGravity(Gravity.CENTER_VERTICAL);
-        p.setBackground(PUi.glass(a, 999));
-        int hp = PUi.dp(a, 10), vp = PUi.dp(a, 6);
+        p.setBackground(consoleShelf ? PUi.round(0x8C1E125F, PUi.dp(a, 999), 0x61FFFFFF, Math.max(1, PUi.dp(a, 1))) : PUi.glass(a, 999));   // the mockup pill: rgba(30,18,95,.55), white 38 % rim
+        int hp = PUi.dp(a, consoleShelf ? 14 : 10), vp = PUi.dp(a, consoleShelf ? 8 : 6);
         p.setPadding(hp, vp, hp, vp);
         if (check) {
             ImageView ok = round(16, R.color.pn_leaf, 0, "check", R.color.pn_on_leaf);
@@ -3181,7 +3259,8 @@ public final class Library {
             olp.rightMargin = PUi.dp(a, 6);
             p.addView(ok, olp);
         }
-        TextView t = PUi.text(a, text, 12, R.color.pn_text, 600);
+        TextView t = PUi.text(a, text, consoleShelf ? 12.5f : 12, R.color.pn_text, consoleShelf ? 700 : 600);
+        if (consoleShelf) t.setTextColor(0xFFFFFFFF);
         t.setSingleLine(true);
         p.addView(t, PUi.wrap());
         return p;
@@ -3226,7 +3305,7 @@ public final class Library {
             @Override public void onGlobalLayout() {
                 if (vto.isAlive()) vto.removeOnGlobalLayoutListener(this);
                 if (shelf != sh || stage != st || st == null || view != forView || facts == null || sh.count() == 0 || st.getHeight() == 0 || hero != h) return;
-                int under = facts.getHeight() + sh.getHeight() + PUi.dp(a, 24);   // the facts and the strip, and the 12 dp gaps above each
+                int under = consoleShelf ? sh.getHeight() + PUi.dp(a, 27) : facts.getHeight() + sh.getHeight() + PUi.dp(a, 24);   // console: the shelf inside the card (divider, 12 over, 14 under); else the facts and the strip, and the 12 dp gaps above each
                 android.widget.ScrollView pg = page();
                 if (pg != null && pg.getScrollY() != 0) pg.scrollTo(0, 0);   // a focus before this layout may have moved it
                 // the stage's room is what the window leaves under its top, not the stage's own height: the page measures its content unbounded, so a
@@ -3241,16 +3320,17 @@ public final class Library {
                     if (avail > 0) stH = Math.min(stH, avail);
                 }
                 int room = stH - under - PUi.dp(a, 12);   // a little air above and below
-                int least = PUi.dp(a, SPOTLIGHT_LEAST), most = Math.round(st.getWidth() * 0.62f);
+                int least = PUi.dp(a, consoleShelf ? 140 : SPOTLIGHT_LEAST), most = Math.round(st.getWidth() * (consoleShelf ? 0.42f : 0.62f));
                 int want = Math.max(least, Math.min(most, room));
                 if (room < least && pg != null && stageLocked) {   // large type in a low window: even the least hero leaves no room, so the page
                     pg.setOnScrollChangeListener(null);            // scrolls again and nothing is out of reach
                     stageLocked = false;
                 }
                 if (Math.abs(want - h.getHeight()) <= PUi.dp(a, 4)) return;
-                ViewGroup.LayoutParams lp = h.getLayoutParams();
+                View target = consoleShelf && h.getParent() instanceof View ? (View) h.getParent() : h;   // console: the banner top inside the card takes the height, the hero fills it
+                ViewGroup.LayoutParams lp = target.getLayoutParams();
                 lp.height = want;
-                h.setLayoutParams(lp);
+                target.setLayoutParams(lp);
             }
         });
     }
@@ -3386,12 +3466,14 @@ public final class Library {
             keyHint("X", "Details", k.hold, false);
             if (q != null && !"Game page".equals(q)) keyHint("Y", q, second, false);
         }
-        TextView n = PUi.text(a, k.name, upright ? 24 : dual ? 18 : 21, R.color.pn_text, 800);
-        n.setMaxLines(upright ? 2 : 1);   // a wide screen's stage keeps its height whatever the name
-        n.setEllipsize(TextUtils.TruncateAt.END);
-        n.setGravity(along);
-        n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the strip says it
-        facts.addView(n, PUi.wrap());
+        if (!(consoleShelf && spotlight)) {   // console Spotlight Shelf: the title stands in the banner (heroOverlay), the facts are Play and Game page alone
+            TextView n = PUi.text(a, k.name, upright ? 24 : dual ? 18 : 21, R.color.pn_text, 800);
+            n.setMaxLines(upright ? 2 : 1);   // a wide screen's stage keeps its height whatever the name
+            n.setEllipsize(TextUtils.TruncateAt.END);
+            n.setGravity(along);
+            n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the strip says it
+            facts.addView(n, PUi.wrap());
+        }
 
         LinearLayout line = PUi.row(a);   // in Spotlight it stays empty: the hero's pills say the state and the play time, and a wide screen's buttons still need this row
         line.setGravity(Gravity.CENTER_VERTICAL | along);
@@ -3421,7 +3503,7 @@ public final class Library {
         }
         line.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams lineLp = PUi.wrap();
-        lineLp.topMargin = PUi.dp(a, 4);
+        lineLp.topMargin = PUi.dp(a, consoleShelf && spotlight ? 0 : 4);
         facts.addView(line, lineLp);
         if (dual) return;   // the bottom screen's card has the rest
 
@@ -3540,6 +3622,19 @@ public final class Library {
             if (icon != 0) {
                 b.setCompoundDrawablesRelativeWithIntrinsicBounds(PUi.icon(a, icon, first ? R.color.pn_on_primary : R.color.pn_text), null, null, null);
                 b.setCompoundDrawablePadding(PUi.dp(a, 8));
+            }
+        }
+        if (consoleShelf && key == null) {   // the mockup actions: Play a gradient pill, Game page a glass pill, inside the banner
+            b.setMinHeight(PUi.dp(a, 52));
+            b.setPadding(PUi.dp(a, first ? 30 : 24), PUi.dp(a, 14), PUi.dp(a, first ? 30 : 24), PUi.dp(a, 14));
+            if (first) {
+                GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0xFF4F7CFF, 0xFF9B5CFF});
+                g.setCornerRadius(PUi.dp(a, 999));
+                b.setBackground(PUi.ripple(a, g));
+                b.setTextColor(0xFFFFFFFF);
+            } else {
+                b.setBackground(PUi.glass(a, 999));
+                b.setTextColor(0xFFFFFFFF);
             }
         }
         b.setFocusable(false);   // the strip has the controller: A and Y are its keys

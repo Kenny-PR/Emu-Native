@@ -368,5 +368,38 @@ class SettingsOptionsTourStyle(unittest.TestCase):
         tour = (UI / 'WelcomeTour.java').read_text(encoding='utf-8')
         self.assertIn('public static View demo(Activity a, int page)', tour)
 
+class ConsoleSpotlightShelf(unittest.TestCase):
+    """Kenjiro picked D Spotlight Shelf (2026-12-26): on a console screen the hero and
+    the covers sit inside one full-width glass card, banner on top, shelf inside the
+    same card at the bottom. Phone Spotlight stays as approved."""
+
+    def test_spotlight_shelf_one_glass_card_console_only(self):
+        lib = (UI / 'Library.java').read_text(encoding='utf-8')
+        spot = lib[lib.index('private void spotlight(List<Row> show) {'):lib.index('private void bloomSpotlight')]
+        self.assertIn('consoleShelf = !docked() && widthDp() > heightDp() && widthDp() >= 600;',
+                      spot, 'console screens only: Portal, DeX, TV; phone upright unchanged')
+        self.assertIn('card.setBackground(PUi.glass(a, 28));', spot, 'one glass card, 28 dp corners')
+        self.assertIn('card.setClipToOutline(true);', spot)
+        self.assertIn('shelfWrap.setBackground(shelfBg);', spot, 'the shelf inside the same card')
+        self.assertIn('0x6B140C46', spot, 'mockup shelf rgba(20,12,70,.42)')
+        self.assertIn('divider.setBackgroundColor(0x47FFFFFF);', spot, 'border-top white 28 %')
+        self.assertIn('shlp.leftMargin = PUi.dp(a, 16);', spot, 'shelf padding 16 sides')
+        self.assertIn('shlp.topMargin = PUi.dp(a, 12);', spot, 'shelf padding 12 top')
+        self.assertIn('shlp.bottomMargin = PUi.dp(a, 14);', spot, 'shelf padding 14 bottom')
+        self.assertIn('consoleShelf ? 64 : 104', spot, 'shelf covers 56 dp in a 64 dp frame, phone strip unchanged')
+        self.assertIn('consoleShelf ? 56 : 96', spot)
+        self.assertIn('} else {\n            PUi.add(stage, hero, 0,', spot, 'phone keeps hero, facts, strip separate')
+        overlay = lib[lib.index('private void heroOverlay(Cover k) {'):lib.index('private View heroSweepView()')]
+        self.assertIn('GradientDrawable.Orientation.LEFT_RIGHT', overlay, 'shade dark at the left, clear over the art')
+        self.assertIn('new float[] {0f, 0.52f, 0.76f}', overlay, 'mockup shade stops')
+        self.assertIn('PUi.text(a, k.name, 40,', overlay, 'title 40 sp in the banner')
+        self.assertIn('ip.leftMargin = PUi.dp(a, 28);', overlay, 'info bottom-left, 28 in')
+        self.assertIn('ip.bottomMargin = PUi.dp(a, 18);', overlay, 'info 18 up from the shelf')
+        self.assertIn('plp2.leftMargin = PUi.dp(a, 20);', overlay, 'pills beside the title, 20 gap')
+        self.assertIn('0x8C1E125F', lib, 'mockup pill rgba(30,18,95,.55)')
+        self.assertIn('consoleShelf && spotlight', lib, 'facts are Play and Game page alone, no second title')
+        self.assertIn('0xFF4F7CFF, 0xFF9B5CFF', lib, 'Play gradient pill inside the banner')
+
 if __name__ == '__main__':
+
     unittest.main()
