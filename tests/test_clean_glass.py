@@ -432,7 +432,21 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('new float[] {0f, 0.55f, 1f}', sw, 'frost stops')
         self.assertIn('"Your games, ready"', sw, 'status row words')
         self.assertIn('R.drawable.ic_peanut_happy', sw, 'the emu avatar disc')
-        self.assertIn('switchText("", 40, SWITCH_INK, 880)', sw, 'chosen game named at 40 sp on top')
+        self.assertIn('heightDp() >= 500 ? 40 : 34', sw, 'chosen game named at 40 sp on top, shorter consoles keep the menu in sight')
+        self.assertIn('switchChrome(switchMenu && !rows.isEmpty() && filter != BUILDING)', lib,
+                      'Switch takes the whole screen: no library header above the mockup')
+        self.assertIn('c.setVisibility(on ? View.GONE : View.VISIBLE)', lib, 'header rows hide in Switch, back after')
+        self.assertIn('pg.setPadding(0, 0, 0, 0)', lib, 'no page gutter round the frost: full bleed as the mockup stage')
+        self.assertNotIn('frost.setCornerRadius', sw, 'no inset card corners: the stage is the screen')
+        self.assertIn('panel.setPadding(0, 0, 0, PUi.dp(a, 18))', sw, 'hints 18 dp off the bottom, inside the screen')
+        self.assertIn('status.setPadding(PUi.dp(a, 30), PUi.dp(a, 16), PUi.dp(a, 30), 0)', sw, 'mockup status padding')
+        self.assertIn('sel.setPadding(PUi.dp(a, 44), 0, PUi.dp(a, 44), 0)', sw, 'mockup main column sides')
+        self.assertIn('panel.addView(PUi.spacer(a), new LinearLayout.LayoutParams(1, 0, 1f))', sw,
+                      'icons and hints pinned at the bottom, never cut below the fold')
+        self.assertIn('box.setClipChildren(!on)', lib, 'chosen tile scale/lift never clipped by the box')
+        self.assertIn('content.setClipChildren(!on)', lib, 'nor by the page column')
+        self.assertIn('pg.setClipChildren(!on)', lib, 'nor by the page scroll')
+        self.assertIn('PUi.dp(a, 20), PUi.dp(a, 44), PUi.dp(a, 6)', sw, 'tile headroom for lift and ring')
         self.assertIn('switchKicker.setLetterSpacing(0.18f)', sw, 'kicker tracking')
         self.assertIn('heightDp() >= 500 ? 112', sw, 'big square 112 dp tiles on a console screen')
         self.assertIn('float scale = on ? 1.09f : 1f, lift = on ? -PUi.dp(a, 12) : 0f;', sw,
@@ -440,7 +454,7 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('SWITCH_SKY = 0xFF38BDF8', lib, 'sky ring on the chosen tile')
         for word in ('"Find"', '"Add game"', '"Build kits"', '"Controllers"', '"Settings"', '"Sleep"'):
             self.assertIn(word, sw, f'round icon {word}')
-        self.assertIn('PUi.dp(a, 56), PUi.dp(a, 56)', sw, '56 dp round glass discs')
+        self.assertIn('int discDp = heightDp() >= 500 ? 56 : 50;', sw, '56 dp round glass discs, shorter screens keep them inside')
         self.assertIn('PUi.dp(a, 78)', sw, '78 dp icon cells, 26 dp apart')
         for hint in ('switchHint(hints, "+", "Options"', 'switchHint(hints, "B", "Back"', 'switchHint(hints, "A", "Start"'):
             self.assertIn(hint, sw, f'corner hint {hint}')

@@ -232,6 +232,7 @@ public final class Library {
     private boolean bloomStage;          // this rebuild was the user's (or the first): Spotlight's hero, facts and covers bloom in
     private boolean consoleShelf;        // Spotlight on a console screen: Kenjiro's Spotlight Shelf, hero and covers in one glass card
     private boolean switchMenu;          // Switch Classic Glass (Kenjiro's pick A): the console home menu, light frost
+    private int[] switchChromePad;       // Switch: the page scroll's own padding, kept while the menu takes the whole screen (switchChrome)
     private TextView switchKicker, switchTitle;   // Switch: the chosen game's kicker and name on top
     private LinearLayout switchPills;    // Switch: its state, play time and Cold pills
     private List<Cover> switchCovers = Collections.emptyList();   // Switch: the tile row's covers
@@ -1474,6 +1475,7 @@ public final class Library {
             tiles.clear(); keyed.clear(); coverOf.clear(); gridPos.clear(); showNow = Collections.emptyList(); shown = null; lastCells = 0; hadNote = false;
             paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; switchKicker = null; switchTitle = null; switchPills = null; switchCovers = Collections.emptyList(); coverRing = null; coverTile = null; firstCover = null;
             stageBox(false);   // and what Home floats over its page: the name bar, the letter rail, the header's and the dock's buttons
+            switchChrome(false);
             HomeDock.nameBar(frame(), null, null, null);
             LetterRail.show(frame(), null, 0, 0, null);
             tools(Collections.emptyList(), false);
@@ -1525,6 +1527,7 @@ public final class Library {
         // Spotlight view shows as the Switch menu; choosing another view (or Switch itself) is kept, phone unchanged
         if (view == HomeViews.SPOTLIGHT && !PeanutsPrefs.homeViewChosen(a) && !docked() && widthDp() > heightDp() && widthDp() >= 600) view = HomeViews.SWITCH;   // only the untouched default: a Spotlight the player picked stays Spotlight
         switchMenu = view == HomeViews.SWITCH;
+        switchChrome(switchMenu && !rows.isEmpty() && filter != BUILDING);   // the mockup is the whole screen: no library header above it, no page gutter round it
         dual = false;   // no second screen any more: the one-screen layout always holds
         split = HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING && !switchMenu;
         int cols = HomeViews.shelf(view) ? Math.max(1, show.size()) : HomeViews.columns(view, split ? gridDp() : widthDp(), PeanutsPrefs.homeZoom(a, HomeViews.KEYS[view]));   // a pinch's change kept per view   // the bottom screen slides the way the D-pad went: a strip is one row
@@ -2936,6 +2939,39 @@ public final class Library {
      * A starts; a tap chooses, a second tap starts. On a console screen it is the default home (render maps the stored
      * Spotlight default to it there); the phone's library is unchanged.
      */
+    /**
+     * Switch Classic takes the whole screen, as the mockup (its stage is the screen, not a card under Home's header):
+     * Home's header and the other rows above the game box hide, and the page scroll's gutter padding goes, so the
+     * frost runs edge to edge and the round icons and hints sit inside the screen. Off: everything back as it was.
+     */
+    private void switchChrome(boolean on) {
+        if (box == null || !(box.getParent() instanceof ViewGroup)) return;
+        ViewGroup content = (ViewGroup) box.getParent();
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View c = content.getChildAt(i);
+            if (c != box) c.setVisibility(on ? View.GONE : View.VISIBLE);
+        }
+        if (box.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) box.getLayoutParams();
+            lp.topMargin = on ? 0 : PUi.dp(a, 16);   // buildHome's gap under the header: none when there is no header
+            box.setLayoutParams(lp);
+        }
+        // the chosen tile grows 1.09 and lifts 12 dp past its frame: no parent may clip it (the cut selected icon)
+        box.setClipChildren(!on);
+        content.setClipChildren(!on);
+        android.widget.ScrollView pg = page();
+        if (pg == null) return;
+        pg.setClipChildren(!on);
+        if (on) {
+            if (switchChromePad == null) switchChromePad = new int[] {pg.getPaddingLeft(), pg.getPaddingTop(), pg.getPaddingRight(), pg.getPaddingBottom()};
+            pg.setPadding(0, 0, 0, 0);
+            pg.scrollTo(0, 0);
+        } else if (switchChromePad != null) {
+            pg.setPadding(switchChromePad[0], switchChromePad[1], switchChromePad[2], switchChromePad[3]);
+            switchChromePad = null;
+        }
+    }
+
     private void switchClassic(List<Row> show) {
         if (show.isEmpty()) return;
         stageBox(true);
@@ -2949,16 +2985,14 @@ public final class Library {
         panel.setClipChildren(false);
         GradientDrawable frost = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE});
         frost.setColors(new int[] {0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE}, new float[] {0f, 0.55f, 1f});   // the mockup light frost: #f4f7ff, #e3e9fb 55 %, #dbeafe
-        frost.setCornerRadius(PUi.dp(a, 24));
-        frost.setStroke(Math.max(1, PUi.dp(a, 1)), 0x66FFFFFF);
-        panel.setBackground(frost);
-        panel.setElevation(PUi.dp(a, 8));
-        panel.setPadding(PUi.dp(a, 30), PUi.dp(a, 16), PUi.dp(a, 30), PUi.dp(a, 14));
+        panel.setBackground(frost);   // the mockup stage itself: full bleed, no card corners, no shadow, no inset
+        panel.setPadding(0, 0, 0, PUi.dp(a, 18));   // hints 18 dp off the bottom, as the mockup; sides live on the rows (status 30, main 44)
         stage.addView(panel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // the status row: avatar and name at the left, clock, Wi-Fi and battery at the right
         LinearLayout status = PUi.row(a);
         status.setGravity(Gravity.CENTER_VERTICAL);
+        status.setPadding(PUi.dp(a, 30), PUi.dp(a, 16), PUi.dp(a, 30), 0);   // the mockup status row: 16 top, 30 sides
         FrameLayout avatar = new FrameLayout(a);
         GradientDrawable disc = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF38BDF8, 0xFF6366F1, 0xFFA855F7});
         disc.setShape(GradientDrawable.OVAL);
@@ -3002,7 +3036,7 @@ public final class Library {
         switchKicker = switchText("Ready to play", 11, SWITCH_KICKER, 850);
         switchKicker.setLetterSpacing(0.18f);
         sel.addView(switchKicker, PUi.wrap());
-        switchTitle = switchText("", 40, SWITCH_INK, 880);
+        switchTitle = switchText("", heightDp() >= 500 ? 40 : 34, SWITCH_INK, 880);   // 40 sp as the mockup; a shorter console screen keeps the whole menu in sight
         switchTitle.setLetterSpacing(-0.03f);
         switchTitle.setSingleLine(true);
         switchTitle.setEllipsize(TextUtils.TruncateAt.END);
@@ -3013,8 +3047,9 @@ public final class Library {
         LinearLayout.LayoutParams pl = PUi.fill();
         pl.topMargin = PUi.dp(a, 10);
         sel.addView(switchPills, pl);
+        sel.setPadding(PUi.dp(a, 44), 0, PUi.dp(a, 44), 0);   // the mockup main column: 44 dp sides
         LinearLayout.LayoutParams sell = PUi.fill();
-        sell.topMargin = PUi.dp(a, 18);
+        sell.topMargin = PUi.dp(a, heightDp() >= 500 ? 24 : 12);
         panel.addView(sel, sell);
 
         // one row of big square tiles: the chosen one grows 1.09, lifts 12 dp, sky ring, as the mockup
@@ -3024,7 +3059,7 @@ public final class Library {
         LinearLayout tilesRow = PUi.row(a);
         tilesRow.setGravity(Gravity.BOTTOM);
         tilesRow.setClipChildren(false);
-        tilesRow.setPadding(PUi.dp(a, 6), PUi.dp(a, 18), PUi.dp(a, 6), PUi.dp(a, 6));
+        tilesRow.setPadding(PUi.dp(a, 38), PUi.dp(a, 20), PUi.dp(a, 44), PUi.dp(a, 6));   // headroom: lift 12 + scale growth, the ring never cuts   // main's 44 sides (the frame's own 6 included), room above for the chosen tile's lift
         for (Row r : show) {
             Cover k = cover(r, tileDp, 4, true);
             ks.add(k);
@@ -3086,7 +3121,7 @@ public final class Library {
         scroll.setClipToPadding(false);
         scroll.addView(tilesRow, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams scl = PUi.fill();
-        scl.topMargin = PUi.dp(a, 16);
+        scl.topMargin = PUi.dp(a, heightDp() >= 500 ? 14 : 2);   // with the row's headroom, the mockup's 34 dp under the pills
         panel.addView(scroll, scl);
         int at = HomeViews.indexOf(ids, chosenId);
         chosenId = ids.get(at);
@@ -3097,10 +3132,12 @@ public final class Library {
             scroll.scrollTo(Math.max(0, f.getLeft() - PUi.dp(a, 44)), 0);
         });
 
+        panel.addView(PUi.spacer(a), new LinearLayout.LayoutParams(1, 0, 1f));   // the mockup's icons and hints sit at the bottom, whatever the screen height
         // the round glass icons under the tiles, and the hints in the corner
         LinearLayout icons = PUi.row(a);
         icons.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
         icons.setClipChildren(false);
+        icons.setPadding(0, PUi.dp(a, 10), 0, 0);   // room for the focused disc's lift and scale, never cut
         String[][] acts = {{"search", "Find"}, {"add", "Add game"}, {"kit", "Build kits"},
                 {"controller", "Controllers"}, {"settings", "Settings"}, {"sleep", "Sleep"}};
         Runnable[] runs = {
@@ -3130,7 +3167,8 @@ public final class Library {
             glyph.setPadding(PUi.dp(a, 15), PUi.dp(a, 15), PUi.dp(a, 15), PUi.dp(a, 15));
             glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             discF.addView(glyph, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            icon.addView(discF, new LinearLayout.LayoutParams(PUi.dp(a, 56), PUi.dp(a, 56)));
+            int discDp = heightDp() >= 500 ? 56 : 50;   // 56 dp discs as the mockup; shorter screens keep icons and hints inside
+            icon.addView(discF, new LinearLayout.LayoutParams(PUi.dp(a, discDp), PUi.dp(a, discDp)));
             TextView label = switchText(acts[i][1], 11.5f, SWITCH_SUB, 750);
             label.setSingleLine(true);
             label.setAlpha(0f);
@@ -3168,15 +3206,16 @@ public final class Library {
             icons.addView(icon, il);
         }
         LinearLayout.LayoutParams icl = PUi.fill();
-        icl.topMargin = PUi.dp(a, 10);
+        icl.topMargin = PUi.dp(a, 6);
         panel.addView(icons, icl);
         LinearLayout hints = PUi.row(a);
         hints.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         switchHint(hints, "+", "Options", () -> { Cover k = switchChosen(); if (k != null) k.hold.run(); });
         switchHint(hints, "B", "Back", () -> { if (!find.isEmpty() || filter != ALL) { find = ""; filter = ALL; animateNext = true; render(); } });
         switchHint(hints, "A", "Start", () -> { Cover k = switchChosen(); if (k != null) k.tap.run(); });
+        hints.setPadding(0, 0, PUi.dp(a, 24), 0);   // hints 34 dp off the right edge, as the mockup (their own 10 included)
         LinearLayout.LayoutParams hl = PUi.fill();
-        hl.topMargin = PUi.dp(a, 4);
+        hl.topMargin = PUi.dp(a, 2);
         panel.addView(hints, hl);
         if (bloomStage) {   // falling into place, as the mockup: status, title, tiles, icons, hints
             switchFall(status, 50);
