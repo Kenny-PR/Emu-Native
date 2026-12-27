@@ -566,7 +566,9 @@ final class Ui {
             rowLp.bottomMargin = dp(c, 11);
             view.setLayoutParams(rowLp);
             view.setOnClickListener(dev.peanuts.ui.Feel.row(l));   // a row's tap ticks and dips (dev.peanuts.ui.Feel; null stays null)
+            view.setDefaultFocusHighlightEnabled(false);   // the ring is the focus; Android's grey square never over a pill row
             tile = text(c, emoji, 17, R.color.pn_text, 400);
+            if (dev.peanuts.ui.PUi.console(c)) tile.setTextColor(dev.peanuts.ui.PUi.CONSOLE_INK);   // console light frost: dark ink in every theme
             tile.setGravity(Gravity.CENTER);
             tile.setIncludeFontPadding(false);
             tile.setBackground(dev.peanuts.ui.PUi.glassTile(c));   // mockup tile: white at 10 %, 15 dp corners
@@ -576,10 +578,12 @@ final class Ui {
             col.setOrientation(LinearLayout.VERTICAL);
             col.setPadding(dp(c, 13), 0, dp(c, 8), 0);
             this.title = text(c, title, 16, R.color.pn_text, 600);   // mockup row title
+            if (dev.peanuts.ui.PUi.console(c)) this.title.setTextColor(dev.peanuts.ui.PUi.CONSOLE_INK);
             this.title.setMaxLines(3);   // one line at the normal font scale (titles are kept short); a large font scale wraps it rather than cut it
             this.title.setEllipsize(TextUtils.TruncateAt.END);
             col.addView(this.title);
             value = small(c, "");
+            if (dev.peanuts.ui.PUi.console(c)) value.setTextColor(dev.peanuts.ui.PUi.CONSOLE_SUB);
             value.setMaxLines(8);
             value.setEllipsize(TextUtils.TruncateAt.END);
             value.setVisibility(View.GONE);   // shown by value(…) when there is one
@@ -606,6 +610,7 @@ final class Ui {
             lp.topMargin = dp(c, 3);
             col.addView(tags, lp);
             note = small(c, "");
+            if (dev.peanuts.ui.PUi.console(c)) note.setTextColor(dev.peanuts.ui.PUi.CONSOLE_SUB);
             note.setMaxLines(8);
             note.setEllipsize(TextUtils.TruncateAt.END);
             note.setVisibility(View.GONE);   // shown by note(…)

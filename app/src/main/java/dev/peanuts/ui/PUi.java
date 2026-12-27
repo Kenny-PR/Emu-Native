@@ -49,6 +49,17 @@ public final class PUi {
     public static final int GAP = 12, SECTION_GAP = 24;
 
     public static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
+
+    /** A console screen (AYN Portal and other handhelds, DeX, a TV): wider than high, at least 600 dp across (HomeViews.switchOnly's geometry).
+     *  There home is the Switch menu on light frost, so Settings and its rows take the same light frost and dark ink, never the phone's
+     *  violet panel, which read dark and saturated on the Portal (Kenjiro, 2026-12-26) */
+    public static boolean console(Context c) {
+        android.content.res.Configuration cfg = c.getResources().getConfiguration();
+        return cfg.screenWidthDp > cfg.screenHeightDp && cfg.screenWidthDp >= 600;
+    }
+
+    /** The Switch menu's ink on light frost, whatever the chosen theme's text colour is */
+    public static final int CONSOLE_INK = 0xFF17203A, CONSOLE_SUB = 0xFF33406E;
     public static int col(Context c, int res) { return c.getColor(res); }
 
     public static GradientDrawable round(int fill, float radiusPx, int stroke, int strokePx) {
@@ -69,17 +80,26 @@ public final class PUi {
     /** The mockup's settings panel (Kenjiro 2026-12-26, exact look): a 36 dp live-glass panel, violet
      *  gradient tint over strong blur, thin lit rim. Settings and dialogs sit on this, not a dark slab */
     public static Drawable glassPanel(Context c) {
+        if (console(c)) {   // console: the Switch menu's light frost, the same gradient, so Settings matches home
+            GradientDrawable frost = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE});
+            frost.setColors(new int[] {0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE}, new float[] {0f, 0.55f, 1f});
+            frost.setCornerRadius(dp(c, 28));
+            frost.setStroke(Math.max(1, dp(c, 1)), 0x1A17203A);
+            return frost;
+        }
         return new Glass.Slab(c, 0x667B5CFF, dp(c, 36), 0.42f);
     }
 
     /** The mockup's settings row: white at 7 % on the panel, 24 dp corners, hairline rim, separated
      *  from the next row (the row's own bottom margin), never rows packed in one dark card */
     public static Drawable glassRow(Context c) {
+        if (console(c)) return new Glass.Frost(c, 0x9EFFFFFF, dp(c, 24), 0x1A17203A, dp(c, 1), true);   // white glass on light frost, a dark hairline
         return new Glass.Frost(c, 0x12FFFFFF, dp(c, 24), 0x1FFFFFFF, dp(c, 1), true);
     }
 
     /** The mockup's row icon tile: white at 10 %, 15 dp corners, 44 dp square */
     public static Drawable glassTile(Context c) {
+        if (console(c)) return new Glass.Frost(c, 0xD9E4F2FF, dp(c, 15), 0x1A17203A, dp(c, 1), true);
         return new Glass.Frost(c, 0x1AFFFFFF, dp(c, 15), 0x1FFFFFFF, dp(c, 1), true);
     }
 
@@ -631,7 +651,9 @@ public final class PUi {
             rowLp.bottomMargin = dp(c, 11);
             view.setLayoutParams(rowLp);
             view.setOnClickListener(l);
+            view.setDefaultFocusHighlightEnabled(false);   // the ring is the focus; Android's grey square never over a pill row
             TextView tile = text(c, emoji, 18, R.color.pn_text, 400);
+            if (console(c)) tile.setTextColor(CONSOLE_INK);
             tile.setGravity(Gravity.CENTER);
             tile.setIncludeFontPadding(false);
             tile.setBackground(glassTile(c));
@@ -641,10 +663,12 @@ public final class PUi {
             col.setOrientation(LinearLayout.VERTICAL);
             col.setPadding(dp(c, 13), 0, dp(c, 8), 0);
             TextView t = text(c, title, 16, R.color.pn_text, 600);
+            if (console(c)) t.setTextColor(CONSOLE_INK);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
             col.addView(t);
             value = small(c, "");
+            if (console(c)) value.setTextColor(CONSOLE_SUB);
             value.setMaxLines(2);
             value.setEllipsize(TextUtils.TruncateAt.END);
             value.setVisibility(View.GONE);   // shown by value(…) when there is one

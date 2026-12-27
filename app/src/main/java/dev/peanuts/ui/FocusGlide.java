@@ -96,6 +96,7 @@ public final class FocusGlide extends Drawable {
             show(false);
             return;
         }
+        v.setDefaultFocusHighlightEnabled(false);   // the gliding ring is the focus; Android's grey square highlight never under it (a pill read as a square)
         target = new WeakReference<>(v);
         waits = !rect(v, to);
         if (waits) return;   // made in this frame (a list read again): track() goes on once it is laid out

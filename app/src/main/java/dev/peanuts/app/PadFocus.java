@@ -27,12 +27,12 @@ public final class PadFocus {
         Drawable theme = dev.peanuts.ui.ThemeParts.focusFrame(c);   // a theme of parts draws its own (a ring of glass); null: this frame
         if (theme != null) return theme;
         GradientDrawable outer = new GradientDrawable();
-        outer.setColor((c.getColor(R.color.pn_accent) & 0x00FFFFFF) | 0x26000000);
-        outer.setStroke(Ui.dp(c, 3), 0xFFFFFFFF);
-        outer.setCornerRadius(Ui.dp(c, 14));
+        outer.setColor(0x00000000);   // no fill: a tinted fill at a smaller radius read as a grey square over a pill row
+        outer.setStroke(Ui.dp(c, 3), 0xFF38BDF8);   // the Switch menu's sky ring
+        outer.setCornerRadius(Ui.dp(c, 24));   // the pill rows' own corners, never square
         GradientDrawable inner = new GradientDrawable();
         inner.setStroke(Ui.dp(c, 2), 0xFF1B1208);
-        inner.setCornerRadius(Ui.dp(c, 12));
+        inner.setCornerRadius(Ui.dp(c, 21));
         android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(new Drawable[] {outer, inner});
         d.setLayerInset(1, Ui.dp(c, 3), Ui.dp(c, 3), Ui.dp(c, 3), Ui.dp(c, 3));
         return d;

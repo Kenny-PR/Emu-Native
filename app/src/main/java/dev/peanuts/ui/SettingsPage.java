@@ -41,9 +41,11 @@ public final class SettingsPage {
     private static View explained;
     private SettingsPage() {}
 
-    static final int WIDE_DP = 600, SIDEBAR_DP = 196, SIDEBAR_CONSOLE_DP = 168, PAGE_DP = 1180;   // PAGE_DP: MainActivity.build's Ui.page width for Settings (1180: the mockup panel uses a DeX window, not half of it)
+    static final int WIDE_DP = 600, SIDEBAR_DP = 196, SIDEBAR_CONSOLE_DP = 184, PAGE_DP = 1180;   // PAGE_DP: MainActivity.build's Ui.page width for Settings (1180: the mockup panel uses a DeX window, not half of it)
 
-    /** The sidebar's width: narrower on a console handheld (AYN Portal, about 730 dp wide), where 196 dp starved the right column and its text cut at the edge; DeX and wide windows keep 196 */
+    /** The sidebar's width on a console handheld (AYN Portal, about 730 dp wide): 184 dp, enough for Back and the whole word
+     *  "Settings" at 20 sp beside it (168 cut it to "Settin…"), with the slimmer gutter and gap below giving the right column its
+     *  room back; DeX and wide windows keep 196 */
     static int sidebarDp(android.content.Context c) {
         return c.getResources().getConfiguration().screenWidthDp < 900 ? SIDEBAR_CONSOLE_DP : SIDEBAR_DP;
     }
@@ -52,6 +54,7 @@ public final class SettingsPage {
     private static Activity owner;
     private static LinearLayout pane;            // upstream's column: the right side (wide) or the whole page (phone)
     private static boolean wide;
+    private static boolean console;             // a console screen (PUi.console): light frost and dark ink like the Switch menu, no violet panel
     private static DeviceScreens.Kind kind = DeviceScreens.Kind.PHONE;   // two screens, a foldable, a handheld, a tablet or a phone: Screens' icon, tile and page say so
     private static final Map<View, String> rowIcons = new HashMap<>();   // the icon a row's tile shows now, for the rows whose icon follows their value
     private static boolean tablet;               // a tablet (its smaller side 600 dp or more): the sections as tiles (the hub); a phone upright has them as cards
@@ -80,6 +83,7 @@ public final class SettingsPage {
         if (content.getParent() instanceof ScrollView) ((ScrollView) content.getParent()).setFillViewport(false);
         tablet = a.getResources().getConfiguration().smallestScreenWidthDp >= WIDE_DP;
         wide = !tablet && a.getResources().getConfiguration().screenWidthDp >= WIDE_DP;
+        console = wide && PUi.console(a);
         kind = ScreensCard.kind(a);
         rowIcons.clear();
         places.clear();
@@ -106,8 +110,9 @@ public final class SettingsPage {
         for (SettingsSections.Section s : SettingsSections.ALL)
             pages.put(s.key, column(a, s, placed.getOrDefault(s.key, new HashMap<>()), loose.getOrDefault(s.key, new ArrayList<>())));
         entries.clear();
+        if (console) for (LinearLayout page : pages.values()) ink(a, page);
         if (wide && a.getResources().getConfiguration().screenWidthDp < 900)
-            content.setPadding(PUi.dp(a, 14), PUi.dp(a, 18), PUi.dp(a, 14), PUi.dp(a, 18));   // console: the right column keeps its text inside the screen
+            content.setPadding(PUi.dp(a, 12), PUi.dp(a, 16), PUi.dp(a, 12), PUi.dp(a, 16));   // console: the right column keeps its text inside the screen
         if (wide) sidebar(a, content);
         if (SettingsSections.section(current) == null) current = "library";
         hubPage = wide ? null : hub(a);
@@ -154,6 +159,27 @@ public final class SettingsPage {
         glances.clear();
         lastFocus.clear();
         ScreensCard.forget(a);
+    }
+
+    /**
+     * Console light frost: every word on a section's page in the Switch menu's dark ink, whatever the theme's text colour is (a dark
+     * theme's near-white words vanished on the light panel). A word on a coloured fill keeps its colour: the primary's own
+     * (pn_on_primary, a picked tab or a primary button), danger and accent words are left as they are. Small words take the
+     * quieter ink. Row titles and values already take it where they are built (Ui.Setting, PUi.Setting); this catches the rest
+     * (section labels, headings, cards built by other pages)
+     */
+    private static void ink(Activity a, View v) {
+        if (v instanceof TextView && !(v instanceof android.widget.Button)) {
+            TextView t = (TextView) v;
+            int c = t.getCurrentTextColor();
+            int keep1 = PUi.col(a, R.color.pn_on_primary), keep2 = PUi.col(a, R.color.pn_danger), keep3 = PUi.col(a, R.color.pn_accent);
+            if (c != keep1 && c != keep2 && c != keep3 && Color.alpha(c) > 0)
+                t.setTextColor(t.getTextSize() / a.getResources().getDisplayMetrics().scaledDensity <= 13.5f ? PUi.CONSOLE_SUB : PUi.CONSOLE_INK);
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) ink(a, g.getChildAt(i));
+        }
     }
 
     /** About how wide a section's page is, in dp: the page's width (Ui.page's, at most PAGE_DP) less its gutters, less the sidebar where there is one */
@@ -651,11 +677,16 @@ public final class SettingsPage {
         t.setOrientation(LinearLayout.VERTICAL);
         t.setPadding(PUi.dp(a, wide ? 4 : 13), 0, PUi.dp(a, 8), 0);
         TextView title = PUi.title(a, s.label);   // mockup: 24 sp title, its hint under it
+        if (console) title.setTextColor(PUi.CONSOLE_INK);
         title.setAccessibilityHeading(true);
         t.addView(title);
-        PUi.add(t, line(a, s.line, 13), 4);
+        TextView ln = line(a, s.line, 13);
+        if (console) ln.setTextColor(PUi.CONSOLE_SUB);
+        PUi.add(t, ln, 4);
         h.addView(t, PUi.weight());
-        h.addView(iconButton(a, "search", R.drawable.ic_search, "Search settings", v -> openSearch(a)));
+        ImageView searchBtn = iconButton(a, "search", R.drawable.ic_search, "Search settings", v -> openSearch(a));
+        if (console) { searchBtn.setBackground(PUi.round(0x9EFFFFFF, PUi.dp(a, 999), 0x1A17203A, Math.max(1, PUi.dp(a, 1)))); searchBtn.setColorFilter(PUi.CONSOLE_INK); }
+        h.addView(searchBtn);
         return h;
     }
 
@@ -753,6 +784,7 @@ public final class SettingsPage {
         e.addView(t, tp);
         e.setFocusable(true);
         e.setClickable(true);
+        e.setDefaultFocusHighlightEnabled(false);   // the ring is the focus; Android's grey square never over the pill
         e.setContentDescription(s.label);
         e.setOnClickListener(l);
         style(e, s.key.equals(current));
@@ -765,17 +797,23 @@ public final class SettingsPage {
         LinearLayout l = (LinearLayout) e;
         if (!(l.getTag() instanceof Entry)) return;
         Entry tag = (Entry) l.getTag();
-        float r = PUi.dp(a, 11);
-        l.setBackground(on && !ThemeParts.slides(a) ? ThemeParts.surface(a, ThemeParts.Part.PRIMARY, PUi.col(a, R.color.pn_primary), PUi.dp(a, 24), 0, 0) : PUi.glassRow(a));
+        float r = PUi.dp(a, 24);   // the pill's own corners: the sliding mark at 11 dp read as a square behind the pill
+        if (console && on && !ThemeParts.slides(a)) {
+            GradientDrawable pick = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF38BDF8, 0xFF6366F1, 0xFFA855F7});
+            pick.setCornerRadius(r);
+            l.setBackground(pick);   // the Switch menu's gradient disc, as the picked pill
+        } else l.setBackground(on && !ThemeParts.slides(a) ? ThemeParts.surface(a, ThemeParts.Part.PRIMARY, PUi.col(a, R.color.pn_primary), PUi.dp(a, 24), 0, 0) : PUi.glassRow(a));
         l.setSelected(on);
         if (on) {   // the glass look: the mark slides to it (an entry being made gets it once it is in its card)
-            Runnable mark = () -> { if (l.isSelected() && l.getParent() instanceof ViewGroup) ThemeParts.slide((ViewGroup) l.getParent(), l, ThemeParts.Part.PRIMARY, PUi.col(a, R.color.pn_primary), r); };
+            Runnable mark = () -> { if (l.isSelected() && l.getParent() instanceof ViewGroup) ThemeParts.slide((ViewGroup) l.getParent(), l, ThemeParts.Part.PRIMARY, console ? 0xFF38BDF8 : PUi.col(a, R.color.pn_primary), r); };
             if (l.getParent() != null) mark.run(); else l.post(mark);
         }
         SettingsSections.Section s = SettingsSections.section(tag.key);
-        ((ImageView) l.getChildAt(0)).setImageDrawable(s == null ? null : Icons.get(a, icon(s), on ? Icons.Ink.ON_BANANA : Icons.Ink.QUIET));
+        ImageView ic = (ImageView) l.getChildAt(0);
+        ic.setImageDrawable(s == null ? null : Icons.get(a, icon(s), on ? Icons.Ink.ON_BANANA : Icons.Ink.QUIET));
+        if (console) ic.setColorFilter(on ? 0xFFFFFFFF : PUi.CONSOLE_SUB); else ic.setColorFilter(null);
         TextView t = (TextView) l.getChildAt(1);
-        t.setTextColor(PUi.col(a, on ? R.color.pn_on_primary : R.color.pn_text_2));
+        t.setTextColor(console ? (on ? 0xFFFFFFFF : PUi.CONSOLE_INK) : PUi.col(a, on ? R.color.pn_on_primary : R.color.pn_text_2));
         t.setTypeface(PUi.face(on ? 700 : 600));
     }
 
@@ -797,16 +835,20 @@ public final class SettingsPage {
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setBackground(PUi.glassPanel(a));   // wide: the sidebar is part of the same mockup panel
-        boolean console = a.getResources().getConfiguration().screenWidthDp < 900;
-        col.setPadding(PUi.dp(a, console ? 14 : 18), PUi.dp(a, 22), PUi.dp(a, console ? 14 : 18), PUi.dp(a, 22));
+        boolean slim = a.getResources().getConfiguration().screenWidthDp < 900;
+        col.setPadding(PUi.dp(a, slim ? 12 : 18), PUi.dp(a, slim ? 16 : 22), PUi.dp(a, slim ? 12 : 18), PUi.dp(a, slim ? 16 : 22));
         col.setClipToOutline(true);
         col.setClipChildren(false);
         LinearLayout h = PUi.row(a);
-        h.setMinimumHeight(PUi.dp(a, 48));
-        h.addView(PUi.back(a, v -> back(a)));
+        h.setMinimumHeight(PUi.dp(a, slim ? 40 : 48));
+        ImageView backBtn = PUi.back(a, v -> back(a));
+        if (slim) h.addView(backBtn, new LinearLayout.LayoutParams(PUi.dp(a, 40), PUi.dp(a, 40))); else h.addView(backBtn);
+        if (console) { backBtn.setBackground(PUi.round(0x9EFFFFFF, PUi.dp(a, 999), 0x1A17203A, Math.max(1, PUi.dp(a, 1)))); backBtn.setColorFilter(PUi.CONSOLE_INK); }
         TextView title = PUi.title(a, "Settings");
+        if (slim) title.setTextSize(20);   // the whole word beside Back in the console sidebar, never "Settin…"
+        if (console) title.setTextColor(PUi.CONSOLE_INK);
         title.setAccessibilityHeading(true);
-        title.setPadding(PUi.dp(a, 12), 0, 0, 0);
+        title.setPadding(PUi.dp(a, slim ? 8 : 12), 0, 0, 0);
         h.addView(title, PUi.weight());
         col.addView(h);
         LinearLayout card = new LinearLayout(a);
@@ -825,9 +867,9 @@ public final class SettingsPage {
         scroll.setOnApplyWindowInsetsListener((v, in) -> {   // Ui.page's gutter and width, the sidebar in its left part
             Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             int w = a.getResources().getDisplayMetrics().widthPixels;
-            int gutter = PUi.dp(a, a.getResources().getConfiguration().screenWidthDp < 360 ? 16 : a.getResources().getConfiguration().screenWidthDp < 900 ? 14 : 20);   // console: a slimmer gutter, the right column fits whole
+            int gutter = PUi.dp(a, a.getResources().getConfiguration().screenWidthDp < 360 ? 16 : a.getResources().getConfiguration().screenWidthDp < 900 ? 10 : 20);   // console: a slimmer gutter, the right column fits whole
             int edge = Math.max(gutter, (w - i.left - i.right - PUi.dp(a, PAGE_DP)) / 2);
-            v.setPadding(edge + i.left + PUi.dp(a, sidebarDp(a) + 14), i.top + PUi.dp(a, 8), edge + i.right, i.bottom + PUi.dp(a, 24));
+            v.setPadding(edge + i.left + PUi.dp(a, sidebarDp(a) + (a.getResources().getConfiguration().screenWidthDp < 900 ? 12 : 14)), i.top + PUi.dp(a, 8), edge + i.right, i.bottom + PUi.dp(a, 24));
             side.setPadding(0, i.top + PUi.dp(a, 8), 0, i.bottom + PUi.dp(a, 24));
             if (sp.leftMargin != edge + i.left) { sp.leftMargin = edge + i.left; side.setLayoutParams(sp); }
             if (scrim != null && scrim.getLayoutParams() != null && scrim.getLayoutParams().height != i.top) { scrim.getLayoutParams().height = i.top; scrim.requestLayout(); }

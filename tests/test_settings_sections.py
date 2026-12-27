@@ -171,14 +171,38 @@ class Wiring(unittest.TestCase):
         self.assertIn('side.setPadding(0, i.top + PUi.dp(a, 8), 0, i.bottom + PUi.dp(a, 24));', side, 'the sidebar keeps the same')
 
     def test_console_sidebar_narrower_right_column_fits(self):
-        """Console handheld (AYN Portal, about 730 dp): the sidebar narrows to 168 dp, gutter and gap slim to 14, panel padding tightens,
-        so the right column's text fits whole instead of cutting at the edge; the selected entry's shadow is not clipped. DeX keeps 196."""
+        """Console handheld (AYN Portal, about 730 dp): the sidebar is 184 dp (Back and the whole word Settings at 20 sp beside it,
+        never Settin…), gutter slims to 10 and the gap to 12, panel padding tightens, so the right column's text fits whole instead
+        of cutting at the edge; the selected entry's shadow is not clipped. DeX keeps 196."""
         page = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
-        self.assertIn('SIDEBAR_CONSOLE_DP = 168', page)
+        self.assertIn('SIDEBAR_CONSOLE_DP = 184', page)
         self.assertIn('screenWidthDp < 900 ? SIDEBAR_CONSOLE_DP : SIDEBAR_DP', page)
-        self.assertIn('PUi.dp(a, sidebarDp(a) + 14)', page)
+        self.assertIn('sidebarDp(a) + (a.getResources().getConfiguration().screenWidthDp < 900 ? 12 : 14)', page)
         self.assertIn('side.setClipChildren(false);', page)
-        self.assertIn('content.setPadding(PUi.dp(a, 14), PUi.dp(a, 18), PUi.dp(a, 14), PUi.dp(a, 18));', page)
+        self.assertIn('content.setPadding(PUi.dp(a, 12), PUi.dp(a, 16), PUi.dp(a, 12), PUi.dp(a, 16));', page)
+        self.assertIn('title.setTextSize(20);', page)
+
+    def test_console_settings_light_frost_no_square_focus(self):
+        """Console Settings matches the Switch menu: light frost panel and white rows with dark ink (the violet panel read dark on
+        the Portal), the picked pill on the Switch gradient, and no square focus anywhere (Android's grey default highlight off on
+        entries and rows and under the gliding ring; PadFocus's frame a sky ring at the pill's 24 dp corners with no fill; the
+        sliding mark at 24 dp, not 11). The phone upright keeps the violet mockup panel."""
+        pui = (UI / 'PUi.java').read_text(encoding='utf-8')
+        self.assertIn('public static boolean console(Context c)', pui)
+        self.assertIn('0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE', pui, 'the Switch light frost gradient')
+        self.assertIn('CONSOLE_INK = 0xFF17203A', pui)
+        self.assertIn('0x9EFFFFFF', pui, 'white glass rows on light frost')
+        page = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
+        self.assertIn('console = wide && PUi.console(a);', page)
+        self.assertIn('0xFF38BDF8, 0xFF6366F1, 0xFFA855F7', page, 'the picked pill gradient')
+        self.assertIn('float r = PUi.dp(a, 24);', page, 'the sliding mark at the pill corners')
+        self.assertIn('e.setDefaultFocusHighlightEnabled(false);', page)
+        glide = (UI / 'FocusGlide.java').read_text(encoding='utf-8')
+        self.assertIn('v.setDefaultFocusHighlightEnabled(false);', glide)
+        pad = (APP / 'main/java/dev/peanuts/app/PadFocus.java').read_text(encoding='utf-8')
+        self.assertIn('outer.setColor(0x00000000);', pad, 'no fill over a pill')
+        self.assertIn('outer.setCornerRadius(Ui.dp(c, 24));', pad)
+        self.assertIn('0xFF38BDF8', pad, 'the sky ring')
 
     def test_tablet_back_from_advanced_keeps_the_section(self):
         # On a tablet, Advanced replaced Settings' column, and Back from Advanced landed on the tiles
