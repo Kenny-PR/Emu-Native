@@ -186,6 +186,8 @@ public final class MainActivity extends Activity {
         int y = settingsGame != null ? scrollY() : 0;
         dev.peanuts.ui.PagePlace place = onHome() ? null : dev.peanuts.ui.PagePlace.of(pageScroll());   // Settings and Advanced keep their place too, and every page its focused row (dev.peanuts.ui.PagePlace)
         build();
+        if (tourPage >= 0 && welcomeView == null)   // a replay from Settings, rotated: build() only shows the tour on Home, so it comes back here
+            welcomeView = dev.peanuts.ui.WelcomeTour.show(this, (FrameLayout) bananas.getParent(), () -> { welcomeView = null; refresh(); });
         if (tourPage > 0 && welcomeView != null) dev.peanuts.ui.WelcomeTour.showPage(this, tourPage);   // the tour again, where the player left it
         if (settingsGame != null) scrollTo(y);
         if (place != null) place.restore(pageScroll());

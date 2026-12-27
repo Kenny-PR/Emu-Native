@@ -155,15 +155,16 @@ public final class WelcomeTour {
             next.setText(page == PAGES.length - 1 ? "Start exploring" : "Next");   // one clear Next on every page but the last
             card.setContentDescription(p[1] + ". " + p[2]);
             scroll.scrollTo(0, 0);   // every page starts at its title, never scrolled into the blank under the chips
-            // The card rests fully visible. Reset that before the bloom: bloomIn fades back to the alpha it
-            // finds, so a page change landing mid-fade (or a first show before the window attaches, on a
-            // console) left the whole card invisible over a blank blue screen (Kenjiro's Portal, build 231)
+            // The card rests fully visible, and its visibility is never an animation's to take away: the bloom
+            // is scale only, alpha stays 1. The alpha bloom left every portrait page blank — logo, dots and
+            // buttons over empty blue, all six pages the same (Kenjiro, build 242), as it had on the Portal
+            // in build 231. A cancelled or never-run animator must not be able to hide the words.
             card.animate().cancel();
             card.setAlpha(1f);
-            card.setScaleX(1f);
-            card.setScaleY(1f);
-            if (card.isAttachedToWindow()) Motion.bloomIn(card, 0, 0.94f);   // Glass Bloom between pages: calm, tiny overshoot, no bounce
-            else card.post(() -> Motion.bloomIn(card, 0, 0.94f));   // first show: bloom once attached, never into the void
+            card.setScaleX(Motion.on() && card.isAttachedToWindow() ? 0.94f : 1f);
+            card.setScaleY(card.getScaleX());
+            if (Motion.on() && card.isAttachedToWindow())
+                card.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(Motion.BLOOM).start();
         }
 
         /** The Next button, and the controller's A button: the next page, or finish from the last */
@@ -239,8 +240,7 @@ public final class WelcomeTour {
                         }
                     }).start();
         }
-        disc.setAlpha(1f);
-        disc.post(() -> Motion.bloomIn(disc, 0, 0.82f));   // once attached, for the same reason as the card
+        disc.setAlpha(1f);   // scale only, as the card: an animator never owns whether the tour shows
 
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -251,9 +251,13 @@ public final class WelcomeTour {
         // margin), not a weight: on Kenjiro's Portal the weighted card collapsed and the footer floated at
         // mid-screen over blank blue (build 231). Explicit height fills the screen either way the column
         // is measured, and the words scroll inside the card
+        // Portrait too, an explicit height, not a weight: the weighted card collapsed on Kenjiro's Fold and
+        // every page stood blank between the dots and the buttons (build 242). The column's pieces are known
+        // (root padding 56, disc 112, card margin 26, dots 30, buttons 70, footer 32), so the card takes
+        // exactly what is left and the footer stands on screen under the buttons.
         LinearLayout.LayoutParams cardLp = compact
                 ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, Math.max(140, cf.screenHeightDp - 82)))
-                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, Math.max(240, cf.screenHeightDp - 326)));
         if (!compact) cardLp.topMargin = PUi.dp(a, 26);
         column.addView(card, cardLp);
 

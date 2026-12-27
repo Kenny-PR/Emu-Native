@@ -150,23 +150,35 @@ class MorphFromGearMockupLook(unittest.TestCase):
         for name in ('pn_parts_dialog.xml', 'pn_dialog_bg.xml'):
             xml = (REPO / 'app/src/main/res/drawable' / name).read_text(encoding='utf-8')
             self.assertIn('android:radius="36dp"', xml, name + ': panel corners')
-            self.assertIn('#F04A34A0', xml, name + ': opaque violet gradient, no bleed-through')
+            self.assertIn('android:startColor="?attr/pnCard"', xml, name + ': opaque theme panel, no bleed-through')
             self.assertNotIn('#4D8269FF', xml, name + ': never the translucent gradient')
 
     def test_dialog_panel_text_readable_in_every_theme(self):
-        # Kenjiro's Liquid frost screenshots: dialog title, Recommended and Done were dark on the dark
-        # violet glass panel. The panel is dark in every theme, so panel text is light in every theme.
+        # Build 242: Display and Frame rate cap dark violet, options dark and unreadable, page bleeding
+        # through. Panel and ink are one package from the theme tokens; choice items are recolored too.
         sheet = (UI / 'Sheet.java').read_text(encoding='utf-8')
-        self.assertIn('PANEL_TEXT = 0xFFFFFFFF', sheet, 'panel text is white')
-        self.assertIn('t.setTextColor(PANEL_TEXT);   // on the dark glass panel, whatever the theme', sheet, 'title readable')
-        self.assertIn('BUTTON_POSITIVE ? PANEL_TEXT : PANEL_TEXT_2', sheet, 'Done readable')
-        self.assertIn('contrast(tv.getCurrentTextColor(), 0xFF2A1B5E) < 3.0', sheet,
-                      'plain text straight on the panel is made light; card text keeps theme colours')
+        self.assertIn('panelText(Context c)', sheet, 'panel ink from the theme tokens')
+        self.assertIn('t.setTextColor(ink);', sheet, 'title readable on the panel')
+        self.assertIn('BUTTON_POSITIVE ? accent(c) : ink2(c)', sheet, 'Done and Cancel readable')
+        self.assertIn('contrast(tv.getCurrentTextColor(), bg) < 3.0', sheet,
+                      'plain text straight on the panel takes the panel ink; card text keeps theme colours')
+        self.assertIn('new PanelAdapter(a)', sheet, 'choice-list items take the panel ink')
         for rel in ('app/src/main/res/values/themes.xml', 'app/src/main/res/values-night/themes.xml',
                     'app/src/main/res/values/peanuts_parts.xml'):
             xml = (REPO / rel).read_text(encoding='utf-8')
-            self.assertIn('<item name="android:textColorPrimary">#FFFFFFFF</item>', xml, rel + ': dialog text light')
-            self.assertIn('<item name="android:textColorAlertDialogListItem">#FFFFFFFF</item>', xml, rel + ': list text light')
+            self.assertIn('<item name="android:textColorPrimary">@color/pn_text</item>', xml, rel + ': dialog text is the theme ink')
+            self.assertIn('<item name="android:textColorAlertDialogListItem">@color/pn_text</item>', xml, rel + ': list text is the theme ink')
+
+    def test_welcome_tour_portrait_pages_visible(self):
+        # Build 242: every portrait tour page blank, logo/dots/buttons only. The card alpha bloom could
+        # leave it invisible and the weighted card collapsed; visibility is never an animation's now.
+        tour = (UI / 'WelcomeTour.java').read_text(encoding='utf-8')
+        self.assertNotIn('Motion.bloomIn(card', tour, 'no alpha bloom owns the card')
+        self.assertIn('card.setAlpha(1f);', tour, 'the card rests fully visible on every page')
+        self.assertIn('cf.screenHeightDp - 326', tour, 'portrait card explicit height, never a collapsed weight')
+        self.assertEqual(len(__import__('re').findall(r'\{"(?:Welcome|\d \|)', tour)), 6, 'all six pages bound')
+        main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
+        self.assertIn('if (tourPage >= 0 && welcomeView == null)', main, 'a Settings replay rotated comes back')
 
     def test_settings_exact_mockup_layout_no_empty_panel(self):
         # Kenjiro's DeX screenshot: ten small dark tiles over a tall empty purple panel.
@@ -324,8 +336,8 @@ class WelcomeTourLiquidFrostDefault(unittest.TestCase):
                       'on a console the card has an explicit height, not a weight that collapsed on the Portal')
         self.assertIn('card.setAlpha(1f);', tour,
                       'the card rests fully visible: a bloom never fades it back to a mid-fade alpha')
-        self.assertIn('card.post(() -> Motion.bloomIn(card, 0, 0.94f))', tour,
-                      'the first bloom waits for attach, never into the void')
+        self.assertNotIn('Motion.bloomIn(card', tour,
+                         'no alpha bloom owns the card: build 242 blank portrait pages')
         self.assertIn('scroll.scrollTo(0, 0);', tour, 'every page starts at its title')
         self.assertIn('ScrollView cardScroll = new ScrollView(a);', tour, 'words and demo scroll inside the card')
         self.assertIn('column.addView(buttons, buttonsLp);', tour, 'the footer is under the card, always on screen')

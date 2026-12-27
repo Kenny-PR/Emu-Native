@@ -5,12 +5,15 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.res.TypedArray;
 import android.database.Cursor;
+import android.database.DataSetObserver;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -19,6 +22,8 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.AbsListView;
 import android.widget.Button;
+import android.widget.CheckedTextView;
+import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListAdapter;
@@ -46,17 +51,42 @@ import java.util.function.IntConsumer;
  *     its two ends), {@link Body#note} (helper text), {@link #heading}, and rows (a check box or a switch, 48 dp high, added as one group).</li>
  * <li>The buttons in a row at the bottom right, {@link #BOTTOM} under the column, their words on the same edge as the title.</li>
  * </ul>
- * The panel itself is the theme's (Theme.Peanuts.Dialog: the card colour, round corners; a look of glass, PeanutsParts.Dialog); over the game the game's own
- * dialog theme, so only the spacing is this builder's there. EMU NATIVE: the panel is dark violet glass in every theme, so the title and
- * the text straight on the panel are light in every theme; text inside a card of its own keeps the theme's colours.
+ * The panel is one package with its text: this builder paints it opaque from the theme's own card colours (light frost on a console
+ * screen, whatever the phone theme) and colours everything straight on it — title, message, body, choice-list items, buttons — from
+ * the same tokens, so a light theme never gets dark text on a dark panel or the page bleeding through. Over the game the game's own
+ * dark dialog theme keeps its panel; only the spacing and the list-item colours are this builder's there.
  * <p>
  * With a controller (the launcher's PadFocus): B cancels, the focus frame shows, a choice list shows its selection, a picked choice and a confirm button click
  * (Feel).
  */
 public class Sheet extends AlertDialog.Builder {
-    /** EMU NATIVE: the dialog panel is dark violet glass in every theme, so text sitting on the panel itself is light in every theme.
-     *  A light theme's dark text (Liquid frost) on that panel was unreadable. Text inside light cards keeps the theme's colours. */
-    static final int PANEL_TEXT = 0xFFFFFFFF, PANEL_TEXT_2 = 0xFFD9D2F7, PANEL_ACCENT = 0xFFCDBDFF;
+    /** The panel and its text as one package: the panel is opaque and painted from the theme's card colours (on a console screen the
+     *  Switch menu's light frost, whatever the phone theme), and every word straight on it takes the matching ink. The old panel was
+     *  dark violet glass in every theme while choice-list items kept the activity theme's dark text: unreadable, with the page
+     *  bleeding through the translucent glass (Kenjiro, build 242). Text inside a card of its own keeps the theme's colours. */
+    static int panelBg(Context c) { return PUi.console(c) ? 0xFFF4F7FF : opaque(PUi.col(c, R.color.pn_card)); }
+    static int panelBg2(Context c) { return PUi.console(c) ? 0xFFDBEAFE : blend(panelBg(c), opaque(PUi.col(c, R.color.pn_bg)), 0.45f); }
+    static int panelStroke(Context c) { return PUi.console(c) ? 0x3317203A : opaque(PUi.col(c, R.color.pn_card_stroke)); }
+    static int panelText(Context c) {
+        if (PUi.console(c)) return PUi.CONSOLE_INK;
+        int t = opaque(PUi.col(c, R.color.pn_text));
+        return contrast(t, panelBg(c)) >= 4.5 ? t : (lum(panelBg(c)) > 0.35 ? 0xFF13202D : 0xFFFFFFFF);
+    }
+    static int panelText2(Context c) {
+        if (PUi.console(c)) return PUi.CONSOLE_SUB;
+        int t = opaque(PUi.col(c, R.color.pn_text_2));
+        return contrast(t, panelBg(c)) >= 3.5 ? t : blend(panelText(c), panelBg(c), 0.32f);
+    }
+    static int panelAccent(Context c) {
+        int t = PUi.console(c) ? 0xFF2563EB : opaque(PUi.col(c, R.color.pn_accent));
+        return contrast(t, panelBg(c)) >= 3.0 ? t : panelText(c);
+    }
+    private static int opaque(int c) { return c | 0xFF000000; }
+    private static int blend(int a, int b, float f) {   // a toward b by f, opaque: the panel's far end, a quieter ink
+        return 0xFF000000 | (Math.round(((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * f) << 16)
+                | (Math.round(((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * f) << 8)
+                | Math.round((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * f);
+    }
     /** The spacing, in dp */
     public static final int SIDE = 24, TOP = 24, TITLE_GAP = 12, GROUP = 20, LABEL = 6, NOTE = 6, BOTTOM = 8, BOTTOM_ALONE = 24;
 
@@ -70,11 +100,18 @@ public class Sheet extends AlertDialog.Builder {
     private View foot;   // stays under what scrolls (foot)
     private View head;   // the title's line: the title alone, or with its icon and the close button
     private AlertDialog made;
+    private final int themeRes;   // the dialog theme named by the caller (the in-game Pop names the game's own dark one)
     private DialogInterface.OnKeyListener keys;
 
-    public Sheet(Context c) { super(c); }
+    public Sheet(Context c) { super(c); themeRes = 0; }
 
-    public Sheet(Context c, int theme) { super(c, theme); }
+    public Sheet(Context c, int theme) { super(c, theme); themeRes = theme; }
+
+    /** A dialog over the game: its own dark panel stays, and its ink is the menu's light one */
+    private boolean overGame() { return themeRes == R.style.Theme_Peanuts_Dialog_Game; }
+    private int ink(Context c) { return overGame() ? 0xFFE8EAED : panelText(c); }
+    private int ink2(Context c) { return overGame() ? 0xFFB0B3B8 : panelText2(c); }
+    private int accent(Context c) { return overGame() ? 0xFFB79CFF : panelAccent(c); }
 
     // ---- What the builder keeps for its own layout
 
@@ -133,7 +170,7 @@ public class Sheet extends AlertDialog.Builder {
         boolean hasTitle = title != null && title.length() > 0;
         if (laid == null) {   // once: a builder made into a dialog again keeps the same views
             laid = new TextView[2];
-            if (hasTitle) super.setCustomTitle(head = titleLine(c, laid[0] = titleView(c, title, list)));
+            if (hasTitle) super.setCustomTitle(head = titleLine(c, laid[0] = titleView(c, title, list, ink(c))));
             boolean scrolls = view instanceof ScrollView || view instanceof AbsListView;   // a view that scrolls itself is not put in a second scroll
             if (message != null && (list || scrolls)) super.setMessage(message);   // with a list Android shows the message alone, as it always did
             else if (message != null || view != null) {
@@ -159,7 +196,18 @@ public class Sheet extends AlertDialog.Builder {
         if (hasTitle) d.setTitle(title);   // the window's title, for TalkBack; Android's own title view stays hidden under the custom one
         PARTS.put(d, laid);
         d.create();
-        if (content != null) fixContrast(content, content, attr(d.getContext(), android.R.attr.colorBackground), attr(d.getContext(), android.R.attr.textColorPrimary), attr(d.getContext(), android.R.attr.textColorSecondary));
+        Window win = d.getWindow();
+        if (win != null && !overGame()) {   // the panel, opaque, from the same tokens as its ink: the page behind never bleeds through
+            GradientDrawable panel = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {panelBg(c), panelBg2(c)});
+            panel.setCornerRadius(dp(c, 36));
+            panel.setStroke(Math.max(1, dp(c, 1)), panelStroke(c));
+            win.setBackgroundDrawable(new InsetDrawable(panel, dp(c, 14), dp(c, 24), dp(c, 14), dp(c, 24)));
+            win.setDimAmount(0.62f);
+        }
+        TextView msg = d.findViewById(android.R.id.message);   // Android's own message (with a list): the panel's ink, not the dialog theme's white
+        if (msg != null) msg.setTextColor(ink(c));
+        int bg = overGame() ? 0xFF2D2E31 : panelBg(c);
+        if (content != null) fixContrast(content, content, bg, ink(c), ink2(c));
         buttonRow(d);
         Feel.dialog(d);   // a choice picked in the list clicks
         DialogInterface.OnKeyListener own = keys;
@@ -175,7 +223,22 @@ public class Sheet extends AlertDialog.Builder {
             if (Feel.pad(c)) w.getDecorView().post(() -> focus(d));   // once it shows
         }
         ListView l = d.getListView();
-        if (l != null) l.setSelector(dev.peanuts.app.PadFocus.frame(d.getContext()));
+        if (l != null) {
+            l.setSelector(dev.peanuts.app.PadFocus.frame(d.getContext()));
+            // A choice list's items are built with the caller's context, so they carried the activity theme's dark text onto the
+            // panel (Display, Frame rate cap: unreadable). Wrap the adapter so every item takes the panel's ink, the checked
+            // one's radio the accent, a disabled one the quieter ink; the checked positions survive the swap.
+            ListAdapter a = l.getAdapter();
+            if (a != null && !(a instanceof PanelAdapter)) {
+                android.util.SparseBooleanArray checked = l.getCheckedItemPositions() == null ? null : l.getCheckedItemPositions().clone();
+                int sel = l.getSelectedItemPosition();
+                l.setAdapter(new PanelAdapter(a));
+                if (checked != null) for (int i = 0; i < checked.size(); i++) if (checked.valueAt(i)) l.setItemChecked(checked.keyAt(i), true);
+                if (sel >= 0) l.setSelection(sel);
+            }
+            l.setDivider(null);
+            l.setPadding(0, 0, 0, l.getPaddingBottom());
+        }
         return d;
     }
 
@@ -220,12 +283,12 @@ public class Sheet extends AlertDialog.Builder {
 
     // ---- The panel's parts
 
-    private static TextView titleView(Context c, CharSequence s, boolean list) {
+    private static TextView titleView(Context c, CharSequence s, boolean list, int ink) {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(24);   // mockup panel title
         t.setTypeface(PUi.face(700));
-        t.setTextColor(PANEL_TEXT);   // on the dark glass panel, whatever the theme
+        t.setTextColor(ink);   // the panel's own ink, from the same tokens that paint the panel
         t.setLineSpacing(0, 1.1f);
         t.setMaxLines(3);
         t.setEllipsize(TextUtils.TruncateAt.END);
@@ -253,7 +316,7 @@ public class Sheet extends AlertDialog.Builder {
         if (closes) {
             ImageView x = new ImageView(c);
             Drawable d = c.getDrawable(R.drawable.ic_close);
-            if (d != null) { d = d.mutate(); d.setTint(PANEL_TEXT_2); x.setImageDrawable(d); }
+            if (d != null) { d = d.mutate(); d.setTint(ink2(c)); x.setImageDrawable(d); }
             x.setScaleType(ImageView.ScaleType.CENTER);
             x.setContentDescription("Close");
             x.setOnClickListener(v -> { if (made != null) made.cancel(); });
@@ -295,13 +358,13 @@ public class Sheet extends AlertDialog.Builder {
     }
 
     /** The buttons' row: their words on the title's edge, a little room above, the panel's room under them */
-    private static void buttonRow(AlertDialog d) {
+    private void buttonRow(AlertDialog d) {
         Context c = d.getContext();
         Button any = null;
         for (int w : new int[] {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL}) {
             Button b = d.getButton(w);
             if (b == null) continue;
-            b.setTextColor(w == AlertDialog.BUTTON_POSITIVE ? PANEL_TEXT : PANEL_TEXT_2);   // Done and friends, on the dark glass panel
+            b.setTextColor(w == AlertDialog.BUTTON_POSITIVE ? accent(c) : ink2(c));   // Done in the accent, Cancel quieter, both readable on the panel
             b.setMinHeight(dp(c, 48));
             b.setMinimumHeight(dp(c, 48));
             b.setPadding(dp(c, 8), 0, dp(c, 8), 0);
@@ -337,14 +400,14 @@ public class Sheet extends AlertDialog.Builder {
         /** A paragraph of the dialog's text, as a group */
         public TextView text(CharSequence s) {
             TextView t = PUi.text(getContext(), s, 15, R.color.pn_text, 400);
-            t.setTextColor(PANEL_TEXT);   // on the dark glass panel
+            t.setTextColor(panelText(getContext()));   // the panel's ink (Sheet recolours over the game)
             return group(t);
         }
 
         /** A helper text: quieter and smaller, {@link #NOTE} under what it explains */
         public TextView note(CharSequence s) {
             TextView t = PUi.text(getContext(), s, 13, R.color.pn_text_2, 400);
-            t.setTextColor(PANEL_TEXT_2);   // on the dark glass panel
+            t.setTextColor(panelText2(getContext()));   // the panel's quieter ink
             return add(t, NOTE);
         }
 
@@ -378,7 +441,7 @@ public class Sheet extends AlertDialog.Builder {
     /** A heading inside a dialog, over the control it names */
     public static TextView heading(Context c, CharSequence s) {
         TextView t = PUi.text(c, s, 15, R.color.pn_text, 600);
-        t.setTextColor(PANEL_TEXT);   // on the dark glass panel
+        t.setTextColor(panelText(c));   // the panel's ink
         t.setAccessibilityHeading(true);
         return t;
     }
@@ -407,7 +470,7 @@ public class Sheet extends AlertDialog.Builder {
             LinearLayout top = PUi.row(c);
             name = heading(c, label == null ? "" : label);
             value = PUi.text(c, names[index], 15, R.color.pn_accent, 700);
-            value.setTextColor(PANEL_ACCENT);   // on the dark glass panel
+            value.setTextColor(panelAccent(c));   // the panel's accent
             value.setGravity(Gravity.END);
             top.addView(name, PUi.weight());
             top.addView(value, PUi.wrap());
@@ -433,8 +496,8 @@ public class Sheet extends AlertDialog.Builder {
             if (left != null || right != null) {
                 LinearLayout ends = PUi.row(c);
                 TextView l = PUi.text(c, left == null ? "" : left, 13, R.color.pn_text_2, 400), r = PUi.text(c, right == null ? "" : right, 13, R.color.pn_text_2, 400);
-                l.setTextColor(PANEL_TEXT_2);   // on the dark glass panel
-                r.setTextColor(PANEL_TEXT_2);
+                l.setTextColor(panelText2(c));   // the panel's quieter ink
+                r.setTextColor(panelText2(c));
                 r.setGravity(Gravity.END);
                 ends.addView(l, PUi.weight());
                 ends.addView(r, PUi.weight());
@@ -510,11 +573,54 @@ public class Sheet extends AlertDialog.Builder {
         bar.setMinHeight((int) (36 * dens));
     }
 
+    /** A choice list's adapter with the panel's ink on every item (see create) */
+    private final class PanelAdapter implements ListAdapter {
+        private final ListAdapter inner;
+        PanelAdapter(ListAdapter inner) { this.inner = inner; }
+        @Override public View getView(int pos, View convert, ViewGroup parent) { return paint(inner.getView(pos, convert, parent), pos); }
+        @Override public View getDropDownView(int pos, View convert, ViewGroup parent) { return paint(inner.getDropDownView(pos, convert, parent), pos); }
+        private View paint(View v, int pos) {
+            Context c = getContext();
+            boolean on = isEnabled(pos);
+            if (v.getMinimumHeight() < dp(c, 48)) v.setMinimumHeight(dp(c, 48));   // a whole touch target
+            if (v.getPaddingLeft() < dp(c, SIDE)) v.setPadding(dp(c, SIDE), v.getPaddingTop(), Math.max(v.getPaddingRight(), dp(c, SIDE)), v.getPaddingBottom());
+            paintText(v, on ? ink(c) : ink2(c), accent(c));
+            if (!on && v.getAlpha() < 0.55f) v.setAlpha(0.55f);   // disabled reads disabled, never invisible
+            return v;
+        }
+        private void paintText(View v, int ink, int accent) {
+            if (v instanceof TextView) {
+                TextView t = (TextView) v;
+                t.setTextColor(ink);
+                boolean checked = t instanceof CheckedTextView && ((CheckedTextView) t).isChecked()
+                        || t instanceof CompoundButton && ((CompoundButton) t).isChecked();
+                t.setTypeface(PUi.face(checked ? 700 : 400));   // the picked choice reads picked, not only by its radio
+                if (t instanceof CheckedTextView) ((CheckedTextView) t).setCheckMarkTintList(android.content.res.ColorStateList.valueOf(accent));
+                if (t instanceof CompoundButton) ((CompoundButton) t).setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
+            }
+            if (v instanceof ViewGroup) {
+                ViewGroup g = (ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) paintText(g.getChildAt(i), ink, accent);
+            }
+        }
+        @Override public void registerDataSetObserver(DataSetObserver o) { inner.registerDataSetObserver(o); }
+        @Override public void unregisterDataSetObserver(DataSetObserver o) { inner.unregisterDataSetObserver(o); }
+        @Override public int getCount() { return inner.getCount(); }
+        @Override public Object getItem(int pos) { return inner.getItem(pos); }
+        @Override public long getItemId(int pos) { return inner.getItemId(pos); }
+        @Override public boolean hasStableIds() { return inner.hasStableIds(); }
+        @Override public int getItemViewType(int pos) { return inner.getItemViewType(pos); }
+        @Override public int getViewTypeCount() { return inner.getViewTypeCount(); }
+        @Override public boolean isEmpty() { return inner.isEmpty(); }
+        @Override public boolean areAllItemsEnabled() { return inner.areAllItemsEnabled(); }
+        @Override public boolean isEnabled(int pos) { return inner.isEnabled(pos); }
+    }
+
     // ---- Helpers
 
     static int dp(Context c, float v) { return PUi.dp(c, v); }
 
-    /** Plain TextViews / CompoundButtons built with a Material.Light Activity context can carry black text onto a dark Peanuts theme card */
+    /** Words straight on the panel take the panel's ink when theirs would not read on it; words in a card of their own keep the theme's, fixed the same way */
     private static void fixContrast(View v, View root, int bg, int fg, int fg2) {
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
@@ -533,16 +639,16 @@ public class Sheet extends AlertDialog.Builder {
             if (p == root) break;
         }
         if (!inCard) {
-            // straight on the dark violet glass panel: light text in every theme (Liquid frost's dark text was unreadable there)
-            if (contrast(tv.getCurrentTextColor(), 0xFF2A1B5E) < 3.0) tv.setTextColor(PANEL_TEXT);
-            if (edit && contrast(tv.getCurrentHintTextColor(), 0xFF2A1B5E) < 3.0) tv.setHintTextColor(0xB3FFFFFF);
+            // straight on the panel: the panel's ink whenever the words would not read on the panel's own colour
+            if (contrast(tv.getCurrentTextColor(), bg) < 3.0) tv.setTextColor(fg);
+            if (edit && contrast(tv.getCurrentHintTextColor(), bg) < 3.0) tv.setHintTextColor(fg2);
             if (tv.getText() instanceof android.text.Spanned) {   // coloured spans (a radio's subtitle) keep their colour past setTextColor: recolour the unreadable ones
                 android.text.Spannable sp = new android.text.SpannableString(tv.getText());
                 for (android.text.style.ForegroundColorSpan f : sp.getSpans(0, sp.length(), android.text.style.ForegroundColorSpan.class))
-                    if (contrast(f.getForegroundColor(), 0xFF2A1B5E) < 3.0) {
+                    if (contrast(f.getForegroundColor(), bg) < 3.0) {
                         int st = sp.getSpanStart(f), en = sp.getSpanEnd(f), fl = sp.getSpanFlags(f);
                         sp.removeSpan(f);
-                        sp.setSpan(new android.text.style.ForegroundColorSpan(0xCCFFFFFF), st, en, fl);
+                        sp.setSpan(new android.text.style.ForegroundColorSpan(fg2), st, en, fl);
                     }
                 tv.setText(sp);
             }

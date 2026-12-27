@@ -81,23 +81,28 @@ class Spacing(unittest.TestCase):
     def test_slider(self):
         s = read(UI / 'Sheet.java')
         self.assertIn('lp.leftMargin = -bar.getPaddingLeft();', s, "the track's ends on the text's edges")
-        self.assertIn('value.setTextColor(PANEL_ACCENT);', s, 'the step in the panel accent at the end of the line: light on the dark glass panel in every theme')
+        self.assertIn('value.setTextColor(panelAccent(c));', s, 'the step in the panel accent at the end of the line, from the panel tokens')
         self.assertIn('bar.setStateDescription(names[index]);', s, 'TalkBack says the step')
         self.assertIn('setClipChildren(false);', s, "the thumb is not cut at the track's ends")
 
     def test_theme_colours(self):
-        # EMU NATIVE: the panel is dark violet glass in every theme, so text straight on the panel is
-        # light in every theme (a light theme's dark text was unreadable there); text inside a card
-        # of its own keeps the theme's colours, which fixContrast still reads from the dialog theme.
+        # Build 242: Display and Frame rate cap were dark violet with dark unreadable options and the page
+        # bleeding through. The panel is one package: opaque, painted from the theme's card colours (light
+        # frost on a console), and title, message, body, choice items and buttons take the matching ink.
         s = read(UI / 'Sheet.java')
-        self.assertIn('PANEL_TEXT = 0xFFFFFFFF, PANEL_TEXT_2 = 0xFFD9D2F7, PANEL_ACCENT = 0xFFCDBDFF', s,
-                      'panel text colours: white, soft violet, panel accent')
-        self.assertIn('t.setTextColor(PANEL_TEXT);   // on the dark glass panel, whatever the theme', s, 'the title')
-        self.assertIn('t.setTextColor(PANEL_TEXT);   // on the dark glass panel', s, 'a paragraph and a heading')
-        self.assertIn('t.setTextColor(PANEL_TEXT_2);   // on the dark glass panel', s, 'a note')
-        self.assertIn('attr(d.getContext(), android.R.attr.textColorPrimary)', s,
-                      "card text keeps the dialog theme's own text colour: the launcher's or the game's")
-        self.assertIn('attr(d.getContext(), android.R.attr.textColorSecondary)', s)
+        self.assertIn('static int panelBg(Context c) { return PUi.console(c) ? 0xFFF4F7FF : opaque(PUi.col(c, R.color.pn_card)); }', s,
+                      'panel from the theme card, light frost on console')
+        self.assertIn('contrast(t, panelBg(c)) >= 4.5', s, 'panel ink readable on the panel, with a fallback')
+        self.assertIn('win.setBackgroundDrawable(new InsetDrawable(panel,', s, 'Sheet paints the opaque panel itself')
+        self.assertIn('msg.setTextColor(ink(c));', s, "Android's own message takes the panel ink")
+        self.assertIn('l.setAdapter(new PanelAdapter(a));', s, 'choice items recolored: they carried the activity theme dark text')
+        self.assertIn('setCheckMarkTintList', s, 'the checked radio in the accent')
+        self.assertIn('BUTTON_POSITIVE ? accent(c) : ink2(c)', s, 'Done and Cancel readable on the panel')
+        self.assertNotIn('PANEL_TEXT', s, 'no fixed light-on-violet tokens left')
+        for name in ('pn_dialog_bg.xml', 'pn_parts_dialog.xml'):
+            xml = read(REPO / 'app/src/main/res/drawable' / name)
+            self.assertIn('android:startColor="?attr/pnCard"', xml, name + ': opaque theme panel, no bleed-through')
+            self.assertNotIn('#F04A34A0', xml, name + ': never the violet glass')
 
 
 class Helpers(unittest.TestCase):
