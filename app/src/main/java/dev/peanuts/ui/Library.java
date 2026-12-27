@@ -3,6 +3,8 @@ package dev.peanuts.ui;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
@@ -22,6 +24,10 @@ import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.storage.StorageManager;
@@ -225,6 +231,10 @@ public final class Library {
     private long heroBloomAt;            // when the hero last bloomed: a held direction swaps games faster than a bloom, those fade instead
     private boolean bloomStage;          // this rebuild was the user's (or the first): Spotlight's hero, facts and covers bloom in
     private boolean consoleShelf;        // Spotlight on a console screen: Kenjiro's Spotlight Shelf, hero and covers in one glass card
+    private boolean switchMenu;          // Switch Classic Glass (Kenjiro's pick A): the console home menu, light frost
+    private TextView switchKicker, switchTitle;   // Switch: the chosen game's kicker and name on top
+    private LinearLayout switchPills;    // Switch: its state, play time and Cold pills
+    private List<Cover> switchCovers = Collections.emptyList();   // Switch: the tile row's covers
     private LinearLayout facts;          // the chosen game's facts at the large cover
     private LinearLayout stage;          // Row, Carousel and Spotlight: the strip and its facts, between the tabs and the key bar (stageBox)
     private boolean stageLocked;         // the stage holds the page at its top (stageBox; let go when even the least cover does not fit, fit)
@@ -1462,7 +1472,7 @@ public final class Library {
             Motion.clear();
             if (lazy != null) { lazy.stop(); lazy = null; }
             tiles.clear(); keyed.clear(); coverOf.clear(); gridPos.clear(); showNow = Collections.emptyList(); shown = null; lastCells = 0; hadNote = false;
-            paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; coverRing = null; coverTile = null; firstCover = null;
+            paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; switchKicker = null; switchTitle = null; switchPills = null; switchCovers = Collections.emptyList(); coverRing = null; coverTile = null; firstCover = null;
             stageBox(false);   // and what Home floats over its page: the name bar, the letter rail, the header's and the dock's buttons
             HomeDock.nameBar(frame(), null, null, null);
             LetterRail.show(frame(), null, 0, 0, null);
@@ -1511,8 +1521,12 @@ public final class Library {
         }
         int hidden = hiddenGameCount();
         view = HomeViews.of(PeanutsPrefs.homeView(a));
+        // Kenjiro's Switch Classic Glass is the console home: on a console screen (AYN Portal, DeX, TV) the default
+        // Spotlight view shows as the Switch menu; choosing another view (or Switch itself) is kept, phone unchanged
+        if (view == HomeViews.SPOTLIGHT && !docked() && widthDp() > heightDp() && widthDp() >= 600) view = HomeViews.SWITCH;
+        switchMenu = view == HomeViews.SWITCH;
         dual = false;   // no second screen any more: the one-screen layout always holds
-        split = HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING;
+        split = HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING && !switchMenu;
         int cols = HomeViews.shelf(view) ? Math.max(1, show.size()) : HomeViews.columns(view, split ? gridDp() : widthDp(), PeanutsPrefs.homeZoom(a, HomeViews.KEYS[view]));   // a pinch's change kept per view   // the bottom screen slides the way the D-pad went: a strip is one row
         gridPos.clear();
         for (int i = 0; i < show.size(); i++) gridPos.put(show.get(i).id(), i);
@@ -1544,7 +1558,7 @@ public final class Library {
         lostKey = null; restoreKey = null;   // the removal above is not a focus lost to restore at the next rebuild
         buildStatus = null; buildBody = null; buildPct = null; buildBar = null; buildGoOn = null; coverPill = null; coverMark = null; coverWords = null; factsBuild = null;
         firstCover = null;
-        shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; coverRing = null; coverTile = null;
+        shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; switchKicker = null; switchTitle = null; switchPills = null; switchCovers = Collections.emptyList(); coverRing = null; coverTile = null;
         stageBox(false);   // shelf() takes the window's height for Row and Carousel again
         HomeDock.nameBar(frame(), null, null, null);
         if (ondeviceCard != null && ondeviceCard.getParent() instanceof ViewGroup) ((ViewGroup) ondeviceCard.getParent()).removeView(ondeviceCard);
@@ -1577,7 +1591,7 @@ public final class Library {
             chipRow.addView(hideB, hlp);
         }
         if (chipRow.getChildCount() == 0) { HomeDock dk = HomeDock.of(frame()); if (dk != null) dk.pinTabs(null, null); }
-        Row last = filter == ALL && find.isEmpty() ? lastPlayed(rows) : null;   // Continue: the game played last
+        Row last = !switchMenu && filter == ALL && find.isEmpty() ? lastPlayed(rows) : null;   // Continue: the game played last (the Switch menu names its chosen game instead)
         View goOn = last != null && !docked() ? continuePill(last) : null;
         if (goOn != null && chipRow.getChildCount() == 0) {   // no tabs: Continue alone, at the end of their line
             LinearLayout line = PUi.row(a);
@@ -1586,7 +1600,7 @@ public final class Library {
             PUi.add(box, accessNeeded ? underAccess(line, 0) : line, 0);
         }
         if (accessNeeded && goOn == null && chipRow.getChildCount() == 0) PUi.add(box, accessRow(), 0);   // no line to cover: the row is the first line
-        if (chipRow.getChildCount() > 0) {   // no tabs when one state has every game: the games move up
+        if (chipRow.getChildCount() > 0 && !switchMenu) {   // no tabs when one state has every game: the games move up; the Switch menu has no tabs, L and R still step the filters
             HorizontalScrollView chips = new HorizontalScrollView(a);
             chips.setHorizontalScrollBarEnabled(false);
             chips.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -1621,7 +1635,7 @@ public final class Library {
         if (note != null && !hadNote) Motion.fadeIn(note);
         hadNote = note != null;
         if (last != null && docked() && !HomeViews.shelf(view) && filter != BUILDING) PUi.add(box, continueCard(last), 6);   // a phone upright: a card over the games
-        PUi.add(box, PcBar.bar(a), 0);   // what the PC does for this device, while it is connected (a card on the second screen instead)
+        if (!switchMenu) PUi.add(box, PcBar.bar(a), 0);   // what the PC does for this device, while it is connected (a card on the second screen instead)
         int firstRow = box.getChildCount();   // the grid's first row in the box
 
         // the Building filter: the full cards, two per row
@@ -1655,6 +1669,7 @@ public final class Library {
         boolean first = lastCells == 0 && !show.isEmpty();   // the games show after an empty library (the first scan ended): they bloom in as after a tab change
         bloomStage = user || first;
         if (show.isEmpty() && !find.isEmpty()) noHit();   // Find matched nothing: a sentence and Clear, not an empty page
+        else if (view == HomeViews.SWITCH) switchClassic(show);
         else if (view == HomeViews.SPOTLIGHT) spotlight(show);   // before the shelf branch: shelf() is true for Spotlight too
         else if (HomeViews.shelf(view)) shelf(show);
         else if (view == HomeViews.COMPACT) {
@@ -1669,7 +1684,7 @@ public final class Library {
             lazyGrid(show.size(), cols, named ? 16 : gap, gap, cell, i -> coverCell(show.get(i), cell, named));
             splitEnd(show);
         }
-        PUi.add(box, PcBar.shelf(a), PUi.SECTION_GAP);   // the games the PC can bring, while it is connected
+        if (!switchMenu) PUi.add(box, PcBar.shelf(a), PUi.SECTION_GAP);   // the games the PC can bring, while it is connected
         dockRoom(any);
         // the letter rail: a long list sorted by name, in the views that scroll; ZL and ZR jump by letter with a controller in every view
         boolean rail = !HomeViews.shelf(view) && LibrarySort.AZ.equals(sort) && show.size() >= RAIL_FROM && find.isEmpty()
@@ -2906,6 +2921,389 @@ public final class Library {
         unclip(sh);
         fillFacts(ks.get(at));
         fit(sh, view, beside, upright ? big : Math.round(content * (carousel ? 0.34f : 0.36f)));
+    }
+
+    // ---- Switch Classic Glass: Kenjiro's console home menu (pick A of the Switch mockup) ----
+
+    private static final int SWITCH_INK = 0xFF17203A, SWITCH_SUB = 0xFF33406E, SWITCH_KICKER = 0xFF6D28D9, SWITCH_SKY = 0xFF38BDF8;
+
+    /**
+     * Switch Classic Glass (HomeViews.SWITCH, Kenjiro's pick A, exact mockup): a home menu that feels like a Switch, in
+     * Emu Native clean glass. Light frost panel, avatar and name top-left, clock, Wi-Fi and battery top-right, the chosen
+     * game named on top with its pills (state, play time, Cold), one row of big square tiles (the chosen one grows with a
+     * sky ring), a row of round glass icons under them (Find, Add game, Build kits, Controllers, Settings, Sleep) and
+     * the Options, Back and Start hints in the corner. Left and right choose, down drops to the round icons, up returns,
+     * A starts; a tap chooses, a second tap starts. On a console screen it is the default home (render maps the stored
+     * Spotlight default to it there); the phone's library is unchanged.
+     */
+    private void switchClassic(List<Row> show) {
+        if (show.isEmpty()) return;
+        stageBox(true);
+        stage = new LinearLayout(a);
+        stage.setOrientation(LinearLayout.VERTICAL);
+        stage.setClipChildren(false);
+        LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        box.addView(stage, stl);
+        LinearLayout panel = new LinearLayout(a);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setClipChildren(false);
+        GradientDrawable frost = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE});
+        frost.setColors(new int[] {0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE}, new float[] {0f, 0.55f, 1f});   // the mockup light frost: #f4f7ff, #e3e9fb 55 %, #dbeafe
+        frost.setCornerRadius(PUi.dp(a, 24));
+        frost.setStroke(Math.max(1, PUi.dp(a, 1)), 0x66FFFFFF);
+        panel.setBackground(frost);
+        panel.setElevation(PUi.dp(a, 8));
+        panel.setPadding(PUi.dp(a, 30), PUi.dp(a, 16), PUi.dp(a, 30), PUi.dp(a, 14));
+        stage.addView(panel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // the status row: avatar and name at the left, clock, Wi-Fi and battery at the right
+        LinearLayout status = PUi.row(a);
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout avatar = new FrameLayout(a);
+        GradientDrawable disc = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF38BDF8, 0xFF6366F1, 0xFFA855F7});
+        disc.setShape(GradientDrawable.OVAL);
+        avatar.setBackground(disc);
+        avatar.setElevation(PUi.dp(a, 4));
+        ImageView emu = new ImageView(a);
+        emu.setImageResource(R.drawable.ic_peanut_happy);   // the white emu silhouette, as the logo
+        emu.setColorFilter(0xFFFFFFFF);
+        emu.setPadding(PUi.dp(a, 6), PUi.dp(a, 6), PUi.dp(a, 6), PUi.dp(a, 6));
+        emu.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        avatar.addView(emu, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        status.addView(avatar, new LinearLayout.LayoutParams(PUi.dp(a, 38), PUi.dp(a, 38)));
+        LinearLayout who = new LinearLayout(a);
+        who.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams whol = PUi.wrap();
+        whol.leftMargin = PUi.dp(a, 11);
+        who.addView(switchText("Emu Native", 15, SWITCH_INK, 800));
+        who.addView(switchText("Your games, ready", 11.5f, SWITCH_SUB, 650));
+        status.addView(who, whol);
+        status.addView(PUi.spacer(a));
+        TextView clock = switchText(new java.text.SimpleDateFormat("h:mm", Locale.getDefault()).format(new java.util.Date()), 15, SWITCH_INK, 700);
+        status.addView(clock, PUi.wrap());
+        if (switchWifi()) {
+            TextView wifi = switchText("Wi-Fi", 14, SWITCH_INK, 700);
+            LinearLayout.LayoutParams wl = PUi.wrap();
+            wl.leftMargin = PUi.dp(a, 14);
+            status.addView(wifi, wl);
+        }
+        int batt = switchBattery();
+        if (batt >= 0) {
+            TextView bp = switchText(batt + " %", 14, SWITCH_INK, 700);
+            LinearLayout.LayoutParams bl = PUi.wrap();
+            bl.leftMargin = PUi.dp(a, 14);
+            status.addView(bp, bl);
+        }
+        panel.addView(status, PUi.fill());
+
+        // the chosen game named on top: kicker, name at 40 sp, its pills
+        LinearLayout sel = new LinearLayout(a);
+        sel.setOrientation(LinearLayout.VERTICAL);
+        switchKicker = switchText("Ready to play", 11, SWITCH_KICKER, 850);
+        switchKicker.setLetterSpacing(0.18f);
+        sel.addView(switchKicker, PUi.wrap());
+        switchTitle = switchText("", 40, SWITCH_INK, 880);
+        switchTitle.setLetterSpacing(-0.03f);
+        switchTitle.setSingleLine(true);
+        switchTitle.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams ttl = PUi.fill();
+        ttl.topMargin = PUi.dp(a, 5);
+        sel.addView(switchTitle, ttl);
+        switchPills = PUi.row(a);
+        LinearLayout.LayoutParams pl = PUi.fill();
+        pl.topMargin = PUi.dp(a, 10);
+        sel.addView(switchPills, pl);
+        LinearLayout.LayoutParams sell = PUi.fill();
+        sell.topMargin = PUi.dp(a, 18);
+        panel.addView(sel, sell);
+
+        // one row of big square tiles: the chosen one grows 1.09, lifts 12 dp, sky ring, as the mockup
+        int tileDp = heightDp() >= 500 ? 112 : heightDp() >= 420 ? 96 : 84;
+        List<Cover> ks = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        LinearLayout tilesRow = PUi.row(a);
+        tilesRow.setGravity(Gravity.BOTTOM);
+        tilesRow.setClipChildren(false);
+        tilesRow.setPadding(PUi.dp(a, 6), PUi.dp(a, 18), PUi.dp(a, 6), PUi.dp(a, 6));
+        for (Row r : show) {
+            Cover k = cover(r, tileDp, 4, true);
+            ks.add(k);
+            ids.add(r.id());
+            FrameLayout f = k.frame;
+            f.setClickable(true);
+            f.setFocusable(true);
+            f.setHapticFeedbackEnabled(Haptics.enabled());
+            f.setContentDescription(placed(k));
+            StateListDrawable ring = new StateListDrawable();
+            ring.addState(new int[] {android.R.attr.state_focused}, PUi.round(Color.TRANSPARENT, PUi.dp(a, 24), SWITCH_SKY, PUi.dp(a, 3)));
+            ring.addState(new int[] {android.R.attr.state_activated}, PUi.round(Color.TRANSPARENT, PUi.dp(a, 24), SWITCH_SKY, PUi.dp(a, 3)));
+            ring.addState(new int[0], new ColorDrawable(Color.TRANSPARENT));
+            RippleDrawable ripple = new RippleDrawable(ColorStateList.valueOf(0x2238BDF8), null,
+                    new InsetDrawable(PUi.round(Color.BLACK, PUi.dp(a, 24), 0, 0), PUi.dp(a, 4)));
+            f.setForeground(new LayerDrawable(new Drawable[] {ripple, ring}));
+            f.setElevation(PUi.dp(a, 6));
+            int i = ks.size() - 1;
+            bind(f, k, k.tile);
+            f.setOnClickListener(v -> {   // a tap chooses, a second tap on the chosen one starts it, as the mockup
+                if (!k.r.id().equals(chosenId)) { v.requestFocus(); switchSelect(ks, i, true); return; }
+                Haptics.play(v, k.plays ? Haptics.Word.HEAVY : Haptics.Word.CLICK);
+                Motion.press(k.tile);
+                k.tap.run();
+            });
+            f.setOnKeyListener((v, code, ev) -> {
+                if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_START) {
+                    Haptics.play(v, Haptics.Word.CLICK);
+                    k.hold.run();   // Options: the game's page, as X
+                    return true;
+                }
+                if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_Y) {
+                    Haptics.play(v, Haptics.Word.HEAVY);
+                    k.second().run();
+                    return true;
+                }
+                if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_X) {
+                    Haptics.play(v, Haptics.Word.CLICK);
+                    k.hold.run();
+                    return true;
+                }
+                return shoulders.onKey(v, code, ev);
+            });
+            f.setOnFocusChangeListener((v, foc) -> {
+                noteFocus("cover:" + k.r.id(), foc);
+                if (foc) switchSelect(ks, i, true);
+            });
+            track(f, "cover:" + r.id(), k.tile);
+            coverOf.put(r.id(), k);
+            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(PUi.dp(a, tileDp + 8), PUi.dp(a, tileDp + 8));
+            if (i > 0) fl.leftMargin = PUi.dp(a, 16);
+            tilesRow.addView(f, fl);
+        }
+        switchCovers = ks;
+        HorizontalScrollView scroll = new HorizontalScrollView(a);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.setClipChildren(false);
+        scroll.setClipToPadding(false);
+        scroll.addView(tilesRow, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams scl = PUi.fill();
+        scl.topMargin = PUi.dp(a, 16);
+        panel.addView(scroll, scl);
+        int at = HomeViews.indexOf(ids, chosenId);
+        chosenId = ids.get(at);
+        if (firstCover == null) { firstCover = ks.get(at).frame; ks.get(at).frame.setFocusedByDefault(true); }
+        switchSelect(ks, at, false);
+        scroll.post(() -> {   // the chosen tile in sight when Home opens on a later game
+            View f = ks.get(at).frame;
+            scroll.scrollTo(Math.max(0, f.getLeft() - PUi.dp(a, 44)), 0);
+        });
+
+        // the round glass icons under the tiles, and the hints in the corner
+        LinearLayout icons = PUi.row(a);
+        icons.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
+        icons.setClipChildren(false);
+        String[][] acts = {{"search", "Find"}, {"add", "Add game"}, {"kit", "Build kits"},
+                {"controller", "Controllers"}, {"settings", "Settings"}, {"sleep", "Sleep"}};
+        Runnable[] runs = {
+                () -> findPressed(false),
+                () -> { Runnable r = addGameAction; if (r != null) r.run(); },
+                () -> KitsPage.open(a, false),
+                () -> dev.peanuts.controllers.ControllersActivity.open(a),
+                () -> {   // Settings, as the gear and X do (MainActivity morphs it from the gear)
+                    a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_X));
+                    a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_X));
+                },
+                () -> ScreensOff.show(a)};
+        for (int i = 0; i < acts.length; i++) {
+            LinearLayout icon = new LinearLayout(a);
+            icon.setOrientation(LinearLayout.VERTICAL);
+            icon.setGravity(Gravity.CENTER_HORIZONTAL);
+            icon.setClipChildren(false);
+            icon.setFocusable(true);
+            icon.setClickable(true);
+            icon.setContentDescription(acts[i][1]);
+            FrameLayout discF = new FrameLayout(a);
+            discF.setBackground(PUi.round(0xD9FFFFFF, PUi.dp(a, 999), 0x1A17203A, Math.max(1, PUi.dp(a, 1))));
+            discF.setElevation(PUi.dp(a, 4));
+            ImageView glyph = new ImageView(a);
+            Drawable g = CoverMarks.icon(a, acts[i][0], SWITCH_SUB);
+            if (g != null) glyph.setImageDrawable(g);
+            glyph.setPadding(PUi.dp(a, 15), PUi.dp(a, 15), PUi.dp(a, 15), PUi.dp(a, 15));
+            glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            discF.addView(glyph, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            icon.addView(discF, new LinearLayout.LayoutParams(PUi.dp(a, 56), PUi.dp(a, 56)));
+            TextView label = switchText(acts[i][1], 11.5f, SWITCH_SUB, 750);
+            label.setSingleLine(true);
+            label.setAlpha(0f);
+            LinearLayout.LayoutParams ll = PUi.wrap();
+            ll.topMargin = PUi.dp(a, 7);
+            icon.addView(label, ll);
+            Runnable run = runs[i];
+            String iconKey = "switch:" + acts[i][1];
+            icon.setOnClickListener(v -> { Haptics.play(v, Haptics.Word.CLICK); run.run(); });
+            icon.setOnKeyListener(shoulders);
+            track(icon, iconKey, null);   // before the focus listener below: track's own would replace it
+            icon.setOnFocusChangeListener((v, foc) -> {
+                noteFocus(iconKey, foc);
+                if (foc) {
+                    GradientDrawable on = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xBF38BDF8, 0xBFA855F7});
+                    on.setShape(GradientDrawable.OVAL);
+                    on.setStroke(PUi.dp(a, 3), SWITCH_SKY);
+                    discF.setBackground(on);
+                    glyph.setColorFilter(0xFFFFFFFF);
+                    label.setAlpha(1f);
+                    if (Motion.on()) icon.animate().scaleX(1.1f).scaleY(1.1f).translationY(-PUi.dp(a, 6)).setDuration(300).setInterpolator(Motion.OUT).start();
+                    else { icon.setScaleX(1.1f); icon.setScaleY(1.1f); icon.setTranslationY(-PUi.dp(a, 6)); }
+                } else {
+                    discF.setBackground(PUi.round(0xD9FFFFFF, PUi.dp(a, 999), 0x1A17203A, Math.max(1, PUi.dp(a, 1))));
+                    glyph.clearColorFilter();
+                    label.setAlpha(0f);
+                    icon.animate().cancel();
+                    icon.setScaleX(1f);
+                    icon.setScaleY(1f);
+                    icon.setTranslationY(0f);
+                }
+            });
+            LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(PUi.dp(a, 78), ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) il.leftMargin = PUi.dp(a, 26);
+            icons.addView(icon, il);
+        }
+        LinearLayout.LayoutParams icl = PUi.fill();
+        icl.topMargin = PUi.dp(a, 10);
+        panel.addView(icons, icl);
+        LinearLayout hints = PUi.row(a);
+        hints.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        switchHint(hints, "+", "Options", () -> { Cover k = switchChosen(); if (k != null) k.hold.run(); });
+        switchHint(hints, "B", "Back", () -> { if (!find.isEmpty() || filter != ALL) { find = ""; filter = ALL; animateNext = true; render(); } });
+        switchHint(hints, "A", "Start", () -> { Cover k = switchChosen(); if (k != null) k.tap.run(); });
+        LinearLayout.LayoutParams hl = PUi.fill();
+        hl.topMargin = PUi.dp(a, 4);
+        panel.addView(hints, hl);
+        if (bloomStage) {   // falling into place, as the mockup: status, title, tiles, icons, hints
+            switchFall(status, 50);
+            switchFall(sel, 240);
+            for (int i = 0; i < ks.size() && i < 10; i++) switchFall(ks.get(i).frame, 420 + 70L * i);
+            for (int i = 0; i < icons.getChildCount(); i++) switchFall(icons.getChildAt(i), 920 + 60L * i);
+            switchFall(hints, 1050);
+        }
+        bloomStage = false;
+    }
+
+    /** Switch: the chosen cover, for the hints */
+    private Cover switchChosen() {
+        for (Cover k : switchCovers) if (k.r.id().equals(chosenId)) return k;
+        return switchCovers.isEmpty() ? null : switchCovers.get(0);
+    }
+
+    /** Switch: another game is chosen: its name and pills on top, its tile grows and lifts with the sky ring */
+    private void switchSelect(List<Cover> ks, int at, boolean animate) {
+        if (switchTitle == null || at < 0 || at >= ks.size()) return;
+        Cover k = ks.get(at);
+        chosenId = k.r.id();
+        bottom(k.r, k.tap, k.hold);
+        switchKicker.setText(k.r.status() == READY && !k.building ? "Ready to play" : k.state);
+        switchTitle.setText(k.name);
+        switchPills.removeAllViews();
+        switchPills.addView(switchPill(k.state, true), PUi.wrap());
+        dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
+        CharSequence second = null;
+        if (e != null && e.ms > 0) {
+            long last = e.last > 0 ? e.last : k.r.used();
+            second = PUi.joined(HomeViews.played(last, System.currentTimeMillis()), dev.peanuts.launch.PlayLedger.text(e.ms));
+        } else if (k.feedFresh) second = "Kit available";
+        else if (k.r.status() == BUILD) second = "Tap A to build";
+        else if (k.r.status() == NO_PROFILE) second = "Waiting for a kit";
+        if (second != null) {
+            LinearLayout.LayoutParams l = PUi.wrap();
+            l.leftMargin = PUi.dp(a, 8);
+            switchPills.addView(switchPill(second, false), l);
+        }
+        LinearLayout.LayoutParams cl = PUi.wrap();
+        cl.leftMargin = PUi.dp(a, 8);
+        switchPills.addView(switchPill(PUi.joined("Cold", "30 fps"), false), cl);
+        for (int i = 0; i < ks.size(); i++) {
+            FrameLayout f = ks.get(i).frame;
+            boolean on = i == at;
+            f.setActivated(on);
+            float scale = on ? 1.09f : 1f, lift = on ? -PUi.dp(a, 12) : 0f;
+            if (animate && Motion.on()) f.animate().scaleX(scale).scaleY(scale).translationY(lift).setDuration(450).setInterpolator(Motion.OUT).start();
+            else { f.animate().cancel(); f.setScaleX(scale); f.setScaleY(scale); f.setTranslationY(lift); }
+        }
+    }
+
+    /** Switch: one white glass pill on the light frost, a teal dot before the state's words */
+    private View switchPill(CharSequence text, boolean dot) {
+        LinearLayout p = PUi.row(a);
+        p.setGravity(Gravity.CENTER_VERTICAL);
+        p.setBackground(PUi.round(0xB8FFFFFF, PUi.dp(a, 999), 0x2417203A, Math.max(1, PUi.dp(a, 1))));
+        p.setPadding(PUi.dp(a, 13), PUi.dp(a, 7), PUi.dp(a, 13), PUi.dp(a, 7));
+        if (dot) {
+            View d = new View(a);
+            GradientDrawable o = new GradientDrawable();
+            o.setShape(GradientDrawable.OVAL);
+            o.setColor(0xFF0D9488);
+            d.setBackground(o);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(PUi.dp(a, 7), PUi.dp(a, 7));
+            dl.rightMargin = PUi.dp(a, 7);
+            p.addView(d, dl);
+        }
+        TextView t = switchText(text, 12, 0xFF26315A, 750);
+        t.setSingleLine(true);
+        p.addView(t, PUi.wrap());
+        return p;
+    }
+
+    /** Switch: a hint in the corner, its key in a ring and its word, as the mockup */
+    private void switchHint(LinearLayout hints, String key, String word, Runnable run) {
+        LinearLayout h = PUi.row(a);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setPadding(PUi.dp(a, 10), PUi.dp(a, 4), PUi.dp(a, 10), PUi.dp(a, 4));
+        TextView k = switchText(key, 12, SWITCH_SUB, 800);
+        k.setGravity(Gravity.CENTER);
+        k.setBackground(PUi.round(Color.TRANSPARENT, PUi.dp(a, 999), SWITCH_SUB, PUi.dp(a, 2)));
+        h.addView(k, new LinearLayout.LayoutParams(PUi.dp(a, 24), PUi.dp(a, 24)));
+        TextView t = switchText(word, 13, SWITCH_SUB, 750);
+        LinearLayout.LayoutParams tl = PUi.wrap();
+        tl.leftMargin = PUi.dp(a, 7);
+        h.addView(t, tl);
+        h.setOnClickListener(v -> { Haptics.play(v, Haptics.Word.CLICK); run.run(); });
+        h.setFocusable(false);
+        h.setContentDescription(word);
+        hints.addView(h, PUi.wrap());
+    }
+
+    /** Switch: dark words on the light frost, readable in every theme (the panel is light by design, as the mockup) */
+    private TextView switchText(CharSequence s, float sp, int color, int weight) {
+        TextView t = PUi.text(a, s, sp, R.color.pn_text, weight);
+        t.setTextColor(color);
+        return t;
+    }
+
+    /** Switch: a piece falls into place on the menu's entrance (the mockup's rain: from 90 dp above, a tiny settle) */
+    private void switchFall(View v, long delay) {
+        if (!Motion.on()) return;
+        v.setAlpha(0f);
+        v.setTranslationY(-PUi.dp(a, 90));
+        v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(800).setInterpolator(Motion.OUT).start();
+    }
+
+    /** Switch: Wi-Fi stands in the status row only while the device is on it */
+    private boolean switchWifi() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) a.getSystemService(Context.CONNECTIVITY_SERVICE);
+            Network n = cm == null ? null : cm.getActiveNetwork();
+            NetworkCapabilities caps = n == null ? null : cm.getNetworkCapabilities(n);
+            return caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Switch: the battery's percent for the status row, -1 when the device does not say */
+    private int switchBattery() {
+        Intent i = a.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (i == null) return -1;
+        int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+        return level < 0 || scale <= 0 ? -1 : Math.round(level * 100f / scale);
     }
 
     // ---- Spotlight: the chosen game's art as a hero, its facts, and the covers in a strip ----

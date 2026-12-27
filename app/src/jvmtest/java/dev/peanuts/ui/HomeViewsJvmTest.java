@@ -25,13 +25,13 @@ public final class HomeViewsJvmTest {
         check("none: Grid", HomeViews.of(null), GRID);
         check("unknown (a newer version's): Grid", HomeViews.of("shelves"), GRID);
         for (int v = 0; v < HomeViews.COUNT; v++) check("round trip " + v, HomeViews.of(HomeViews.KEYS[v]), v);
-        check("six names", HomeViews.NAMES.length + "," + HomeViews.ICONS.length, "6,6");
+        check("seven names", HomeViews.NAMES.length + "," + HomeViews.ICONS.length, "7,7");
 
         // the View button: every view once, then Grid again
         StringBuilder order = new StringBuilder();
         int v = GRID;
-        for (int i = 0; i < 7; i++) { order.append(HomeViews.NAMES[v]).append(' '); v = HomeViews.next(v); }
-        check("View presses", order.toString().trim(), "Grid Row Compact Carousel Covers Spotlight Grid");
+        for (int i = 0; i < 8; i++) { order.append(HomeViews.NAMES[v]).append(' '); v = HomeViews.next(v); }
+        check("View presses", order.toString().trim(), "Grid Row Compact Carousel Covers Spotlight Switch Grid");
         check("a broken value goes on from Grid", HomeViews.next(9), ROW);
         check("strips", HomeViews.shelf(ROW) + "," + HomeViews.shelf(CAROUSEL) + "," + HomeViews.shelf(GRID) + "," + HomeViews.shelf(COVERS) + "," + HomeViews.shelf(SPOTLIGHT), "true,true,false,false,true");
 

@@ -400,6 +400,45 @@ class ConsoleSpotlightShelf(unittest.TestCase):
         self.assertIn('consoleShelf && spotlight', lib, 'facts are Play and Game page alone, no second title')
         self.assertIn('0xFF4F7CFF, 0xFF9B5CFF', lib, 'Play gradient pill inside the banner')
 
+class SwitchClassicGlass(unittest.TestCase):
+    """Kenjiro picked A Switch Classic Glass (2026-12-26): the console home menu that
+    feels like a Switch, exact mockup. Light frost, status row, chosen game named on
+    top with pills, one row of big square tiles, round glass icons, corner hints.
+    On a console screen it is the default home; the phone library is unchanged."""
+
+    def test_switch_classic_exact_mockup_console_default(self):
+        lib = (UI / 'Library.java').read_text(encoding='utf-8')
+        views = (UI / 'HomeViews.java').read_text(encoding='utf-8')
+        self.assertIn('SWITCH = 6, COUNT = 7', views, 'Switch is a home view of its own')
+        self.assertIn('"spotlight", "switch"', views)
+        self.assertIn('"Spotlight", "Switch"', views)
+        self.assertIn('if (view == HomeViews.SPOTLIGHT && !docked() && widthDp() > heightDp() && widthDp() >= 600) view = HomeViews.SWITCH;',
+                      lib, 'console screens default to the Switch menu, phone unchanged')
+        self.assertIn('else if (view == HomeViews.SWITCH) switchClassic(show);', lib)
+        sw = lib[lib.index('private void switchClassic(List<Row> show) {'):lib.index('// ---- Spotlight:')]
+        self.assertIn('0xFFF4F7FF, 0xFFE3E9FB, 0xFFDBEAFE', sw, 'mockup light frost gradient')
+        self.assertIn('new float[] {0f, 0.55f, 1f}', sw, 'frost stops')
+        self.assertIn('"Your games, ready"', sw, 'status row words')
+        self.assertIn('R.drawable.ic_peanut_happy', sw, 'the emu avatar disc')
+        self.assertIn('switchText("", 40, SWITCH_INK, 880)', sw, 'chosen game named at 40 sp on top')
+        self.assertIn('switchKicker.setLetterSpacing(0.18f)', sw, 'kicker tracking')
+        self.assertIn('heightDp() >= 500 ? 112', sw, 'big square 112 dp tiles on a console screen')
+        self.assertIn('float scale = on ? 1.09f : 1f, lift = on ? -PUi.dp(a, 12) : 0f;', sw,
+                      'chosen tile grows 1.09 and lifts 12 dp, as the mockup')
+        self.assertIn('SWITCH_SKY = 0xFF38BDF8', lib, 'sky ring on the chosen tile')
+        for word in ('"Find"', '"Add game"', '"Build kits"', '"Controllers"', '"Settings"', '"Sleep"'):
+            self.assertIn(word, sw, f'round icon {word}')
+        self.assertIn('PUi.dp(a, 56), PUi.dp(a, 56)', sw, '56 dp round glass discs')
+        self.assertIn('PUi.dp(a, 78)', sw, '78 dp icon cells, 26 dp apart')
+        for hint in ('switchHint(hints, "+", "Options"', 'switchHint(hints, "B", "Back"', 'switchHint(hints, "A", "Start"'):
+            self.assertIn(hint, sw, f'corner hint {hint}')
+        self.assertIn('PUi.joined("Cold", "30 fps")', sw, 'Cold pill beside state and play time')
+        self.assertIn('switchFall(ks.get(i).frame, 420 + 70L * i)', sw, 'tiles fall into place staggered')
+        self.assertIn('KitsPage.open(a, false)', sw, 'Build kits icon opens the kits page')
+        self.assertIn('ScreensOff.show(a)', sw, 'Sleep icon turns the screens off')
+        self.assertNotIn('Nintendo', sw, 'Switch-style only, no copied branding')
+
+
 if __name__ == '__main__':
 
     unittest.main()

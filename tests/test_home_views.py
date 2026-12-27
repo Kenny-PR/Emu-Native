@@ -189,7 +189,7 @@ class Library(unittest.TestCase):
         views = (UI / 'HomeViews.java').read_text(encoding='utf-8')
         for name in ('view_row', 'view_carousel', 'view_covers', 'view_spotlight', 'stop'):
             self.assertIn(f'"{name}":', icons)
-        self.assertIn('{"library", "view_row", "list", "view_carousel", "view_covers", "view_spotlight"}', views)
+        self.assertIn('{"library", "view_row", "list", "view_carousel", "view_covers", "view_spotlight", "console"}', views)
 
 
 if __name__ == '__main__':

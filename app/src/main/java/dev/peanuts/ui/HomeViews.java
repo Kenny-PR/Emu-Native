@@ -6,21 +6,21 @@ import java.util.Calendar;
 import java.util.List;
 
 /**
- * Home's six views (the View button, Settings › App › Look › Home view) and the arithmetic they share, with no Android class (HomeViewsJvmTest):
+ * Home's seven views (the View button, Settings › App › Look › Home view) and the arithmetic they share, with no Android class (HomeViewsJvmTest):
  * Grid (the covers with their names, as before), Row (one row of covers, the chosen one large at the left), Compact (a list: a small cover, the name, the
- * state in words, the play time), Carousel (the chosen cover large in the middle, its neighbours beside it), Covers (many small covers without names) and
- * Spotlight (the chosen game's art as a hero over its facts, with the covers in a strip under them, as Row's).
+ * state in words, the play time), Carousel (the chosen cover large in the middle, its neighbours beside it), Covers (many small covers without names), Spotlight (the chosen game's art as a hero over its facts, with the covers in a strip under them, as Row's)
+ * and Switch (Kenjiro's Switch Classic Glass console menu: light frost, the chosen game named on top, one row of big square tiles, round icons under them).
  * Library draws them; HomeShelf is Row's, Carousel's and Spotlight's strip.
  */
 final class HomeViews {
     private HomeViews() {}
 
-    static final int GRID = 0, ROW = 1, COMPACT = 2, CAROUSEL = 3, COVERS = 4, SPOTLIGHT = 5, COUNT = 6;
+    static final int GRID = 0, ROW = 1, COMPACT = 2, CAROUSEL = 3, COVERS = 4, SPOTLIGHT = 5, SWITCH = 6, COUNT = 7;
     /** The stored word of each view (PeanutsPrefs.homeView, the control interface's nav view=) */
-    static final String[] KEYS = {"grid", "row", "compact", "carousel", "covers", "spotlight"};
-    static final String[] NAMES = {"Grid", "Row", "Compact", "Carousel", "Covers", "Spotlight"};
+    static final String[] KEYS = {"grid", "row", "compact", "carousel", "covers", "spotlight", "switch"};
+    static final String[] NAMES = {"Grid", "Row", "Compact", "Carousel", "Covers", "Spotlight", "Switch"};
     /** Each view's Peanuts icon (Icons.get): Grid is the library's four squares, Compact the list */
-    static final String[] ICONS = {"library", "view_row", "list", "view_carousel", "view_covers", "view_spotlight"};
+    static final String[] ICONS = {"library", "view_row", "list", "view_carousel", "view_covers", "view_spotlight", "console"};
 
     /** The view a stored word names; Grid for none or one this version does not know */
     static int of(String key) {
@@ -30,7 +30,7 @@ final class HomeViews {
 
     static int clamp(int view) { return view < 0 || view >= COUNT ? GRID : view; }
 
-    /** The View button's press: the next view, Spotlight back to Grid */
+    /** The View button's press: the next view, Switch back to Grid */
     static int next(int view) { return (clamp(view) + 1) % COUNT; }
 
     /** Row, Carousel and Spotlight show one strip of covers (HomeShelf) */
@@ -53,7 +53,7 @@ final class HomeViews {
         switch (clamp(view)) {
             case COVERS: return widthDp >= 700 ? 6 : widthDp >= 540 ? 5 : 4;
             case COMPACT: return widthDp >= 540 ? 2 : 1;
-            case ROW: case CAROUSEL: case SPOTLIGHT: return 1;
+            case ROW: case CAROUSEL: case SPOTLIGHT: case SWITCH: return 1;
             default: return widthDp >= 700 ? 4 : widthDp >= 540 ? 3 : 2;
         }
     }
