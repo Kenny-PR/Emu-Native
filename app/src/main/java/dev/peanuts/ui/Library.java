@@ -232,12 +232,7 @@ public final class Library {
     private boolean bloomStage;          // this rebuild was the user's (or the first): Spotlight's hero, facts and covers bloom in
     private boolean consoleShelf;        // Spotlight on a console screen: Kenjiro's Spotlight Shelf, hero and covers in one glass card
     private boolean switchMenu;          // Switch Classic Glass (Kenjiro's pick A): the console home menu, light frost
-    private int[] switchChromePad;       // Switch: the page scroll's own padding, kept while the menu takes the whole screen (switchChrome)
-    private int[] switchChromeMargins;   // Switch: the game box's own margins, kept the same way
-    private TextView switchKicker, switchTitle;   // Switch: the chosen game's kicker and name on top
-    private LinearLayout switchPills;    // Switch: its state, play time and Cold pills
-    private List<Cover> switchCovers = Collections.emptyList();   // Switch: the tile row's covers
-    private float switchScaleF = 1f;   // Switch: the mockup stage's scale on this screen (HomeViews.switchScale)
+    private final SwitchHome home = new SwitchHome();   // the Switch home surface as one whole package (SwitchHome): frost, status, title/pills, tile scroll, icons, hints, scale, clipping, focus
     public static boolean switchTileFocused;   // a Switch tile has the focus: X is its game page, not Settings (MainActivity)
     private LinearLayout facts;          // the chosen game's facts at the large cover
     private LinearLayout stage;          // Row, Carousel and Spotlight: the strip and its facts, between the tabs and the key bar (stageBox)
@@ -1476,9 +1471,9 @@ public final class Library {
             Motion.clear();
             if (lazy != null) { lazy.stop(); lazy = null; }
             tiles.clear(); keyed.clear(); coverOf.clear(); gridPos.clear(); showNow = Collections.emptyList(); shown = null; lastCells = 0; hadNote = false;
-            paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; switchKicker = null; switchTitle = null; switchPills = null; switchCovers = Collections.emptyList(); coverRing = null; coverTile = null; firstCover = null;
+            paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; home.reset(); switchTileFocused = false; coverRing = null; coverTile = null; firstCover = null;
             stageBox(false);   // and what Home floats over its page: the name bar, the letter rail, the header's and the dock's buttons
-            switchChrome(false);
+            home.chrome(false);
             HomeDock.nameBar(frame(), null, null, null);
             LetterRail.show(frame(), null, 0, 0, null);
             tools(Collections.emptyList(), false);
@@ -1531,7 +1526,7 @@ public final class Library {
         // held upright keeps the player's own view. The View button and the choose sheet are gone there (tools, chooseView)
         if (switchOnly()) view = HomeViews.SWITCH;
         switchMenu = view == HomeViews.SWITCH;
-        switchChrome(switchMenu && !rows.isEmpty() && filter != BUILDING);   // the mockup is the whole screen: no library header above it, no page gutter round it
+        home.chrome(switchMenu && !show.isEmpty() && filter != BUILDING);   // only when the menu itself renders: Find with no hit and the empty library keep Home's header and gutter   // the mockup is the whole screen: no library header above it, no page gutter round it
         dual = false;   // no second screen any more: the one-screen layout always holds
         split = HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING && !switchMenu;
         int cols = HomeViews.shelf(view) ? Math.max(1, show.size()) : HomeViews.columns(view, split ? gridDp() : widthDp(), PeanutsPrefs.homeZoom(a, HomeViews.KEYS[view]));   // a pinch's change kept per view   // the bottom screen slides the way the D-pad went: a strip is one row
@@ -1565,7 +1560,7 @@ public final class Library {
         lostKey = null; restoreKey = null;   // the removal above is not a focus lost to restore at the next rebuild
         buildStatus = null; buildBody = null; buildPct = null; buildBar = null; buildGoOn = null; coverPill = null; coverMark = null; coverWords = null; factsBuild = null;
         firstCover = null;
-        shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; switchKicker = null; switchTitle = null; switchPills = null; switchCovers = Collections.emptyList(); coverRing = null; coverTile = null;
+        shelf = null; shelfCovers = Collections.emptyList(); hero = null; facts = null; stage = null; keyBar = null; home.reset(); switchTileFocused = false; coverRing = null; coverTile = null;
         stageBox(false);   // shelf() takes the window's height for Row and Carousel again
         HomeDock.nameBar(frame(), null, null, null);
         if (ondeviceCard != null && ondeviceCard.getParent() instanceof ViewGroup) ((ViewGroup) ondeviceCard.getParent()).removeView(ondeviceCard);
@@ -2505,6 +2500,148 @@ public final class Library {
     }
 
     /**
+     * The Switch home surface as one whole package (Kenjiro, 2026-12-27: "one whole package instead of
+     * dividing"): the full-bleed frost, status bar with battery icon and percentage, chosen title and
+     * pills, the tile row and its scroll, the round-icon row, the hints, the geometry scale, the
+     * clipping, and focus navigation with scroll-to-selected are owned here, end to end, so the pieces
+     * cannot disagree. Before, each piece had its own owner — the page chrome its padding/insets/clip,
+     * the row Android's focus scrolling, the chosen tile bringToFront (which reordered the row), the
+     * title its own truncation — and every build fixed one piece while another broke.
+     *
+     * What stays outside, and why: the games and their actions (Cover, bind, tap/hold) are the
+     * library's, shared with the phone views; Settings, the game page, Find/Add/Kits/Controllers/Sleep
+     * are their own pages and dialogs the icons open; the focus ring is FocusGlide's, one ring per
+     * window so it can glide between Home, dialogs and Settings (the Switch parts only say where their
+     * ring sits: CoverFrame/SwitchIcon.focusRect); the pure arithmetic (scale, scroll target) is
+     * HomeViews', so it is JVM-tested without Android. The phone library is untouched.
+     */
+    private final class SwitchHome {
+        float scale = 1f;   // the mockup stage's scale on this screen (HomeViews.switchScale)
+        TextView kicker, title;   // the chosen game's kicker and name on top
+        LinearLayout pills;   // its state, play time and Cold pills
+        TextView startHint;   // the A hint's word, the chosen game's own action (Play, Build…, Open)
+        List<Cover> covers = Collections.emptyList();   // the tile row's covers
+        HorizontalScrollView scroll;   // the tile row's scroll, the one scroll owner (scrollTo)
+        SwitchRow tiles, icons;   // the two rows, drawing their chosen/focused child last without reordering it
+        int[] chromePad, chromeMargins, chromeContentPad;   // the page's own padding/margins, kept while the menu takes the whole screen
+        final List<ViewGroup> chromeAncestors = new ArrayList<>();   // ancestors unclipped for the menu, re-clipped when it leaves
+
+        /** A mockup stage measure at this screen's scale, in pixels (sd(112) is the tile: 151 dp on the Portal, 115 at 730x411) */
+        int sd(float stagePx) { return PUi.dp(a, stagePx * scale); }
+
+        /** A rebuild tears the surface down: every piece goes together, nothing stale survives into the next render */
+        void reset() {
+            kicker = null; title = null; pills = null; startHint = null;
+            covers = Collections.emptyList(); scroll = null; tiles = null; icons = null;
+        }
+
+        /**
+         * The menu takes the whole screen, as the mockup (its stage is the screen, not a card under
+         * Home's header): the header and rows above the game box hide, the page gutter, margins and
+         * insets are neutralised, and no ancestor clips the grown tile or disc. Off: everything back
+         * exactly as it was — padding, margins, insets and clipping restored, so Settings and the game
+         * page over Home draw as they did. This is the one place page chrome is touched for this surface.
+         */
+        void chrome(boolean on) {
+            if (box == null || !(box.getParent() instanceof ViewGroup)) return;
+            ViewGroup content = (ViewGroup) box.getParent();
+            for (int i = 0; i < content.getChildCount(); i++) {
+                View c = content.getChildAt(i);
+                if (c != box) c.setVisibility(on ? View.GONE : View.VISIBLE);
+            }
+            if (on) {
+                if (chromeContentPad == null) chromeContentPad = new int[] {content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(), content.getPaddingBottom()};
+                content.setPadding(0, 0, 0, 0);   // the page column itself never insets the frost
+            } else if (chromeContentPad != null) {
+                content.setPadding(chromeContentPad[0], chromeContentPad[1], chromeContentPad[2], chromeContentPad[3]);
+                chromeContentPad = null;
+            }
+            if (box.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) box.getLayoutParams();
+                if (on) {
+                    if (chromeMargins == null) chromeMargins = new int[] {lp.leftMargin, lp.topMargin, lp.rightMargin, lp.bottomMargin};
+                    lp.setMargins(0, 0, 0, 0);   // no margin on any edge: the stage is the screen, not a box in it
+                } else if (chromeMargins != null) {
+                    lp.setMargins(chromeMargins[0], chromeMargins[1], chromeMargins[2], chromeMargins[3]);
+                    chromeMargins = null;
+                }
+                box.setLayoutParams(lp);
+            }
+            box.setElevation(0);   // no shadow frame round the menu
+            content.setElevation(0);
+            // the chosen tile grows 1.09 and lifts 12 dp past its frame: no ancestor may clip it, all the
+            // way to the root (the cut selected icon and disc: they read as behind something, build 238)
+            box.setClipChildren(!on);
+            content.setClipChildren(!on);
+            if (on) for (android.view.ViewParent p = content.getParent(); p instanceof ViewGroup; p = p.getParent()) {
+                ViewGroup g = (ViewGroup) p;
+                if (!chromeAncestors.contains(g)) chromeAncestors.add(g);
+                g.setClipChildren(false);
+                g.setClipToPadding(false);
+            } else {   // the menu leaves: every ancestor clips again, so Settings and the game page over Home draw as they did
+                for (ViewGroup g : chromeAncestors) { g.setClipChildren(true); g.setClipToPadding(true); }
+                chromeAncestors.clear();
+            }
+            android.widget.ScrollView pg = page();
+            if (pg == null) return;
+            pg.setClipChildren(!on);
+            if (on) {
+                if (chromePad == null) chromePad = new int[] {pg.getPaddingLeft(), pg.getPaddingTop(), pg.getPaddingRight(), pg.getPaddingBottom()};
+                // Ui.page's insets listener reapplies its gutter and 900 dp max width on every insets dispatch,
+                // which drew the inset rounded box round the menu in build 236; the tag tells it to keep the
+                // frost at all four edges (and the top scrim at height 0) until the menu leaves
+                pg.setTag(PUi.FULL_BLEED_TAG);
+                pg.setPadding(0, 0, 0, 0);
+                pg.requestApplyInsets();
+                pg.scrollTo(0, 0);
+            } else if (chromePad != null) {
+                pg.setTag(null);
+                pg.setPadding(chromePad[0], chromePad[1], chromePad[2], chromePad[3]);
+                chromePad = null;
+                pg.requestApplyInsets();   // the page's gutter, max width and scrim come back from its own listener
+            }
+        }
+
+        /**
+         * The one scroll owner of the tile row: moving left or right (D-pad, stick, a tap, a letter
+         * jump) scrolls the row the least amount that keeps the chosen tile, its growth and its ring
+         * whole inside the screen with the main column's margin of frost beyond them
+         * (HomeViews.switchScrollX). Android's own focus scrolling was left to do this and did not:
+         * it ensures the unscaled frame is barely visible, so the chosen tile sat at the edge with
+         * the ring cut, and once bringToFront had shuffled the row order the focus and the scroll
+         * disagreed entirely (build 240).
+         */
+        void scrollTo(View frame, boolean smooth) {
+            HorizontalScrollView scroll = this.scroll;
+            SwitchRow row = tiles;
+            if (scroll == null || row == null || frame == null) return;
+            if (scroll.getWidth() == 0 || row.getWidth() == 0) { scroll.post(() -> scrollTo(frame, false)); return; }   // before the layout: once it has a size
+            int target = HomeViews.switchScrollX(frame.getLeft(), frame.getRight(), scroll.getScrollX(),
+                    scroll.getWidth(), row.getWidth(), sd(44), sd(12));
+            if (target == scroll.getScrollX()) return;
+            if (smooth && Motion.on()) scroll.smoothScrollTo(target, 0);
+            else scroll.scrollTo(target, 0);
+        }
+    }
+
+    /**
+     * A Switch row (tiles, round icons) that draws its chosen or focused child last, over its neighbours,
+     * by drawing order alone. bringToFront() must never be used here: in a LinearLayout it removes the
+     * child and re-adds it at the end, so the layout order itself changes — selecting a game moved its
+     * tile to the end of the row, the row shuffled under the focus and would not scroll (build 240:
+     * Stray and Zelda kept landing at the right edge, Settings at the end of the icon row).
+     */
+    private static final class SwitchRow extends LinearLayout {
+        int top = -1;   // the child drawn last: the chosen tile, the focused icon
+        SwitchRow(Context c) { super(c); setChildrenDrawingOrderEnabled(true); }
+        @Override protected int getChildDrawingOrder(int childCount, int drawingPosition) {
+            if (top < 0 || top >= childCount) return drawingPosition;
+            if (drawingPosition == childCount - 1) return top;
+            return drawingPosition < top ? drawingPosition : drawingPosition + 1;
+        }
+    }
+
+    /**
      * One Switch round icon (disc over its label): the focus ring goes round the disc alone, a circle. Round the
      * whole cell it was a rounded square over a round icon, which is what Kenjiro saw on the Portal.
      */
@@ -3117,67 +3254,13 @@ public final class Library {
      * A starts; a tap chooses, a second tap starts. On a console screen it is the default home (render maps the stored
      * Spotlight default to it there); the phone's library is unchanged.
      */
-    /**
-     * Switch Classic takes the whole screen, as the mockup (its stage is the screen, not a card under Home's header):
-     * Home's header and the other rows above the game box hide, and the page scroll's gutter padding goes, so the
-     * frost runs edge to edge and the round icons and hints sit inside the screen. Off: everything back as it was.
-     */
-    private void switchChrome(boolean on) {
-        if (box == null || !(box.getParent() instanceof ViewGroup)) return;
-        ViewGroup content = (ViewGroup) box.getParent();
-        for (int i = 0; i < content.getChildCount(); i++) {
-            View c = content.getChildAt(i);
-            if (c != box) c.setVisibility(on ? View.GONE : View.VISIBLE);
-        }
-        content.setPadding(0, 0, 0, 0);   // the page column itself never insets the frost
-        if (box.getLayoutParams() instanceof LinearLayout.LayoutParams) {
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) box.getLayoutParams();
-            if (on) {
-                if (switchChromeMargins == null) switchChromeMargins = new int[] {lp.leftMargin, lp.topMargin, lp.rightMargin, lp.bottomMargin};
-                lp.setMargins(0, 0, 0, 0);   // no margin on any edge: the stage is the screen, not a box in it
-            } else if (switchChromeMargins != null) {
-                lp.setMargins(switchChromeMargins[0], switchChromeMargins[1], switchChromeMargins[2], switchChromeMargins[3]);
-                switchChromeMargins = null;
-            }
-            box.setLayoutParams(lp);
-        }
-        box.setElevation(0);   // no shadow frame round the menu
-        content.setElevation(0);
-        // the chosen tile grows 1.09 and lifts 12 dp past its frame: no ancestor may clip it, all the
-        // way to the root (the cut selected icon and disc: they read as behind something, build 238)
-        box.setClipChildren(!on);
-        content.setClipChildren(!on);
-        if (on) for (android.view.ViewParent p = content.getParent(); p instanceof ViewGroup; p = p.getParent()) {
-            ((ViewGroup) p).setClipChildren(false);
-            ((ViewGroup) p).setClipToPadding(false);
-        }
-        android.widget.ScrollView pg = page();
-        if (pg == null) return;
-        pg.setClipChildren(!on);
-        if (on) {
-            if (switchChromePad == null) switchChromePad = new int[] {pg.getPaddingLeft(), pg.getPaddingTop(), pg.getPaddingRight(), pg.getPaddingBottom()};
-            // Ui.page's insets listener reapplies its gutter and 900 dp max width on every insets dispatch,
-            // which drew the inset rounded box round the menu in build 236; the tag tells it to keep the
-            // frost at all four edges (and the top scrim at height 0) until the menu leaves
-            pg.setTag(PUi.FULL_BLEED_TAG);
-            pg.setPadding(0, 0, 0, 0);
-            pg.requestApplyInsets();
-            pg.scrollTo(0, 0);
-        } else if (switchChromePad != null) {
-            pg.setTag(null);
-            pg.setPadding(switchChromePad[0], switchChromePad[1], switchChromePad[2], switchChromePad[3]);
-            switchChromePad = null;
-            pg.requestApplyInsets();   // the page's gutter, max width and scrim come back from its own listener
-        }
-    }
-
     /** A mockup stage measure at this screen's scale, in pixels (sd(112) is the tile: 151 dp on the Portal, 115 at 730x411) */
-    private int sd(float stagePx) { return PUi.dp(a, stagePx * switchScaleF); }
+    private int sd(float stagePx) { return home.sd(stagePx); }
 
     /** An icon that lands while the Switch menu shows takes the whole-picture tile again (Motion.cover resets it) */
     private void switchCoverArt(TextView tile, Bitmap b) {
         if (!switchMenu || b == null) return;
-        for (Cover k : switchCovers) if (k.tile == tile) {
+        for (Cover k : home.covers) if (k.tile == tile) {
             tile.setBackground(new SwitchCover(b, sd(24), sd(4)));
             tile.setClipToOutline(false);
             tile.setTextColor(Color.TRANSPARENT);
@@ -3187,7 +3270,7 @@ public final class Library {
 
     private void switchClassic(List<Row> show) {
         if (show.isEmpty()) return;
-        switchScaleF = HomeViews.switchScale(widthDp(), heightDp());   // sized by the screen height (HomeViews.switchScale): big console proportions, five tiles, full height
+        home.scale = HomeViews.switchScale(widthDp(), heightDp());   // sized by the screen height (HomeViews.switchScale): big console proportions, five tiles, full height
         stageBox(true);
         stage = new LinearLayout(a);
         stage.setOrientation(LinearLayout.VERTICAL);
@@ -3257,30 +3340,32 @@ public final class Library {
         // the chosen game named on top: kicker, name at 40 stage px (54 sp on the Portal), its pills
         LinearLayout sel = new LinearLayout(a);
         sel.setOrientation(LinearLayout.VERTICAL);
-        switchKicker = switchText("Ready to play", 11, SWITCH_KICKER, 850);
-        switchKicker.setLetterSpacing(0.18f);
-        sel.addView(switchKicker, PUi.wrap());
-        switchTitle = switchText("", 40, SWITCH_INK, 880);   // the mockup's 40 stage px, at the height scale (54 sp on the Portal)
-        switchTitle.setLetterSpacing(-0.03f);
-        switchTitle.setSingleLine(true);
-        switchTitle.setEllipsize(TextUtils.TruncateAt.END);
+        home.kicker = switchText("Ready to play", 11, SWITCH_KICKER, 850);
+        home.kicker.setLetterSpacing(0.18f);
+        sel.addView(home.kicker, PUi.wrap());
+        home.title = switchText("", 40, SWITCH_INK, 880);   // the mockup's 40 stage px, at the height scale (54 sp on the Portal)
+        home.title.setLetterSpacing(-0.03f);
+        home.title.setSingleLine(true);
+        home.title.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams ttl = PUi.fill();
         ttl.topMargin = sd(2);
-        sel.addView(switchTitle, ttl);
-        switchPills = PUi.row(a);
+        sel.addView(home.title, ttl);
+        home.pills = PUi.row(a);
         LinearLayout.LayoutParams pl = PUi.fill();
         pl.topMargin = sd(5);
-        sel.addView(switchPills, pl);
+        sel.addView(home.pills, pl);
         sel.setPadding(sd(44), 0, sd(44), 0);   // the mockup main column: 44 dp sides
         LinearLayout.LayoutParams sell = PUi.fill();
         sell.topMargin = sd(3);   // a tight rhythm: the elements are large, the gaps between them are not
         panel.addView(sel, sell);
 
         // one row of big square tiles: the chosen one grows 1.09, lifts 12 dp, sky ring, as the mockup
-        int tileDp = Math.round(112 * switchScaleF);   // the mockup tile at the height scale: 151 dp on the Portal, 115 at 730x411, 101 at 640x360
+        int tileDp = Math.round(112 * home.scale);   // the mockup tile at the height scale: 151 dp on the Portal, 115 at 730x411, 101 at 640x360
         List<Cover> ks = new ArrayList<>();
         List<String> ids = new ArrayList<>();
-        LinearLayout tilesRow = PUi.row(a);
+        SwitchRow tilesRow = new SwitchRow(a);
+        tilesRow.setOrientation(LinearLayout.HORIZONTAL);
+        home.tiles = tilesRow;
         tilesRow.setGravity(Gravity.BOTTOM);
         tilesRow.setClipChildren(false);
         tilesRow.setPadding(sd(44) - PUi.dp(a, 4), sd(30) - PUi.dp(a, 4), sd(44) - PUi.dp(a, 4), sd(2));   // cover edges at main's 44, tile tops 30 under the pills: lift 12, growth 5 and the ring's outer edge 6.5 take 23.5 of it, the ring whole inside the row and clear of the pills
@@ -3289,6 +3374,7 @@ public final class Library {
             ks.add(k);
             ids.add(r.id());
             FrameLayout f = k.frame;
+            f.setId(View.generateViewId());
             f.setClickable(true);
             f.setFocusable(true);
             f.setHapticFeedbackEnabled(Haptics.enabled());
@@ -3348,6 +3434,7 @@ public final class Library {
             f.setOnFocusChangeListener((v, foc) -> {
                 noteFocus("cover:" + k.r.id(), foc);
                 if (foc) { switchTileFocused = true; switchSelect(ks, i, true); }
+                else switchTileFocused = false;   // X is Settings again once no tile holds the focus (touch, a dialog, the icons)
             });
             track(f, "cover:" + r.id(), k.tile);
             coverOf.put(r.id(), k);
@@ -3355,8 +3442,15 @@ public final class Library {
             if (i > 0) fl.leftMargin = sd(16) - PUi.dp(a, 8);   // 16 between covers; the frames' pads are 8 of it
             tilesRow.addView(f, fl);
         }
-        switchCovers = ks;
+        home.covers = ks;
+        for (int i = 0; i < ks.size(); i++) {   // left and right walk the row in order and stop at its ends, never wrap or jump to the icons or hints
+            View f = ks.get(i).frame;
+            f.setNextFocusLeftId(i > 0 ? ks.get(i - 1).frame.getId() : f.getId());
+            f.setNextFocusRightId(i < ks.size() - 1 ? ks.get(i + 1).frame.getId() : f.getId());
+            f.setNextFocusUpId(f.getId());   // up from a tile stays: the status row is not a control
+        }
         HorizontalScrollView scroll = new HorizontalScrollView(a);
+        home.scroll = scroll;
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setClipChildren(false);
@@ -3370,14 +3464,13 @@ public final class Library {
         chosenId = ids.get(at);
         if (firstCover == null) { firstCover = ks.get(at).frame; ks.get(at).frame.setFocusedByDefault(true); }
         switchSelect(ks, at, false);
-        scroll.post(() -> {   // the chosen tile in sight when Home opens on a later game
-            View f = ks.get(at).frame;
-            scroll.scrollTo(Math.max(0, f.getLeft() - sd(44) + PUi.dp(a, 4)), 0);
-        });
+        scroll.post(() -> home.scrollTo(ks.get(at).frame, false));   // the chosen tile in sight, with its margin, when Home opens on a later game
 
         panel.addView(PUi.spacer(a), new LinearLayout.LayoutParams(1, 0, 2f));   // the icons and hints sit at the bottom, whatever the screen height
         // the round glass icons under the tiles, and the hints in the corner
-        LinearLayout icons = PUi.row(a);
+        SwitchRow icons = new SwitchRow(a);
+        icons.setOrientation(LinearLayout.HORIZONTAL);
+        home.icons = icons;
         icons.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
         icons.setClipChildren(false);
         icons.setPadding(0, sd(18), 0, 0);   // room for the focused disc's lift, growth and outside ring, whole inside the row, never cut
@@ -3398,6 +3491,7 @@ public final class Library {
             icon.setOrientation(LinearLayout.VERTICAL);
             icon.setGravity(Gravity.CENTER_HORIZONTAL);
             icon.setClipChildren(false);
+            icon.setId(View.generateViewId());
             icon.setFocusable(true);
             icon.setClickable(true);
             icon.setDefaultFocusHighlightEnabled(false);   // Android's square highlight over a round disc: the square Kenjiro saw
@@ -3410,10 +3504,10 @@ public final class Library {
             ImageView glyph = new ImageView(a);
             Drawable g = CoverMarks.icon(a, acts[i][0], SWITCH_SUB);
             if (g != null) glyph.setImageDrawable(g);
-            glyph.setPadding(sd(17), sd(17), sd(17), sd(17));   // the whole glyph inside the disc, clear of its edge
+            glyph.setPadding(sd(13), sd(13), sd(13), sd(13));   // the whole glyph inside the disc, big enough to read (17 read tiny on the Portal, build 240)
             glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             discF.addView(glyph, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            int discDp = Math.round(56 * switchScaleF);   // the mockup disc at the height scale: 76 dp on the Portal, 58 at 730x411, 50 at 640x360
+            int discDp = Math.round(56 * home.scale);   // the mockup disc at the height scale: 76 dp on the Portal, 58 at 730x411, 50 at 640x360
             icon.disc = discF;   // the focus ring's circle (SwitchIcon.focusRect)
             icon.ringOut = sd(5); icon.ringStroke = Math.max(1, sd(3));   // centreline 5 stage px out, stroke 3: 3.5 stage px of clear frost round the disc
             icon.addView(discF, new LinearLayout.LayoutParams(PUi.dp(a, discDp), PUi.dp(a, discDp)));
@@ -3433,7 +3527,9 @@ public final class Library {
                 if (foc) switchTileFocused = false;   // X from a round icon still opens Settings (the Settings icon synthesises it)
                 icon.setAlpha(1f);   // a focus change mid-entrance never leaves the icon faded
                 if (foc) {
-                    icon.bringToFront();   // the focused disc and its ring over the row, never behind it
+                    icons.top = v.getId() == View.NO_ID ? -1 : icons.indexOfChild(v);   // drawn last over the row, never reordered to its end (SwitchRow)
+                    icons.invalidate();
+                    if (home.startHint != null) home.startHint.setText("Open");   // A opens the focused icon, not the game
                     discF.setBackground(new SwitchDisc(true, sd(2), Math.max(1, sd(1))));   // the whole gradient disc, no flat cut, no white crescent
                     glyph.setColorFilter(0xFFFFFFFF);
                     label.setAlpha(1f);
@@ -3453,6 +3549,13 @@ public final class Library {
             if (i > 0) il.leftMargin = sd(26);
             icons.addView(icon, il);
         }
+        for (int i = 0; i < icons.getChildCount(); i++) {   // left and right walk the icons and stop at the ends; up returns to the chosen game (switchSelect), down stays
+            View icon = icons.getChildAt(i);
+            icon.setNextFocusLeftId(i > 0 ? icons.getChildAt(i - 1).getId() : icon.getId());
+            icon.setNextFocusRightId(i < icons.getChildCount() - 1 ? icons.getChildAt(i + 1).getId() : icon.getId());
+            icon.setNextFocusDownId(icon.getId());
+            icon.setNextFocusUpId(ks.get(at).frame.getId());   // the chosen game, until switchSelect moves it
+        }
         LinearLayout.LayoutParams icl = PUi.fill();
         icl.topMargin = 0;   // the icons' cell sits above the hints, which sit at the bottom edge
         panel.addView(icons, icl);
@@ -3460,7 +3563,8 @@ public final class Library {
         hints.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         switchHint(hints, "+", "Options", () -> { Cover k = switchChosen(); if (k != null) k.hold.run(); });
         switchHint(hints, "B", "Back", () -> { if (!find.isEmpty() || filter != ALL) { find = ""; filter = ALL; animateNext = true; render(); } });
-        switchHint(hints, "A", "Start", () -> { Cover k = switchChosen(); if (k != null) k.tap.run(); });
+        home.startHint = switchHint(hints, "A", "Start", () -> { Cover k = switchChosen(); if (k != null) k.tap.run(); });
+        { String act = ks.get(at).primaryLabel(); if (act != null) home.startHint.setText(act); }   // named truly from the first frame
         hints.setPadding(0, 0, sd(24), 0);   // hints 34 dp off the right edge, as the mockup (their own 10 included)
         LinearLayout.LayoutParams hl = PUi.fill();
         hl.topMargin = 0;
@@ -3478,20 +3582,30 @@ public final class Library {
 
     /** Switch: the chosen cover, for the hints */
     private Cover switchChosen() {
-        for (Cover k : switchCovers) if (k.r.id().equals(chosenId)) return k;
-        return switchCovers.isEmpty() ? null : switchCovers.get(0);
+        for (Cover k : home.covers) if (k.r.id().equals(chosenId)) return k;
+        return home.covers.isEmpty() ? null : home.covers.get(0);
     }
 
     /** Switch: another game is chosen: its name and pills on top, its tile grows and lifts with the sky ring */
     private void switchSelect(List<Cover> ks, int at, boolean animate) {
-        if (switchTitle == null || at < 0 || at >= ks.size()) return;
+        if (home.title == null || at < 0 || at >= ks.size()) return;
         Cover k = ks.get(at);
         chosenId = k.r.id();
         bottom(k.r, k.tap, k.hold);
-        switchKicker.setText(k.r.status() == READY && !k.building ? "Ready to play" : k.state);
-        switchTitle.setText(k.name);
-        switchPills.removeAllViews();
-        switchPills.addView(switchPill(k.state, true, 240), PUi.wrap());
+        home.kicker.setText(k.r.status() == READY && !k.building ? "Ready to play" : k.state);
+        home.title.setText(k.name);
+        // a long name shrinks to fit the main column instead of truncating (build 240: "The Legend of
+        // Zelda: Echoes of Wisd…"): 40 stage px down to 26, the mockup size whenever it fits
+        float titleSp = 40 * home.scale;
+        home.title.setTextSize(titleSp);
+        float titleRoom = PUi.dp(a, widthDp()) - sd(88);
+        while (titleSp > 26 * home.scale && home.title.getPaint().measureText(k.name) > titleRoom * 0.98f) {
+            titleSp -= home.scale;
+            home.title.setTextSize(titleSp);
+        }
+        if (home.startHint != null) { String act = k.primaryLabel(); home.startHint.setText(act == null ? "Start" : act); }   // A does this, named truly
+        home.pills.removeAllViews();
+        home.pills.addView(switchPill(k.state, true, 240), PUi.wrap());
         dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
         CharSequence second = null;
         if (e != null && e.ms > 0) {
@@ -3503,21 +3617,24 @@ public final class Library {
         if (second != null) {
             LinearLayout.LayoutParams l = PUi.wrap();
             l.leftMargin = sd(8);
-            switchPills.addView(switchPill(second, false, 380), l);
+            home.pills.addView(switchPill(second, false, 380), l);
         }
         LinearLayout.LayoutParams cl = PUi.wrap();
         cl.leftMargin = sd(8);
-        switchPills.addView(switchPill(PUi.joined("Cold", "30 fps"), false, 170), cl);
+        home.pills.addView(switchPill(PUi.joined("Cold", "30 fps"), false, 170), cl);
         for (int i = 0; i < ks.size(); i++) {
             FrameLayout f = ks.get(i).frame;
             boolean on = i == at;
             f.setActivated(on);
-            if (on) f.bringToFront();   // the chosen cover and its ring over its neighbours, never behind them
             float scale = on ? 1.09f : 1f, lift = on ? -sd(12) : 0f;   // grow 1.09, lift 12 stage px, scaled
             f.setAlpha(1f);
             if (animate && Motion.on()) f.animate().scaleX(scale).scaleY(scale).translationY(lift).setDuration(450).setInterpolator(Motion.OUT).start();
             else { f.animate().cancel(); f.setScaleX(scale); f.setScaleY(scale); f.setTranslationY(lift); }
         }
+        if (home.tiles != null) { home.tiles.top = at; home.tiles.invalidate(); }   // drawn last over its neighbours, never moved to the row's end (SwitchRow)
+        if (home.icons != null) for (int i = 0; i < home.icons.getChildCount(); i++)
+            home.icons.getChildAt(i).setNextFocusUpId(k.frame.getId());   // up from any round icon returns to the chosen game
+        if (animate) home.scrollTo(k.frame, true);   // the row scrolls with the choice, the tile whole with its margin
     }
 
     /** Switch: one white glass pill on the light frost, a teal dot before the state's words */
@@ -3545,7 +3662,7 @@ public final class Library {
     }
 
     /** Switch: a hint in the corner, its key in a ring and its word, as the mockup */
-    private void switchHint(LinearLayout hints, String key, String word, Runnable run) {
+    private TextView switchHint(LinearLayout hints, String key, String word, Runnable run) {
         LinearLayout h = PUi.row(a);
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(sd(10), sd(4), sd(10), sd(4));
@@ -3561,11 +3678,12 @@ public final class Library {
         h.setFocusable(false);
         h.setContentDescription(word);
         hints.addView(h, PUi.wrap());
+        return t;   // the word, so the A hint can name the chosen game's own action
     }
 
     /** Switch: dark words on the light frost, readable in every theme (the panel is light by design, as the mockup) */
     private TextView switchText(CharSequence s, float sp, int color, int weight) {
-        TextView t = PUi.text(a, s, sp * switchScaleF, R.color.pn_text, weight);   // stage px, scaled with the stage
+        TextView t = PUi.text(a, s, sp * home.scale, R.color.pn_text, weight);   // stage px, scaled with the stage
         t.setTextColor(color);
         t.setIncludeFontPadding(false);   // the mockup's line heights, not Android's extra font padding pushing the menu off the bottom
         t.setLineSpacing(0, 1.05f);
@@ -3583,7 +3701,7 @@ public final class Library {
             if (lp.width > 0) lp.width = sd(20);
             int m = PUi.dp(a, 4) + sd(8);   // the frame's pad, then the mockup's 8 in from the cover's corner
             lp.setMargins(m, m, m, m);
-            if (c instanceof TextView) ((TextView) c).setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f * switchScaleF);
+            if (c instanceof TextView) ((TextView) c).setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f * home.scale);
             c.setLayoutParams(lp);
         }
     }

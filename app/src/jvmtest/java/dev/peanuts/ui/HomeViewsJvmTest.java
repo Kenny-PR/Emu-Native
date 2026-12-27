@@ -75,7 +75,7 @@ public final class HomeViewsJvmTest {
             float pictureInset = 4 * sc, discInset = 2 * sc;
             check(g[0] + " picture inset inside tile", pictureInset > 3 && 112 * sc - 2 * pictureInset > 90 * sc, true);
             check(g[0] + " disc inset inside bounds", discInset > 1.5f && 56 * sc - 2 * discInset > 48 * sc, true);
-            check(g[0] + " glyph whole inside disc", (56 - 2 * 17) * sc > 18 * sc, true);
+            check(g[0] + " glyph whole inside disc", (56 - 2 * 13) * sc > 24 * sc, true);
             float contentH = 399 * sc;
             check(g[0] + " menu fills the height, hints inside", contentH <= g[1] && contentH > g[1] - 130, true);
             float extra = Math.max(0, g[1] - contentH);   // shared by the two spacers, 1:2 above and below the tiles
@@ -85,6 +85,43 @@ public final class HomeViewsJvmTest {
             // five tiles show across the main column, not seven: big console tiles
             float visible = (g[0] - 88 * sc + 16 * sc) / (128 * sc);
             check(g[0] + " about five tiles visible", visible > 4.4f && visible < 6.2f, true);
+        }
+
+        // the tile row scrolls with the choice (build 240: it would not scroll, the chosen tile sat at
+        // the right edge): walk 12 tiles right then back left at each console geometry, in dp. The row
+        // as Library lays it out: 44 stage px sides (less the frame's 4 dp pad), a 112 tile in a 120
+        // frame, 16 between covers. The chosen tile with growth and ring (12 stage px) stays whole
+        // inside the screen with the 44 margin beyond it, the scroll only ever moves the way the
+        // choice moved, the first tile rests at 0 and the last at the end padding
+        for (int[] g : new int[][] {{730, 411}, {640, 360}, {960, 540}, {1280, 720}}) {
+            float sc = HomeViews.switchScale(g[0], g[1]);
+            int pad = Math.round(44 * sc) - 4, frame = Math.round(112 * sc) + 8, step = frame + Math.round(16 * sc) - 8;
+            int n = 12, content = pad + (n - 1) * step + frame + pad, margin = Math.round(44 * sc), extra = Math.round(12 * sc);
+            int scroll = 0, was = 0;
+            for (int i = 0; i < n; i++) {
+                int left = pad + i * step;
+                scroll = HomeViews.switchScrollX(left, left + frame, scroll, g[0], content, margin, extra);
+                check(g[0] + " right to tile " + i + " whole with margin",
+                        left - extra >= scroll && left + frame + extra <= scroll + g[0]
+                                && (i == 0 || left - extra - scroll >= margin - 2 || scroll == 0)
+                                && (left + frame + extra + margin <= scroll + g[0] + 2 || scroll == content - g[0]), true);
+                check(g[0] + " right to tile " + i + " scrolls only right", scroll >= was, true);
+                was = scroll;
+            }
+            check(g[0] + " last tile rests at the end padding", scroll, content - g[0]);
+            for (int i = n - 1; i >= 0; i--) {
+                int left = pad + i * step;
+                scroll = HomeViews.switchScrollX(left, left + frame, scroll, g[0], content, margin, extra);
+                check(g[0] + " left to tile " + i + " whole with margin",
+                        left - extra >= scroll && left + frame + extra <= scroll + g[0], true);
+                check(g[0] + " left to tile " + i + " scrolls only left", scroll <= was, true);
+                was = scroll;
+            }
+            check(g[0] + " first tile rests at the start", scroll, 0);
+            // a row that fits never scrolls, and a choice already in sight does not move the row
+            check(g[0] + " short row still", HomeViews.switchScrollX(pad, pad + frame, 0, g[0], g[0] - 10, margin, extra), 0);
+            int mid = pad + 2 * step;
+            check(g[0] + " in sight, no move", HomeViews.switchScrollX(mid, mid + frame, 0, g[0], content, margin, extra), 0);
         }
 
         // the dock: a phone held upright only

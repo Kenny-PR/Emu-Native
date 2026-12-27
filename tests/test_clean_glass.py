@@ -443,9 +443,9 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('new float[] {0f, 0.55f, 1f}', sw, 'frost stops')
         self.assertIn('"Your games, ready"', sw, 'status row words')
         self.assertIn('R.drawable.ic_peanut_happy', sw, 'the emu avatar disc')
-        self.assertIn('switchScaleF = HomeViews.switchScale(widthDp(), heightDp())', sw, 'sized by the screen height: build 236 read too small at the mockup proportions, seven tiles and an empty band')
-        self.assertIn('switchTitle = switchText("", 40, SWITCH_INK, 880)', sw, 'chosen game named at 40 stage px, 54 sp on the Portal at the height scale')
-        self.assertIn('switchChrome(switchMenu && !rows.isEmpty() && filter != BUILDING)', lib,
+        self.assertIn('home.scale = HomeViews.switchScale(widthDp(), heightDp())', sw, 'sized by the screen height: build 236 read too small at the mockup proportions, seven tiles and an empty band')
+        self.assertIn('home.title = switchText("", 40, SWITCH_INK, 880)', sw, 'chosen game named at 40 stage px, 54 sp on the Portal at the height scale')
+        self.assertIn('home.chrome(switchMenu && !show.isEmpty() && filter != BUILDING)', lib,
                       'Switch takes the whole screen: no library header above the mockup')
         self.assertIn('c.setVisibility(on ? View.GONE : View.VISIBLE)', lib, 'header rows hide in Switch, back after')
         self.assertIn('pg.setPadding(0, 0, 0, 0)', lib, 'no page gutter round the frost: full bleed as the mockup stage')
@@ -472,14 +472,14 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('content.setClipChildren(!on)', lib, 'nor by the page column')
         self.assertIn('pg.setClipChildren(!on)', lib, 'nor by the page scroll')
         self.assertIn('sd(30) - PUi.dp(a, 4)', sw, 'tile tops 30 stage px under the pills: lift, growth and the outside ring whole inside the row, clear of them')
-        self.assertIn('switchKicker.setLetterSpacing(0.18f)', sw, 'kicker tracking')
-        self.assertIn('int tileDp = Math.round(112 * switchScaleF)', sw, 'the 112 tile at the height scale: 151 dp on the Portal, five across')
+        self.assertIn('home.kicker.setLetterSpacing(0.18f)', sw, 'kicker tracking')
+        self.assertIn('int tileDp = Math.round(112 * home.scale)', sw, 'the 112 tile at the height scale: 151 dp on the Portal, five across')
         self.assertIn('float scale = on ? 1.09f : 1f, lift = on ? -sd(12) : 0f;', sw,
                       'chosen tile grows 1.09 and lifts 12 stage px, scaled, as the mockup')
         self.assertIn('SWITCH_SKY = 0xFF38BDF8', lib, 'sky ring on the chosen tile')
         for word in ('"Find"', '"Add game"', '"Build kits"', '"Controllers"', '"Settings"', '"Sleep"'):
             self.assertIn(word, sw, f'round icon {word}')
-        self.assertIn('int discDp = Math.round(56 * switchScaleF)', sw, 'the 56 disc at the height scale: 76 dp on the Portal')
+        self.assertIn('int discDp = Math.round(56 * home.scale)', sw, 'the 56 disc at the height scale: 76 dp on the Portal')
         self.assertIn('sd(78)', sw, '78 stage px icon cells, 26 apart, at the height scale: 807 dp wide on the Portal, inside the screen')
         for hint in ('switchHint(hints, "+", "Options"', 'switchHint(hints, "B", "Back"', 'switchHint(hints, "A", "Start"'):
             self.assertIn(hint, sw, f'corner hint {hint}')
@@ -529,15 +529,48 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('k.tile.setClipToOutline(false)', sw, 'no outline clip cutting the picture top corners flat')
         self.assertIn('class SwitchDisc extends Drawable', lib, 'disc oval drawn inside its bounds')
         self.assertIn('new SwitchDisc(true, sd(2)', sw, 'focused disc whole, no flat cut or white crescent')
-        self.assertIn('glyph.setPadding(sd(17), sd(17), sd(17), sd(17))', sw, 'whole glyph inside the disc')
+        self.assertIn('glyph.setPadding(sd(13), sd(13), sd(13), sd(13))', sw, 'whole glyph inside the disc, big enough to read')
         self.assertIn('f.setForeground(null)', sw, 'no clipped foreground ring')
         self.assertIn('public void draw(Canvas c)', lib, 'CoverFrame draws the chosen ring itself, whole')
         self.assertIn('f.forceHasOverlappingRendering(false)', sw, 'no layer cut at the tile frame bounds')
         self.assertIn('icon.forceHasOverlappingRendering(false)', sw, 'no layer cut at the icon cell bounds')
         self.assertIn('((ViewGroup) p).setClipChildren(false)', lib, 'no ancestor to the root clips the chosen tile or disc')
         self.assertIn('icons.setPadding(0, sd(18), 0, 0)', sw, 'focused disc ring whole inside the icon row')
-        self.assertIn('f.bringToFront()', lib, 'chosen cover over its neighbours, never behind them')
-        self.assertIn('icon.bringToFront()', sw, 'focused disc over the row, never behind it')
+        # build 240: the row would not scroll and the chosen tile kept landing at the right edge.
+        # bringToFront in a LinearLayout removes the child and re-adds it at the end, so selecting a
+        # game moved its tile to the end of the row and the row shuffled under the focus (Settings
+        # likewise ended the icon row). Drawing order alone now, layout order never changes, and one
+        # scroll owner keeps the chosen tile whole with its margin.
+        self.assertNotIn('.bringToFront()', sw, 'no bringToFront in the Switch menu: it reorders a LinearLayout row')
+        self.assertIn('class SwitchRow extends LinearLayout', lib, 'rows draw the chosen/focused child last by drawing order')
+        self.assertIn('getChildDrawingOrder', lib, 'drawing order only, layout order untouched')
+        self.assertIn('home.tiles.top = at', sw, 'the chosen tile drawn over its neighbours')
+        self.assertIn('icons.top =', sw, 'the focused disc drawn over the icon row')
+        self.assertIn('static int switchScrollX(', views, 'one scroll arithmetic owner, JVM-tested at every console geometry')
+        self.assertIn('HomeViews.switchScrollX(frame.getLeft(), frame.getRight()', lib, 'the row scrolls with the choice')
+        self.assertIn('if (animate) home.scrollTo(k.frame, true);', sw, 'every choice scrolls: D-pad, stick, tap, letter jump')
+        self.assertIn('scroll.smoothScrollTo(target, 0)', lib, 'the row glides, it does not jump')
+        self.assertIn('f.setNextFocusRightId(i < ks.size() - 1', sw, 'right walks the tiles in order, stops at the last')
+        self.assertIn('f.setNextFocusLeftId(i > 0', sw, 'left walks back, stops at the first')
+        self.assertIn('icon.setNextFocusRightId(i < icons.getChildCount() - 1', sw, 'right walks the round icons, stops at Sleep')
+        self.assertIn('setNextFocusUpId(k.frame.getId())', sw, 'up from a round icon returns to the chosen game')
+        self.assertIn('else switchTileFocused = false;', sw, 'X is Settings again once no tile holds the focus')
+        self.assertIn('home.chrome(switchMenu && !show.isEmpty() && filter != BUILDING)', lib,
+                      'Find with no hit keeps Home header and gutter: the frost only when the menu renders')
+        self.assertIn('chromeAncestors', lib, 'ancestors unclipped for the menu are re-clipped when it leaves')
+        self.assertIn('chromeContentPad', lib, 'the page column padding is restored when the menu leaves')
+        self.assertIn('while (titleSp > 26 * home.scale', sw, 'a long game name shrinks to fit instead of truncating')
+        self.assertIn('home.startHint.setText(act', sw, 'the A hint names the chosen game action truly')
+        # Kenjiro: one whole package instead of dividing. SwitchHome owns the surface end to end:
+        # frost, status, title/pills, tile scroll, icons, hints, scale, clipping, focus. Separate
+        # page-chrome padding/insets/clip owners are neutralised in its chrome() and restored on exit.
+        self.assertIn('class SwitchHome', lib, 'one whole package owns the Switch home surface')
+        self.assertIn('private final SwitchHome home = new SwitchHome();', lib, 'one owner instance, not scattered fields')
+        self.assertIn('void chrome(boolean on)', lib, 'page chrome neutralised and restored in the one place')
+        self.assertIn('void scrollTo(View frame, boolean smooth)', lib, 'scroll-to-selected owned by the package')
+        self.assertIn('home.reset();', lib, 'a rebuild tears every piece down together')
+        for scattered in ('switchScaleF', 'switchChromePad', 'switchStartHint', 'switchCovers'):
+            self.assertNotIn(scattered, lib, f'no scattered {scattered} owner left outside SwitchHome')
         # Kenjiro: the battery percentage is cool, but a battery icon too. Percent stays, icon
         # beside it with fill matching the level, bolt while charging, red when low, read on the
         # same render as the percentage (no polling of its own), drawn inside its bounds.

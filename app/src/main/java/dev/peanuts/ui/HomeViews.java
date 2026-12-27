@@ -62,6 +62,24 @@ final class HomeViews {
     }
 
     /**
+     * Where the Switch tile row scrolls to for the chosen tile: the least movement that keeps the whole
+     * tile, its growth and ring (extra, each side) inside the screen with margin of frost beyond them,
+     * clamped to the row's ends so the first tile rests at 0 and the last rests at the end padding.
+     * One owner for this arithmetic (SwitchHome.scrollTo): Android's own focus scrolling only
+     * ensures the unscaled frame is barely visible, which left the chosen tile at the screen edge
+     * with its ring cut (build 240), and no scroll at all once the row's order had been shuffled.
+     * All measures in the same unit (pixels in the app, stage px in the JVM test).
+     */
+    static int switchScrollX(int frameLeft, int frameRight, int scrollX, int viewportW, int contentW, int margin, int extra) {
+        int target = scrollX;
+        int lo = frameLeft - extra - margin;                 // scrolled further than this: the tile crowds the left edge
+        int hi = frameRight + extra + margin - viewportW;    // scrolled less than this: the tile crowds the right edge
+        if (target > lo) target = lo;
+        if (target < hi) target = hi;
+        return Math.max(0, Math.min(Math.max(0, contentW - viewportW), target));
+    }
+
+    /**
      * Which of the library's buttons show, in their order (Find, Sort, View, Build all, Add), in the bar or the dock that holds them: none there without
      * games (games: the library has some and they are this place's; the empty state's big Add game button is the way in then); Find and Sort from two
      * games on, Find also while it has words to clear; View and Add with any game; Build all while it would build something
