@@ -1693,7 +1693,7 @@ public final class Library {
                 && (filter != ALL || !PeanutsPrefs.librarySortGrouped(a));   // All grouped by state is three A-Z runs: no rail can read in that order
         FrameLayout fr = frame();
         LinkedHashMap<String, Integer> letters = rail ? HomeOrder.letters(rowNames(show)) : null;
-        if (fr != null) fr.post(() -> LetterRail.show(fr, letters, PUi.dp(a, docked() ? 150 : 130), PUi.dp(a, docked() ? 110 : 24), (letter, i) -> goTo(i, false)));
+        if (fr != null) { LinearLayout postedBox = box; fr.post(() -> { if (box == postedBox) LetterRail.show(fr, letters, PUi.dp(a, docked() ? 150 : 130), PUi.dp(a, docked() ? 110 : 24), (letter, i) -> goTo(i, false)); }); }   // a rail posted before a rotation never lands on the rebuilt page
         bloomStage = false;   // Spotlight took it above; another view's rebuild leaves nothing armed for a later one
         lastCells = show.size();
         afterRender(chipRow, keep, page, scrollY, user || first, firstRow);
@@ -2525,6 +2525,9 @@ public final class Library {
         SwitchRow tiles, icons;   // the two rows, drawing their chosen/focused child last without reordering it
         int[] chromePad, chromeMargins, chromeContentPad;   // the page's own padding/margins, kept while the menu takes the whole screen
         final List<ViewGroup> chromeAncestors = new ArrayList<>();   // ancestors unclipped for the menu, re-clipped when it leaves
+        ViewGroup chromeContent;   // the page column chrome() last touched: a rebuilt page (rotation) is a new column with its own chrome
+        final List<View> chromeHidden = new ArrayList<>();   // the siblings chrome(true) hid, with the visibility each had (chromeHiddenVis)
+        final List<Integer> chromeHiddenVis = new ArrayList<>();
 
         /** A mockup stage measure at this screen's scale, in pixels (sd(112) is the tile: 151 dp on the Portal, 115 at 730x411) */
         int sd(float stagePx) { return PUi.dp(a, stagePx * scale); }
@@ -2545,9 +2548,24 @@ public final class Library {
         void chrome(boolean on) {
             if (box == null || !(box.getParent() instanceof ViewGroup)) return;
             ViewGroup content = (ViewGroup) box.getParent();
-            for (int i = 0; i < content.getChildCount(); i++) {
-                View c = content.getChildAt(i);
-                if (c != box) c.setVisibility(on ? View.GONE : View.VISIBLE);
+            if (content != chromeContent) {   // a rebuilt page (rotation, DeX resize): the old page's saved chrome belongs to views that are gone
+                chromeContent = content;
+                chromePad = null; chromeMargins = null; chromeContentPad = null;
+                chromeAncestors.clear(); chromeHidden.clear(); chromeHiddenVis.clear();
+            }
+            if (on) {
+                for (int i = 0; i < content.getChildCount(); i++) {
+                    View c = content.getChildAt(i);
+                    if (c == box) continue;
+                    if (!chromeHidden.contains(c)) { chromeHidden.add(c); chromeHiddenVis.add(c.getVisibility()); }
+                    c.setVisibility(View.GONE);
+                }
+            } else {
+                // Only what chrome(true) hid comes back, exactly as it was. Setting every sibling VISIBLE
+                // resurrected the preparing card (empty, GONE by its own show()) above the tabs after a
+                // landscape-to-portrait rotation: the duplicate card Kenjiro filmed on the phone (build 241)
+                for (int i = 0; i < chromeHidden.size(); i++) chromeHidden.get(i).setVisibility(chromeHiddenVis.get(i));
+                chromeHidden.clear(); chromeHiddenVis.clear();
             }
             if (on) {
                 if (chromeContentPad == null) chromeContentPad = new int[] {content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(), content.getPaddingBottom()};
@@ -2614,7 +2632,7 @@ public final class Library {
         void scrollTo(View frame, boolean smooth) {
             HorizontalScrollView scroll = this.scroll;
             SwitchRow row = tiles;
-            if (scroll == null || row == null || frame == null) return;
+            if (scroll == null || row == null || frame == null || frame.getParent() != row) return;   // a tile of a row a rebuild replaced (rotation) never scrolls the new row
             if (scroll.getWidth() == 0 || row.getWidth() == 0) { scroll.post(() -> scrollTo(frame, false)); return; }   // before the layout: once it has a size
             int target = HomeViews.switchScrollX(frame.getLeft(), frame.getRight(), scroll.getScrollX(),
                     scroll.getWidth(), row.getWidth(), sd(44), sd(12));
@@ -4223,9 +4241,9 @@ public final class Library {
     private void stageBox(boolean on) {
         if (box == null || !(box.getLayoutParams() instanceof LinearLayout.LayoutParams)) return;
         android.widget.ScrollView pg = page();
-        if (pg != null && !docked()) {   // a wide screen: the page stays at its top (a rounding's pixel, a swipe on the strip); upright the dock follows the scroll (HomeDock.follow)
-            if (on) { pg.setOnScrollChangeListener((v, x, y, ox, oy) -> { if (y != 0) v.scrollTo(0, 0); }); pg.scrollTo(0, 0); }
-            else pg.setOnScrollChangeListener(null);
+        if (pg != null) {   // a wide screen: the page stays at its top (a rounding's pixel, a swipe on the strip); upright the dock follows the scroll (HomeDock.follow)
+            if (on && !docked()) { pg.setOnScrollChangeListener((v, x, y, ox, oy) -> { if (y != 0) v.scrollTo(0, 0); }); pg.scrollTo(0, 0); }
+            else if (!on) pg.setOnScrollChangeListener(null);   // always: a lock left by a wide screen must not pin the upright page after rotation (the dock re-follows in tools)
         }
         stageLocked = on && pg != null && !docked();
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) box.getLayoutParams();

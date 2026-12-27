@@ -176,9 +176,17 @@ public final class MainActivity extends Activity {
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         libraryPlace = null;   // Home may have a different number of columns
+        dropSplash();   // its cover is sized for the old window; build() takes it away and nothing should bloom from a stale splash
+        if (settingsMorphing) { morphKeep = null; settingsMorphing = false; }   // a closing morph's kept page is the old window's size: build() clears it with the rest
+        int tourPage = welcomeView != null ? dev.peanuts.ui.WelcomeTour.pageOf(this) : -1;
+        if (welcomeView != null) {   // the tour's column and card are sized for the old window: built again below, on the same page
+            if (welcomeView.getParent() instanceof ViewGroup) ((ViewGroup) welcomeView.getParent()).removeView(welcomeView);
+            welcomeView = null;
+        }
         int y = settingsGame != null ? scrollY() : 0;
         dev.peanuts.ui.PagePlace place = onHome() ? null : dev.peanuts.ui.PagePlace.of(pageScroll());   // Settings and Advanced keep their place too, and every page its focused row (dev.peanuts.ui.PagePlace)
         build();
+        if (tourPage > 0 && welcomeView != null) dev.peanuts.ui.WelcomeTour.showPage(this, tourPage);   // the tour again, where the player left it
         if (settingsGame != null) scrollTo(y);
         if (place != null) place.restore(pageScroll());
         if (resumed) { onResumeViews(); if (onHome()) Ondevice.resume(this); }
@@ -466,7 +474,7 @@ public final class MainActivity extends Activity {
         LinearLayout trailing = dev.peanuts.ui.Library.headerTools(this, this::addGame);   // EMU NATIVE: Add game in the bar / dock, not floating
         headerButtons(trailing);
 
-        content.addView(dev.peanuts.ui.Library.homeHeader(Ui.header(this, Ui.badge(this, 52), "Emu Native", dev.peanuts.update.Shown.version(Prefs.buildId()), trailing)));   // the build identifier under the title (Prefs.buildId, the part of the overlay's build tag after the app's name), so a screenshot of Home names its build; Settings › About has the full tag   // rebrand; homeHeader: the build line is no focus stop
+        content.addView(dev.peanuts.ui.Library.homeHeader(Ui.header(this, Ui.badge(this, 52), "Emu Native", "Your games, ready", trailing)));   // clean subtitle, as the Switch menu's status row; the branch@hash build identifier lives in Settings › About (Prefs.buildTag), not on Home
         dev.peanuts.ui.BottomScreen.home(this, () -> page(true));   // bottom screen (dev.peanuts.ui.BottomScreen)
         Ondevice.attach(this, content, content.getChildCount());   // a game being prepared and its progress (hidden when there is none)
         fixGap(content, Ui.GAP);

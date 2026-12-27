@@ -447,7 +447,7 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('home.title = switchText("", 40, SWITCH_INK, 880)', sw, 'chosen game named at 40 stage px, 54 sp on the Portal at the height scale')
         self.assertIn('home.chrome(switchMenu && !show.isEmpty() && filter != BUILDING)', lib,
                       'Switch takes the whole screen: no library header above the mockup')
-        self.assertIn('c.setVisibility(on ? View.GONE : View.VISIBLE)', lib, 'header rows hide in Switch, back after')
+        self.assertIn('c.setVisibility(View.GONE);', lib, 'header rows hide in Switch, back after (only what chrome hid, build 241 rotation)')
         self.assertIn('pg.setPadding(0, 0, 0, 0)', lib, 'no page gutter round the frost: full bleed as the mockup stage')
         # Build 236: an inset rounded box round the whole menu. Ui.page's insets listener reapplied its
         # gutter and 900 dp max width after switchChrome zeroed the padding; the full-bleed tag stops it.
@@ -583,6 +583,43 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('pct <= 20 && !charging ? 0xFFDC2626', lib, 'low battery red, unless charging')
         self.assertIn('0xFF16A34A', lib, 'charging fill green with the bolt over it')
 
+    def test_rotation_rebuilds_one_clean_home(self):
+        # Kenjiro build 241 phone video: landscape (Switch menu) then portrait glitched with an
+        # empty preparing card above the tabs, pushing the library under the dock. Root cause:
+        # SwitchHome.chrome(false) set every sibling of the game box VISIBLE, resurrecting the
+        # Ondevice card its own show() had hidden (empty texts: a ready, listed job). Chrome now
+        # restores only what it hid, exactly as it was, and a rebuilt page starts with fresh
+        # saved chrome instead of the old page's padding/margins/ancestors.
+        lib = (UI / 'Library.java').read_text(encoding='utf-8')
+        self.assertNotIn('c.setVisibility(on ? View.GONE : View.VISIBLE)', lib,
+                         'chrome never resurrects every sibling on exit')
+        self.assertIn('chromeHidden.add(c); chromeHiddenVis.add(c.getVisibility());', lib,
+                      'chrome records what it hid and how it stood')
+        self.assertIn('chromeHidden.get(i).setVisibility(chromeHiddenVis.get(i))', lib,
+                      'only what chrome hid comes back, exactly as it was')
+        self.assertIn('if (content != chromeContent)', lib,
+                      'a rebuilt page (rotation) does not inherit the old page saved chrome')
+        self.assertIn('frame.getParent() != row', lib,
+                      'a stale tile from a replaced row never scrolls the new Switch row')
+        self.assertIn('if (box == postedBox) LetterRail.show', lib,
+                      'a letter rail posted before rotation never lands on the rebuilt page')
+        self.assertIn('else if (!on) pg.setOnScrollChangeListener(null);', lib,
+                      'the wide-screen scroll lock never pins the upright page after rotation')
+        ondevice = (REPO / 'app/src/ondevice/java/dev/peanuts/app/Ondevice.java').read_text(encoding='utf-8')
+        self.assertIn('view.setVisibility(View.GONE);   // until show() fills it', ondevice,
+                      'the preparing card starts gone: never an empty card on a rebuilt page')
+        main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
+        self.assertIn('"Emu Native", "Your games, ready", trailing', main,
+                      'Home subtitle is clean words, not the branch@hash build identifier')
+        self.assertNotIn('Shown.version(Prefs.buildId())', main,
+                         'the build identifier lives in Settings About, not on Home')
+        self.assertIn('if (settingsMorphing) { morphKeep = null; settingsMorphing = false; }', main,
+                      'a closing Settings morph never overlays the rebuilt page after rotation')
+        self.assertIn('WelcomeTour.pageOf(this)', main,
+                      'the welcome tour rebuilds on its page after rotation, sized for the new window')
+        tour = (UI / 'WelcomeTour.java').read_text(encoding='utf-8')
+        self.assertIn('public static void showPage(Activity a, int page)', tour,
+                      'the rebuilt tour returns to the page the player left')
 
 if __name__ == '__main__':
 

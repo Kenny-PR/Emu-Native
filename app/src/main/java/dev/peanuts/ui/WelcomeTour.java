@@ -74,6 +74,18 @@ public final class WelcomeTour {
         return true;
     }
 
+    /** The page the tour stands on (-1: no tour), so a rotation rebuilds it where the player left it */
+    public static int pageOf(Activity a) {
+        State s = current;
+        return s == null || s.a != a || s.done ? -1 : s.page;
+    }
+
+    /** The rebuilt tour (rotation) back on its page */
+    public static void showPage(Activity a, int page) {
+        State s = current;
+        if (s != null && s.a == a && !s.done) s.show(page);
+    }
+
     /** The controller's A button while the tour shows: the next page (MainActivity traps it, wherever the focus stands) */
     public static boolean advance(Activity a) {
         State s = current;

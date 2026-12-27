@@ -202,6 +202,7 @@ final class Ondevice {
             // the state, the progress, then Pause / Resume / Retry and Play. Forget and the deletes are in Manage, never beside Play. No job, no card: "+ Add game"
             // is where preparing starts
             view = Ui.card(a);
+            view.setVisibility(View.GONE);   // until show() fills it and decides it shows: never an empty card on a rebuilt page (rotation, build 241)
             card = view;   // one card: the heading and ⋯ Manage, the state, the progress, the buttons
             LinearLayout top = Ui.row(a);
             top.setGravity(android.view.Gravity.TOP);
