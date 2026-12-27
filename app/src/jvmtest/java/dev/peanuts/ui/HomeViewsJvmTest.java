@@ -59,21 +59,28 @@ public final class HomeViewsJvmTest {
             float iconsW = (6 * 78 + 5 * 26) * sc;   // six 78 cells, 26 apart: 598 stage px, centred
             check(g[0] + " icons fit with margin", iconsW < g[0] - 2 * 30 * sc, true);
             // the vertical rhythm in stage units (Library.switchClassic): status 5+34, sel margin 6,
-            // kicker 12, title 3+42, pills 6+25, tile row 26+112+2 (frame pad inside), icons 14+56+7+13,
+            // kicker 12, title 2+42, pills 5+25, tile row 30+112+2 (frame pad inside), icons 18+56+7+13,
             // hints 24, panel bottom 4: 399 of the 400 the scale budgets, so nothing is cut and no band is left
-            float pillsBottom = 39 + 6 + 12 + 3 + 42 + 6 + 25;
+            float pillsBottom = 36 + 3 + 12 + 2 + 42 + 5 + 25;
             // the ring sits entirely outside the icon: centreline 5 stage px out, stroke 3, so its inner
             // edge leaves 3.5 stage px of clear frost and its outer edge is 6.5 out (build 236: the old
             // activated ring was stroked inside the frame edge and landed on the cover)
             float ringClear = 5 - 3 / 2f;
             check(g[0] + " ring clear frost round the icon", ringClear * sc > 3, true);
-            float chosenRingTop = pillsBottom + 26 - 12 - 112 * 0.09f / 2 - 6.5f;   // tile top, lift, growth, ring outer edge
+            float chosenRingTop = pillsBottom + 30 - 12 - 112 * 0.09f / 2 - 6.5f;   // tile top, lift, growth, ring outer edge
             check(g[0] + " chosen ring clears the pills", chosenRingTop > pillsBottom, true);
+            // the picture whole inside the tile: fit inside a 4 stage px frost inset, never cropped;
+            // the disc whole inside its bounds with a 2 stage px inset, glyph padded 17 (build 238:
+            // selected image and round image read cut flat at the top, behind the ring)
+            float pictureInset = 4 * sc, discInset = 2 * sc;
+            check(g[0] + " picture inset inside tile", pictureInset > 3 && 112 * sc - 2 * pictureInset > 90 * sc, true);
+            check(g[0] + " disc inset inside bounds", discInset > 1.5f && 56 * sc - 2 * discInset > 48 * sc, true);
+            check(g[0] + " glyph whole inside disc", (56 - 2 * 17) * sc > 18 * sc, true);
             float contentH = 399 * sc;
             check(g[0] + " menu fills the height, hints inside", contentH <= g[1] && contentH > g[1] - 130, true);
             float extra = Math.max(0, g[1] - contentH);   // shared by the two spacers, 1:2 above and below the tiles
-            float tileFrameBottom = (pillsBottom + 26 + 112 + 2) * sc + extra / 3;
-            float iconsRingTop = g[1] - (4 + 24 + 90) * sc + (14 - 6 - 56 * 0.1f / 2 - 6.5f) * sc;   // icon row top, then lift, growth and the ring's outer edge
+            float tileFrameBottom = (pillsBottom + 30 + 112 + 2) * sc + extra / 3;
+            float iconsRingTop = g[1] - (4 + 24 + 94) * sc + (18 - 6 - 56 * 0.1f / 2 - 6.5f) * sc;   // icon row top, then lift, growth and the ring's outer edge
             check(g[0] + " tiles clear the focused disc ring", iconsRingTop - tileFrameBottom > 0, true);
             // five tiles show across the main column, not seven: big console tiles
             float visible = (g[0] - 88 * sc + 16 * sc) / (128 * sc);

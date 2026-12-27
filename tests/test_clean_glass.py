@@ -464,14 +464,14 @@ class SwitchClassicGlass(unittest.TestCase):
                       'height-sized console scale, capped for DeX/TV')
         self.assertNotIn('frost.setCornerRadius', sw, 'no inset card corners: the stage is the screen')
         self.assertIn('panel.setPadding(0, 0, 0, sd(4))', sw, 'hints just off the bottom edge, inside the screen')
-        self.assertIn('status.setPadding(sd(30), sd(5), sd(30), 0)', sw, 'status row near the top edge, scaled')
+        self.assertIn('status.setPadding(sd(30), sd(2), sd(30), 0)', sw, 'status row near the top edge, scaled')
         self.assertIn('sel.setPadding(sd(44), 0, sd(44), 0)', sw, 'mockup main column sides, scaled')
         self.assertIn('new LinearLayout.LayoutParams(1, 0, 2f)', sw,
                       'extra height shared above and below the tiles, icons and hints at the bottom, never one empty band')
         self.assertIn('box.setClipChildren(!on)', lib, 'chosen tile scale/lift never clipped by the box')
         self.assertIn('content.setClipChildren(!on)', lib, 'nor by the page column')
         self.assertIn('pg.setClipChildren(!on)', lib, 'nor by the page scroll')
-        self.assertIn('sd(26) - PUi.dp(a, 4)', sw, 'tile tops 26 stage px under the pills: lift, growth and the outside ring take 23.5, clear of them')
+        self.assertIn('sd(30) - PUi.dp(a, 4)', sw, 'tile tops 30 stage px under the pills: lift, growth and the outside ring whole inside the row, clear of them')
         self.assertIn('switchKicker.setLetterSpacing(0.18f)', sw, 'kicker tracking')
         self.assertIn('int tileDp = Math.round(112 * switchScaleF)', sw, 'the 112 tile at the height scale: 151 dp on the Portal, five across')
         self.assertIn('float scale = on ? 1.09f : 1f, lift = on ? -sd(12) : 0f;', sw,
@@ -514,13 +514,30 @@ class SwitchClassicGlass(unittest.TestCase):
         # outside the icon with clear frost, glow outward only, no rim, no elevation, no ripple mask.
         self.assertIn('cf.switchOut = sd(5)', sw, 'tile ring centreline 5 stage px out: 3.5 of clear frost')
         self.assertIn('icon.ringOut = sd(5)', sw, 'disc ring centreline 5 stage px out: 3.5 of clear frost')
-        self.assertIn('PUi.dp(a, 4) - sd(6.5f)', sw, 'chosen-not-focused ring expanded past the frame to the same outside line')
+        self.assertNotIn('new InsetDrawable', sw, 'no foreground ring clipped to the frame bounds: only right and bottom showed')
         self.assertNotIn('new RippleDrawable', sw, 'no ripple mask line over the tile')
         self.assertIn('f.setElevation(0)', sw, 'no shadow edge under the chosen tile')
         self.assertIn('discF.setElevation(0)', sw, 'no shadow line under the disc')
-        self.assertIn('((LayerDrawable) tileBg).getDrawable(0)', sw, 'cover glass rim off in this menu: picture alone')
+        self.assertIn('new SwitchCover(art, sd(24), sd(4))', sw, 'picture whole fit inside a frost inset, never cropped or stretched')
         glass = (UI / 'Glass.java').read_text(encoding='utf-8')
         self.assertIn('float out = (glowW - strokePx) / 2f;', glass, 'glow starts at the ring inner edge, spreads outward only')
+        # build 238: selected image and round image cut flat at the top, behind something; chosen
+        # ring only right and bottom. Foreground ring clipped to frame bounds, outline clip and
+        # background bounds were three different shapes, ancestors above the page still clipped.
+        self.assertIn('class SwitchCover extends Drawable', lib, 'one drawable, one shape for the picture')
+        self.assertIn('Math.min(w / bm.getWidth(), h / bm.getHeight())', lib, 'fit inside: whole picture, own aspect')
+        self.assertIn('k.tile.setClipToOutline(false)', sw, 'no outline clip cutting the picture top corners flat')
+        self.assertIn('class SwitchDisc extends Drawable', lib, 'disc oval drawn inside its bounds')
+        self.assertIn('new SwitchDisc(true, sd(2)', sw, 'focused disc whole, no flat cut or white crescent')
+        self.assertIn('glyph.setPadding(sd(17), sd(17), sd(17), sd(17))', sw, 'whole glyph inside the disc')
+        self.assertIn('f.setForeground(null)', sw, 'no clipped foreground ring')
+        self.assertIn('public void draw(Canvas c)', lib, 'CoverFrame draws the chosen ring itself, whole')
+        self.assertIn('f.forceHasOverlappingRendering(false)', sw, 'no layer cut at the tile frame bounds')
+        self.assertIn('icon.forceHasOverlappingRendering(false)', sw, 'no layer cut at the icon cell bounds')
+        self.assertIn('((ViewGroup) p).setClipChildren(false)', lib, 'no ancestor to the root clips the chosen tile or disc')
+        self.assertIn('icons.setPadding(0, sd(18), 0, 0)', sw, 'focused disc ring whole inside the icon row')
+        self.assertIn('f.bringToFront()', lib, 'chosen cover over its neighbours, never behind them')
+        self.assertIn('icon.bringToFront()', sw, 'focused disc over the row, never behind it')
 
 
 if __name__ == '__main__':

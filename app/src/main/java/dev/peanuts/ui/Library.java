@@ -646,7 +646,7 @@ public final class Library {
                     if (icons.containsKey(id)) return;
                     icons.put(id, b);
                     Library l = current; TextView tile = l == null ? null : l.tiles.get(id);
-                    if (tile != null) Motion.cover(tile, b);   // a tile on screen crossfades to its art; a tile built from now on has it at once
+                    if (tile != null) { Motion.cover(tile, b); Library l2 = current; if (l2 != null) l2.switchCoverArt(tile, b); }   // a tile on screen crossfades to its art; a tile built from now on has it at once
                 });
             }
         }, "peanuts-icons").start();
@@ -693,7 +693,7 @@ public final class Library {
                 File f = LibraryScanner.icon(a, x);
                 Bitmap b = f == null ? null : BitmapFactory.decodeFile(f.getPath());
                 if (b == null) continue;
-                UI.post(() -> { icons.put(x.titleId, b); TextView tile = tiles.get(x.titleId); if (tile != null) Motion.cover(tile, b); });
+                UI.post(() -> { icons.put(x.titleId, b); TextView tile = tiles.get(x.titleId); if (tile != null) { Motion.cover(tile, b); switchCoverArt(tile, b); } });
             }
             GamePictures.sync(a, t, list);   // the frontend's covers and banners (Settings › Library › Frontend pictures), after the game's own are kept
             GamePictures.maybeFetchBanners(a, t, list);   // Nlib's banners for the games with none (Settings › App › Fetch banner art)
@@ -983,7 +983,7 @@ public final class Library {
             if (b == null) icons.remove(titleId); else icons.put(titleId, b);
             Library l = current;
             TextView tile = l == null ? null : l.tiles.get(titleId);
-            if (tile != null && b != null) Motion.cover(tile, b);
+            if (tile != null && b != null) { Motion.cover(tile, b); l.switchCoverArt(tile, b); }
         });
     }
 
@@ -2362,6 +2362,90 @@ public final class Library {
         @Override public float focusOut() { return switchOut; }
         @Override public int focusColor() { return switchOut >= 0 ? SWITCH_SKY : 0; }
         @Override public float focusStroke() { return switchStroke; }
+        private final Paint chosenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        @Override public void draw(Canvas c) {
+            super.draw(c);
+            // The chosen-but-not-focused ring, drawn by the frame itself after its children. As a
+            // foreground InsetDrawable expanded past the frame it was clipped to the frame's own
+            // bounds, so only the right and bottom of the ring showed and the cover read as behind
+            // something (build 238). Here the canvas is the parent's (no ancestor clips in Switch),
+            // so the whole ring shows round the cover, on the same line the gliding ring takes.
+            if (switchOut < 0 || tile == null || !isActivated() || isFocused()) return;
+            chosenPaint.setStyle(Paint.Style.STROKE);
+            chosenPaint.setStrokeWidth(switchStroke);
+            chosenPaint.setColor(SWITCH_SKY);
+            android.graphics.RectF r = new android.graphics.RectF(tile.getLeft() - switchOut, tile.getTop() - switchOut,
+                    tile.getRight() + switchOut, tile.getBottom() + switchOut);
+            float rad = switchRadius + switchOut;
+            c.drawRoundRect(r, rad, rad, chosenPaint);
+        }
+    }
+
+    /**
+     * A Switch tile's picture, whole: the bitmap fit inside the tile with a frost inset, never cropped,
+     * never stretched, its corners rounded by the drawable itself. As a plain BitmapDrawable background
+     * under an outline clip the picture read cut flat at the top and behind the ring (build 238): the
+     * background's bounds and the outline were two different shapes. One drawable, one shape: a white
+     * backing at the tile's corners, the whole picture inside it.
+     */
+    private static final class SwitchCover extends Drawable {
+        private final Bitmap bm; private final float radius, inset;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Path clip = new Path();
+        SwitchCover(Bitmap bm, float radius, float inset) { this.bm = bm; this.radius = radius; this.inset = inset; }
+        @Override public void draw(Canvas c) {
+            Rect b = getBounds(); if (b.isEmpty()) return;
+            paint.setColor(0xFFFFFFFF);
+            c.drawRoundRect(b.left, b.top, b.right, b.bottom, radius, radius, paint);
+            float w = b.width() - inset * 2, h = b.height() - inset * 2;
+            float k = Math.min(w / bm.getWidth(), h / bm.getHeight());   // fit inside: the whole picture, its own shape
+            float dw = bm.getWidth() * k, dh = bm.getHeight() * k;
+            float x = b.left + (b.width() - dw) / 2f, y = b.top + (b.height() - dh) / 2f;
+            int save = c.save();
+            clip.reset();
+            float ir = Math.max(0f, radius - inset);
+            clip.addRoundRect(x, y, x + dw, y + dh, ir, ir, Path.Direction.CW);
+            c.clipPath(clip);
+            c.drawBitmap(bm, null, new android.graphics.RectF(x, y, x + dw, y + dh), paint);
+            c.restoreToCount(save);
+        }
+        @Override public void setAlpha(int a) { paint.setAlpha(a); }
+        @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    /**
+     * A Switch round icon's disc, whole: the oval drawn inside its bounds with a small inset, so its top
+     * arc is inside the view and inside the ring. As a GradientDrawable background the focused disc read
+     * cut flat at the top with a white crescent under the ring (build 238).
+     */
+    private static final class SwitchDisc extends Drawable {
+        private final boolean on; private final float inset, border;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        SwitchDisc(boolean on, float inset, float border) { this.on = on; this.inset = inset; this.border = border; }
+        @Override public void draw(Canvas c) {
+            Rect b = getBounds(); if (b.isEmpty()) return;
+            android.graphics.RectF r = new android.graphics.RectF(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset);
+            if (on) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setShader(new android.graphics.LinearGradient(r.left, r.top, r.right, r.bottom,
+                        new int[] {0xFF38BDF8, 0xFFA855F7}, null, android.graphics.Shader.TileMode.CLAMP));
+                c.drawOval(r, paint);
+                paint.setShader(null);
+            } else {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xD9FFFFFF);
+                c.drawOval(r, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(border);
+                paint.setColor(0x1A17203A);
+                float half = border / 2f;
+                c.drawOval(new android.graphics.RectF(r.left + half, r.top + half, r.right - half, r.bottom - half), paint);
+            }
+        }
+        @Override public void setAlpha(int a) { paint.setAlpha(a); }
+        @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     /**
@@ -3003,9 +3087,14 @@ public final class Library {
         }
         box.setElevation(0);   // no shadow frame round the menu
         content.setElevation(0);
-        // the chosen tile grows 1.09 and lifts 12 dp past its frame: no parent may clip it (the cut selected icon)
+        // the chosen tile grows 1.09 and lifts 12 dp past its frame: no ancestor may clip it, all the
+        // way to the root (the cut selected icon and disc: they read as behind something, build 238)
         box.setClipChildren(!on);
         content.setClipChildren(!on);
+        if (on) for (android.view.ViewParent p = content.getParent(); p instanceof ViewGroup; p = p.getParent()) {
+            ((ViewGroup) p).setClipChildren(false);
+            ((ViewGroup) p).setClipToPadding(false);
+        }
         android.widget.ScrollView pg = page();
         if (pg == null) return;
         pg.setClipChildren(!on);
@@ -3029,6 +3118,17 @@ public final class Library {
     /** A mockup stage measure at this screen's scale, in pixels (sd(112) is the tile: 151 dp on the Portal, 115 at 730x411) */
     private int sd(float stagePx) { return PUi.dp(a, stagePx * switchScaleF); }
 
+    /** An icon that lands while the Switch menu shows takes the whole-picture tile again (Motion.cover resets it) */
+    private void switchCoverArt(TextView tile, Bitmap b) {
+        if (!switchMenu || b == null) return;
+        for (Cover k : switchCovers) if (k.tile == tile) {
+            tile.setBackground(new SwitchCover(b, sd(24), sd(4)));
+            tile.setClipToOutline(false);
+            tile.setTextColor(Color.TRANSPARENT);
+            return;
+        }
+    }
+
     private void switchClassic(List<Row> show) {
         if (show.isEmpty()) return;
         switchScaleF = HomeViews.switchScale(widthDp(), heightDp());   // sized by the screen height (HomeViews.switchScale): big console proportions, five tiles, full height
@@ -3051,7 +3151,7 @@ public final class Library {
         // the status row: avatar and name at the left, clock, Wi-Fi and battery at the right
         LinearLayout status = PUi.row(a);
         status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setPadding(sd(30), sd(5), sd(30), 0);   // the status row near the top edge, 30 sides, scaled
+        status.setPadding(sd(30), sd(2), sd(30), 0);   // the status row near the top edge, 30 sides, scaled
         FrameLayout avatar = new FrameLayout(a);
         GradientDrawable disc = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF38BDF8, 0xFF6366F1, 0xFFA855F7});
         disc.setShape(GradientDrawable.OVAL);
@@ -3100,15 +3200,15 @@ public final class Library {
         switchTitle.setSingleLine(true);
         switchTitle.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams ttl = PUi.fill();
-        ttl.topMargin = sd(3);
+        ttl.topMargin = sd(2);
         sel.addView(switchTitle, ttl);
         switchPills = PUi.row(a);
         LinearLayout.LayoutParams pl = PUi.fill();
-        pl.topMargin = sd(6);
+        pl.topMargin = sd(5);
         sel.addView(switchPills, pl);
         sel.setPadding(sd(44), 0, sd(44), 0);   // the mockup main column: 44 dp sides
         LinearLayout.LayoutParams sell = PUi.fill();
-        sell.topMargin = sd(6);   // a tight rhythm: the elements are large, the gaps between them are not
+        sell.topMargin = sd(3);   // a tight rhythm: the elements are large, the gaps between them are not
         panel.addView(sel, sell);
 
         // one row of big square tiles: the chosen one grows 1.09, lifts 12 dp, sky ring, as the mockup
@@ -3118,7 +3218,7 @@ public final class Library {
         LinearLayout tilesRow = PUi.row(a);
         tilesRow.setGravity(Gravity.BOTTOM);
         tilesRow.setClipChildren(false);
-        tilesRow.setPadding(sd(44) - PUi.dp(a, 4), sd(26) - PUi.dp(a, 4), sd(44) - PUi.dp(a, 4), sd(2));   // cover edges at main's 44, tile tops 26 under the pills: lift 12, growth 5 and the ring's outer edge 6.5 take 23.5 of it, clear of the pills
+        tilesRow.setPadding(sd(44) - PUi.dp(a, 4), sd(30) - PUi.dp(a, 4), sd(44) - PUi.dp(a, 4), sd(2));   // cover edges at main's 44, tile tops 30 under the pills: lift 12, growth 5 and the ring's outer edge 6.5 take 23.5 of it, the ring whole inside the row and clear of the pills
         for (Row r : show) {
             Cover k = cover(r, tileDp, 4, true);
             ks.add(k);
@@ -3128,34 +3228,31 @@ public final class Library {
             f.setFocusable(true);
             f.setHapticFeedbackEnabled(Haptics.enabled());
             f.setContentDescription(placed(k));
-            StateListDrawable ring = new StateListDrawable();
-            // One ring, entirely outside the cover with clear frost between it and the icon. The old
-            // activated ring was stroked inside the frame's edge, 4 dp from the cover, so its inner edge
-            // landed on the cover itself (build 236: the line overlapping the icon), and the gliding ring
-            // sat on nearly the same line. Now: focused, the gliding ring alone (centreline 5 stage px
-            // out, stroke 3, so 3.5 stage px of clear frost); chosen but not focused, the same ring as a
-            // foreground expanded past the frame by the same 6.5 stage px outer edge. No ripple mask and
-            // no elevation: no stroke or shadow line touches the cover.
-            ring.addState(new int[] {android.R.attr.state_focused}, new ColorDrawable(Color.TRANSPARENT));
-            ring.addState(new int[] {android.R.attr.state_activated},
-                    new InsetDrawable(PUi.round(Color.TRANSPARENT, sd(30.5f), SWITCH_SKY, Math.max(1, sd(3))), PUi.dp(a, 4) - sd(6.5f)));
-            ring.addState(new int[0], new ColorDrawable(Color.TRANSPARENT));
-            f.setForeground(ring);
+            // One ring, entirely outside the cover with clear frost between it and the icon. Focused,
+            // the gliding ring alone (centreline 5 stage px out, stroke 3, so 3.5 stage px of clear
+            // frost); chosen but not focused, CoverFrame draws the same ring itself after its children.
+            // As a foreground InsetDrawable expanded past the frame, the ring was clipped to the
+            // frame's bounds and only its right and bottom showed (build 238). No foreground, no
+            // ripple mask, no elevation, no layer cut at the bounds: nothing over or through the cover.
+            f.setForeground(null);
+            f.forceHasOverlappingRendering(false);
+            k.tile.forceHasOverlappingRendering(false);
             f.setDefaultFocusHighlightEnabled(false);   // Android's own square highlight never over the tile
             f.setElevation(0);   // no shadow edge under the chosen tile
             if (f instanceof CoverFrame) {   // the clean sky ring: centreline 5 stage px out, stroke 3, clear frost 3.5, corners 24, all at the stage's scale
                 CoverFrame cf = (CoverFrame) f;
                 cf.switchOut = sd(5); cf.switchStroke = Math.max(1, sd(3)); cf.switchRadius = sd(24);
             }
-            // the cover's glass rim is a lit line stroked inside the picture's own edge: off in this menu,
-            // the picture alone under the outside ring
-            Drawable tileBg = k.tile.getBackground();
-            if (tileBg instanceof LayerDrawable && ((LayerDrawable) tileBg).getNumberOfLayers() > 1)
-                k.tile.setBackground(((LayerDrawable) tileBg).getDrawable(0));
-            k.tile.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), sd(24)); }
-            });
-            k.tile.setClipToOutline(true);   // the mockup tile's 24 corners, scaled, on the cover itself
+            // the picture whole inside the tile (SwitchCover): fit inside a frost inset, never cropped,
+            // never stretched, no glass rim line inside its edge and no outline clip cutting its top
+            // corners flat (build 238: the image read cut, behind the ring). The same for every tile,
+            // chosen or not, so selecting never changes the picture's crop.
+            Bitmap art = icons.get(r.id());
+            if (art != null) {
+                k.tile.setBackground(new SwitchCover(art, sd(24), sd(4)));
+                k.tile.setClipToOutline(false);
+                k.tile.setTextColor(Color.TRANSPARENT);
+            }
             switchScaleMarks(f, k.tile);
             int i = ks.size() - 1;
             bind(f, k, k.tile);
@@ -3218,7 +3315,7 @@ public final class Library {
         LinearLayout icons = PUi.row(a);
         icons.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
         icons.setClipChildren(false);
-        icons.setPadding(0, sd(14), 0, 0);   // room for the focused disc's lift, growth and outside ring, never cut
+        icons.setPadding(0, sd(18), 0, 0);   // room for the focused disc's lift, growth and outside ring, whole inside the row, never cut
         String[][] acts = {{"search", "Find"}, {"add", "Add game"}, {"kit", "Build kits"},
                 {"controller", "Controllers"}, {"settings", "Settings"}, {"sleep", "Sleep"}};
         Runnable[] runs = {
@@ -3240,13 +3337,15 @@ public final class Library {
             icon.setClickable(true);
             icon.setDefaultFocusHighlightEnabled(false);   // Android's square highlight over a round disc: the square Kenjiro saw
             icon.setContentDescription(acts[i][1]);
+            icon.forceHasOverlappingRendering(false);   // no layer cut at the cell bounds round the grown disc
             FrameLayout discF = new FrameLayout(a);
-            discF.setBackground(PUi.round(0xD9FFFFFF, PUi.dp(a, 999), 0x1A17203A, Math.max(1, sd(1))));
+            discF.forceHasOverlappingRendering(false);
+            discF.setBackground(new SwitchDisc(false, sd(2), Math.max(1, sd(1))));   // the whole disc inside its bounds, top arc included
             discF.setElevation(0);   // no shadow line under the disc
             ImageView glyph = new ImageView(a);
             Drawable g = CoverMarks.icon(a, acts[i][0], SWITCH_SUB);
             if (g != null) glyph.setImageDrawable(g);
-            glyph.setPadding(sd(15), sd(15), sd(15), sd(15));
+            glyph.setPadding(sd(17), sd(17), sd(17), sd(17));   // the whole glyph inside the disc, clear of its edge
             glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             discF.addView(glyph, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             int discDp = Math.round(56 * switchScaleF);   // the mockup disc at the height scale: 76 dp on the Portal, 58 at 730x411, 50 at 640x360
@@ -3269,15 +3368,14 @@ public final class Library {
                 if (foc) switchTileFocused = false;   // X from a round icon still opens Settings (the Settings icon synthesises it)
                 icon.setAlpha(1f);   // a focus change mid-entrance never leaves the icon faded
                 if (foc) {
-                    GradientDrawable on = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xBF38BDF8, 0xBFA855F7});
-                    on.setShape(GradientDrawable.OVAL);   // no stroke of its own: the focus ring is the one sky outline round it
-                    discF.setBackground(on);
+                    icon.bringToFront();   // the focused disc and its ring over the row, never behind it
+                    discF.setBackground(new SwitchDisc(true, sd(2), Math.max(1, sd(1))));   // the whole gradient disc, no flat cut, no white crescent
                     glyph.setColorFilter(0xFFFFFFFF);
                     label.setAlpha(1f);
                     if (Motion.on()) icon.animate().scaleX(1.1f).scaleY(1.1f).translationY(-sd(6)).setDuration(300).setInterpolator(Motion.OUT).start();
                     else { icon.setScaleX(1.1f); icon.setScaleY(1.1f); icon.setTranslationY(-sd(6)); }
                 } else {
-                    discF.setBackground(PUi.round(0xD9FFFFFF, PUi.dp(a, 999), 0x1A17203A, Math.max(1, sd(1))));
+                    discF.setBackground(new SwitchDisc(false, sd(2), Math.max(1, sd(1))));
                     glyph.clearColorFilter();
                     label.setAlpha(0f);
                     icon.animate().cancel();
@@ -3349,6 +3447,7 @@ public final class Library {
             FrameLayout f = ks.get(i).frame;
             boolean on = i == at;
             f.setActivated(on);
+            if (on) f.bringToFront();   // the chosen cover and its ring over its neighbours, never behind them
             float scale = on ? 1.09f : 1f, lift = on ? -sd(12) : 0f;   // grow 1.09, lift 12 stage px, scaled
             f.setAlpha(1f);
             if (animate && Motion.on()) f.animate().scaleX(scale).scaleY(scale).translationY(lift).setDuration(450).setInterpolator(Motion.OUT).start();
