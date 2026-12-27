@@ -2449,6 +2449,62 @@ public final class Library {
     }
 
     /**
+     * The Switch status row's battery icon beside the percentage: a clean outline with its cap,
+     * the fill matching the level, a bolt while charging, red at 20 % and under. Drawn inside
+     * its own bounds (body plus cap), so the status row never clips it.
+     */
+    private static final class SwitchBattery extends Drawable {
+        private final int pct; private final boolean charging; private final float stroke;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path bolt = new Path();
+        SwitchBattery(int pct, boolean charging, float stroke) { this.pct = pct; this.charging = charging; this.stroke = stroke; }
+        @Override public void draw(Canvas c) {
+            Rect b = getBounds(); if (b.isEmpty()) return;
+            float capW = b.width() * 0.10f, capH = b.height() * 0.42f;
+            float bodyR = b.right - capW - stroke;   // room for the cap, inside the bounds
+            float rad = b.height() * 0.30f;
+            int ink = pct <= 20 && !charging ? 0xFFDC2626 : SWITCH_INK;
+            // the cap
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(ink);
+            float capY = b.top + (b.height() - capH) / 2f;
+            c.drawRoundRect(bodyR + stroke * 0.6f, capY, b.right - stroke * 0.4f, capY + capH, capW * 0.45f, capW * 0.45f, paint);
+            // the fill, matching the level, inside the outline
+            float in = stroke * 1.7f;
+            float fw = Math.max(0f, (bodyR - b.left - in * 2) * Math.min(100, Math.max(0, pct)) / 100f);
+            if (fw > 0) {
+                paint.setColor(charging ? 0xFF16A34A : ink);
+                float fr = Math.max(0f, rad - in);
+                c.drawRoundRect(b.left + in, b.top + in, b.left + in + Math.max(fw, fr * 2), b.bottom - in, fr, fr, paint);
+            }
+            // the outline over the fill's edge
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(stroke);
+            paint.setColor(ink);
+            float half = stroke / 2f;
+            c.drawRoundRect(b.left + half, b.top + half, bodyR - half, b.bottom - half, rad, rad, paint);
+            if (charging) {   // the bolt, white over the green fill, centred in the body
+                float cx = (b.left + bodyR) / 2f, cy = (b.top + b.bottom) / 2f;
+                float w = b.height() * 0.30f, h = b.height() * 0.72f;
+                bolt.reset();
+                bolt.moveTo(cx + w * 0.55f, cy - h / 2f);
+                bolt.lineTo(cx - w * 0.75f, cy + h * 0.10f);
+                bolt.lineTo(cx - w * 0.05f, cy + h * 0.10f);
+                bolt.lineTo(cx - w * 0.55f, cy + h / 2f);
+                bolt.lineTo(cx + w * 0.75f, cy - h * 0.10f);
+                bolt.lineTo(cx + w * 0.05f, cy - h * 0.10f);
+                bolt.close();
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xFFFFFFFF);
+                c.drawPath(bolt, paint);
+            }
+        }
+        @Override public void setAlpha(int a) { paint.setAlpha(a); }
+        @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    /**
      * One Switch round icon (disc over its label): the focus ring goes round the disc alone, a circle. Round the
      * whole cell it was a rounded square over a round icon, which is what Kenjiro saw on the Portal.
      */
@@ -3180,12 +3236,21 @@ public final class Library {
             wl.leftMargin = sd(14);
             status.addView(wifi, wl);
         }
-        int batt = switchBattery();
-        if (batt >= 0) {
-            TextView bp = switchText(batt + " %", 14, SWITCH_INK, 700);
+        int[] batt = switchBattery();
+        if (batt[0] >= 0) {
+            TextView bp = switchText(batt[0] + " %", 14, SWITCH_INK, 700);
             LinearLayout.LayoutParams bl = PUi.wrap();
             bl.leftMargin = sd(14);
             status.addView(bp, bl);
+            // the battery icon beside the percentage, as the mockup's status row: outline and cap,
+            // fill matching the level, a bolt while charging, red when low. One drawable drawn
+            // inside its own bounds, so nothing of it is clipped by the status row.
+            View bi = new View(a);
+            bi.setBackground(new SwitchBattery(batt[0], batt[1] == 1, Math.max(1f, sd(1.6f))));
+            bi.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the percentage beside it says it
+            LinearLayout.LayoutParams bil = new LinearLayout.LayoutParams(sd(31), sd(15));
+            bil.leftMargin = sd(7);
+            status.addView(bi, bil);
         }
         panel.addView(status, PUi.fill());
 
@@ -3545,12 +3610,16 @@ public final class Library {
         }
     }
 
-    /** Switch: the battery's percent for the status row, -1 when the device does not say */
-    private int switchBattery() {
+    /** Switch: the battery for the status row, {percent, charging 1|0}; percent -1 when the device does not say. Read on the same render as the percentage, no polling of its own. */
+    private int[] switchBattery() {
         Intent i = a.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (i == null) return -1;
+        if (i == null) return new int[] {-1, 0};
         int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
-        return level < 0 || scale <= 0 ? -1 : Math.round(level * 100f / scale);
+        int pct = level < 0 || scale <= 0 ? -1 : Math.round(level * 100f / scale);
+        int st = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+        boolean charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL
+                || i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+        return new int[] {pct, charging ? 1 : 0};
     }
 
     // ---- Spotlight: the chosen game's art as a hero, its facts, and the covers in a strip ----

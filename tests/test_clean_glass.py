@@ -538,6 +538,17 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('icons.setPadding(0, sd(18), 0, 0)', sw, 'focused disc ring whole inside the icon row')
         self.assertIn('f.bringToFront()', lib, 'chosen cover over its neighbours, never behind them')
         self.assertIn('icon.bringToFront()', sw, 'focused disc over the row, never behind it')
+        # Kenjiro: the battery percentage is cool, but a battery icon too. Percent stays, icon
+        # beside it with fill matching the level, bolt while charging, red when low, read on the
+        # same render as the percentage (no polling of its own), drawn inside its bounds.
+        self.assertIn('batt[0] + " %"', sw, 'the percentage stays')
+        self.assertIn('new SwitchBattery(batt[0], batt[1] == 1', sw, 'the battery icon beside the percentage')
+        self.assertIn('new LinearLayout.LayoutParams(sd(31), sd(15))', sw, 'icon sized with the status text, scaled')
+        self.assertIn('class SwitchBattery extends Drawable', lib, 'one drawable, drawn inside its bounds: never clipped')
+        self.assertIn('Math.min(100, Math.max(0, pct)) / 100f', lib, 'fill matching the actual level')
+        self.assertIn('BATTERY_STATUS_CHARGING', lib, 'charging read from the same battery intent')
+        self.assertIn('pct <= 20 && !charging ? 0xFFDC2626', lib, 'low battery red, unless charging')
+        self.assertIn('0xFF16A34A', lib, 'charging fill green with the bolt over it')
 
 
 if __name__ == '__main__':
