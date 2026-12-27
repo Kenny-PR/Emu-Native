@@ -1523,9 +1523,10 @@ public final class Library {
         }
         int hidden = hiddenGameCount();
         view = HomeViews.of(PeanutsPrefs.homeView(a));
-        // Kenjiro's Switch Classic Glass is the console home: on a console screen (AYN Portal, DeX, TV) the default
-        // Spotlight view shows as the Switch menu; choosing another view (or Switch itself) is kept, phone unchanged
-        if (view == HomeViews.SPOTLIGHT && !PeanutsPrefs.homeViewChosen(a) && !docked() && widthDp() > heightDp() && widthDp() >= 600) view = HomeViews.SWITCH;   // only the untouched default: a Spotlight the player picked stays Spotlight
+        // Kenjiro's rule (2026-12-26): on a handheld / console screen (AYN Portal, DeX, TV) home is the Switch menu
+        // only, no views. Whatever view is stored, the Switch menu shows; the stored word is not rewritten, so a phone
+        // held upright keeps the player's own view. The View button and the choose sheet are gone there (tools, chooseView)
+        if (switchOnly()) view = HomeViews.SWITCH;
         switchMenu = view == HomeViews.SWITCH;
         switchChrome(switchMenu && !rows.isEmpty() && filter != BUILDING);   // the mockup is the whole screen: no library header above it, no page gutter round it
         dual = false;   // no second screen any more: the one-screen layout always holds
@@ -4096,13 +4097,22 @@ public final class Library {
 
     private int heightDp() { return a.getResources().getConfiguration().screenHeightDp; }
 
+    /** A console screen (HomeViews.switchOnly): home is the Switch menu only, no views */
+    private boolean switchOnly() { return switchOnly(a); }
+
+    /** The same for an activity with no library yet (the choose sheet, Settings' Home view row) */
+    static boolean switchOnly(Activity a) {
+        Configuration c = a.getResources().getConfiguration();
+        return HomeViews.switchOnly(c.screenWidthDp, c.screenHeightDp);
+    }
+
     private Tools dockTools;
     private HomeDock dockOwner;
 
     /** The header bar's buttons, or the dock's: what they say, and whether they show (a library with games; on a phone upright the dock, else the bar) */
     private void tools(List<Row> rows, boolean any) {
         boolean docked = docked(), several = rows.size() > 1, canBuildAll = any && offersBuildAll(rows);
-        if (headerTools != null) headerTools.show(a, find, view, HomeViews.tools(any && !docked, several, !find.isEmpty(), canBuildAll));
+        if (headerTools != null) headerTools.show(a, find, view, HomeViews.tools(any && !docked, several, !find.isEmpty(), canBuildAll, !switchOnly()));   // no View button on a console screen: the Switch menu is the only home there
         FrameLayout f = frame();
         HomeDock d = docked && any && f != null ? HomeDock.in(f) : HomeDock.of(f);
         if (d == null) return;
@@ -4179,6 +4189,7 @@ public final class Library {
 
     /** The View button: the next view; its name shows for a moment under the button (above the dock on a phone) */
     private void nextView(View anchor) {
+        if (switchOnly()) return;   // a console screen has no views to cycle: the Switch menu stays
         int next = HomeViews.next(view);   // from the view on screen, not the stored word: on a console the stored Spotlight already shows as Switch, so cycling from the word landed on Switch again and the press did nothing
         PeanutsPrefs.homeView(a, HomeViews.KEYS[next]);
         glide();
@@ -4211,6 +4222,7 @@ public final class Library {
      * after: once a view was chosen (Settings writes its row again)
      */
     static void chooseView(Activity a, Runnable after) {
+        if (switchOnly(a)) { if (after != null) after.run(); return; }   // no views on a console screen: home is the Switch menu, nothing to choose
         int cur = current != null && current.a == a ? current.view : HomeViews.of(PeanutsPrefs.homeView(a));   // tick what is on screen: on a console the stored Spotlight shows as Switch
         Sheet.Body wrap = new Sheet.Body(a);
         android.widget.RadioGroup g = new android.widget.RadioGroup(a);

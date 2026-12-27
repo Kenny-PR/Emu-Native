@@ -76,7 +76,7 @@ class Library(unittest.TestCase):
     def test_buttons_and_dock(self):
         tools = method(self.src, 'private void tools(List<Row> rows, boolean any) {')
         self.assertIn('canBuildAll = any && offersBuildAll(rows)', tools)
-        self.assertIn('headerTools.show(a, find, view, HomeViews.tools(any && !docked, several, !find.isEmpty(), canBuildAll));', tools,
+        self.assertIn('headerTools.show(a, find, view, HomeViews.tools(any && !docked, several, !find.isEmpty(), canBuildAll, !switchOnly()));', tools,
                       "no library buttons in the bar without games, nor on a phone upright (the dock's then)")
         self.assertIn('dockTools.show(a, find, view, HomeViews.tools(true, several, !find.isEmpty(), canBuildAll));', tools)
         show = method(self.src, 'void show(Activity a, String findText, int homeView, boolean[] on) {')

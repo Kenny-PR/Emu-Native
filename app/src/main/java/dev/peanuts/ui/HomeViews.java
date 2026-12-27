@@ -40,12 +40,24 @@ final class HomeViews {
     static boolean dock(int widthDp, int heightDp, int smallestWidthDp) { return smallestWidthDp < 600 && heightDp > widthDp; }
 
     /**
+     * A console screen (an AYN Portal or another handheld, DeX, a TV): wider than high, at least 600 dp across. Kenjiro's rule
+     * (2026-12-26): home there is the Switch menu only, no views to pick or cycle, so it is the same comfortable console menu
+     * every time; the stored view is left alone for a phone held upright, where the views stay
+     */
+    static boolean switchOnly(int widthDp, int heightDp) { return widthDp > heightDp && widthDp >= 600; }
+
+    /**
      * Which of the library's buttons show, in their order (Find, Sort, View, Build all, Add), in the bar or the dock that holds them: none there without
      * games (games: the library has some and they are this place's; the empty state's big Add game button is the way in then); Find and Sort from two
      * games on, Find also while it has words to clear; View and Add with any game; Build all while it would build something
      */
     static boolean[] tools(boolean games, boolean several, boolean finding, boolean buildAll) {
-        return new boolean[] {games && (several || finding), games && several, games, games && buildAll, games};
+        return tools(games, several, finding, buildAll, true);
+    }
+
+    /** The same, with View itself left out (view false: a console screen, where home is the Switch menu only and there is no view to change) */
+    static boolean[] tools(boolean games, boolean several, boolean finding, boolean buildAll, boolean view) {
+        return new boolean[] {games && (several || finding), games && several, games && view, games && buildAll, games};
     }
 
     /** Covers a row: Grid four on a handheld or a tablet, three on a phone on its side, two upright; Covers six, five, four; Compact two, or one upright */

@@ -410,7 +410,7 @@ class SwitchClassicGlass(unittest.TestCase):
     """Kenjiro picked A Switch Classic Glass (2026-12-26): the console home menu that
     feels like a Switch, exact mockup. Light frost, status row, chosen game named on
     top with pills, one row of big square tiles, round glass icons, corner hints.
-    On a console screen it is the default home; the phone library is unchanged."""
+    On a console screen it is the only home, no views; the phone library is unchanged."""
 
     def test_switch_classic_exact_mockup_console_default(self):
         lib = (UI / 'Library.java').read_text(encoding='utf-8')
@@ -418,8 +418,19 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('SWITCH = 6, COUNT = 7', views, 'Switch is a home view of its own')
         self.assertIn('"spotlight", "switch"', views)
         self.assertIn('"Spotlight", "Switch"', views)
-        self.assertIn('if (view == HomeViews.SPOTLIGHT && !PeanutsPrefs.homeViewChosen(a) && !docked() && widthDp() > heightDp() && widthDp() >= 600) view = HomeViews.SWITCH;',
-                      lib, 'console screens default to the Switch menu only while untouched, phone unchanged')
+        self.assertIn('static boolean switchOnly(int widthDp, int heightDp) { return widthDp > heightDp && widthDp >= 600; }', views,
+                      'a console screen: wider than high, at least 600 dp across (AYN Portal, DeX, TV)')
+        self.assertIn('if (switchOnly()) view = HomeViews.SWITCH;', lib,
+                      'handheld/console home is the Switch menu only, whatever view is stored; the stored word is not rewritten')
+        self.assertIn('HomeViews.tools(any && !docked, several, !find.isEmpty(), canBuildAll, !switchOnly())', lib,
+                      'no View button on a console screen')
+        self.assertIn('if (switchOnly()) return;   // a console screen has no views to cycle', lib,
+                      'the View press cannot cycle away from the Switch menu on a console screen')
+        self.assertIn('if (switchOnly(a)) { if (after != null) after.run(); return; }', lib,
+                      'no choose sheet on a console screen')
+        settings = (UI / 'LibrarySettings.java').read_text(encoding='utf-8')
+        self.assertIn('if (!Library.switchOnly(a)) card.addView(homeViewRow.view);', settings,
+                      'no Home view row in Settings on a console screen')
         self.assertIn('int next = HomeViews.next(view);', lib,
                       'View cycles from the view on screen: from the stored Spotlight it landed on Switch again and pressing did nothing')
         self.assertIn('current.view : HomeViews.of(PeanutsPrefs.homeView(a))', lib,

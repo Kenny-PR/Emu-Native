@@ -79,9 +79,10 @@ public final class LibrarySettings {
                 .value("Delete original dumps of games already built").chevron(a).view);
         String played = dev.peanuts.launch.PlayTime.totalLine(a);   // the total play time of every game (dev.peanuts.launch.PlayTime), once one was played
         if (played != null) { PUi.Setting pr = new PUi.Setting(a, "⏱️", "Played", null).value(played); pr.view.setClickable(false); pr.view.setFocusable(false); card.addView(pr.view); }
-        // Home view (Settings › App › Look): how Home shows the games; the five at once, as the View button held on Home (Library.chooseView)
+        // Home view (Settings › App › Look): how Home shows the games; the five at once, as the View button held on Home (Library.chooseView).
+        // Not on a console screen (AYN Portal, DeX, TV): home there is the Switch menu only, no views (Kenjiro, 2026-12-26)
         homeViewRow = new PUi.Setting(a, "", "Home view", Haptics.on(Haptics.Word.TICK, v -> Library.chooseView(a, LibrarySettings::refreshRows))).chevron(a);   // no emoji: its tile is the "library" icon (SettingsSections)
-        card.addView(homeViewRow.view);
+        if (!Library.switchOnly(a)) card.addView(homeViewRow.view);
         // Theme: the Theme page (dev.peanuts.ui.ThemePage), the chosen theme's name as the value
         themeRow = new PUi.Setting(a, "🎨", "Theme", Haptics.on(Haptics.Word.TICK, v -> ThemePage.open(a))).chevron(a);
         card.addView(themeRow.view);
@@ -290,7 +291,7 @@ public final class LibrarySettings {
         if (directNspRow != null) directNspRow.value(PeanutsPrefs.directNsp(a)
                 ? "On: no .nup copy for NSP and XCI"
                 : "Off: imports into a .nup copy");
-        if (homeViewRow != null) homeViewRow.value(HomeViews.NAMES[HomeViews.of(PeanutsPrefs.homeView(a))]);
+        if (homeViewRow != null) homeViewRow.value(Library.switchOnly(a) ? HomeViews.NAMES[HomeViews.SWITCH] : HomeViews.NAMES[HomeViews.of(PeanutsPrefs.homeView(a))]);   // a console screen shows Switch whatever is stored
         if (themeRow != null) themeRow.value(Themes.name(Themes.current(a)));
         if (hapticsRow != null) hapticsRow.value(PeanutsPrefs.hapticsOff(a) ? "Off. Tap to follow the system's touch feedback setting again."
                 : "System: follows Android's touch feedback setting. Tap to turn the app's own haptics off.");

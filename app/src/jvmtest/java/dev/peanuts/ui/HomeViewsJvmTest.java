@@ -35,6 +35,13 @@ public final class HomeViewsJvmTest {
         check("a broken value goes on from Grid", HomeViews.next(9), ROW);
         check("strips", HomeViews.shelf(ROW) + "," + HomeViews.shelf(CAROUSEL) + "," + HomeViews.shelf(GRID) + "," + HomeViews.shelf(COVERS) + "," + HomeViews.shelf(SPOTLIGHT), "true,true,false,false,true");
 
+        // a console screen (handheld, DeX, TV): home is the Switch menu only, no views; a phone upright keeps its views
+        check("Portal switch only", HomeViews.switchOnly(730, 411), true);
+        check("Portal 640x360 switch only", HomeViews.switchOnly(640, 360), true);
+        check("phone upright keeps views", HomeViews.switchOnly(411, 891), false);
+        check("narrow landscape keeps views", HomeViews.switchOnly(540, 360), false);
+        check("square keeps views", HomeViews.switchOnly(700, 700), false);
+
         // the dock: a phone held upright only
         check("phone upright", HomeViews.dock(411, 891, 411), true);
         check("phone on its side", HomeViews.dock(891, 411, 411), false);
@@ -48,6 +55,7 @@ public final class HomeViewsJvmTest {
         check("several games", Arrays.toString(HomeViews.tools(true, true, false, false)), "[true, true, true, false, true]");
         check("several, something to build", Arrays.toString(HomeViews.tools(true, true, false, true)), "[true, true, true, true, true]");
         check("one game to build", Arrays.toString(HomeViews.tools(true, false, false, true)), "[false, false, true, true, true]");
+        check("console: no View button, the rest stays", Arrays.toString(HomeViews.tools(true, true, false, true, false)), "[true, true, false, true, true]");
 
         // columns
         check("Grid on the Thor, a phone on its side, upright", HomeViews.columns(GRID, 731) + "," + HomeViews.columns(GRID, 600) + "," + HomeViews.columns(GRID, 411), "4,3,2");
