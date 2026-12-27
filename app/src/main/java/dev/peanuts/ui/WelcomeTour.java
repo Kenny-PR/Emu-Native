@@ -14,7 +14,9 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import dev.peanuts.PeanutsPrefs;
@@ -69,6 +71,14 @@ public final class WelcomeTour {
         if (s == null || s.a != a || s.done) return false;
         if (s.page > 0) s.show(s.page - 1);
         else s.finish();
+        return true;
+    }
+
+    /** The controller's A button while the tour shows: the next page (MainActivity traps it, wherever the focus stands) */
+    public static boolean advance(Activity a) {
+        State s = current;
+        if (s == null || s.a != a || s.done) return false;
+        s.advance();
         return true;
     }
 
@@ -129,10 +139,13 @@ public final class WelcomeTour {
                 dots.addView(dot, lp);
             }
             back.setVisibility(page == 0 ? View.INVISIBLE : View.VISIBLE);
-            next.setText(page == 0 ? "Take the tour" : page == PAGES.length - 1 ? "Start exploring" : "Continue");
+            next.setText(page == PAGES.length - 1 ? "Start exploring" : "Next");   // one clear Next on every page but the last
             card.setContentDescription(p[1] + ". " + p[2]);
             Motion.bloomIn(card, 0, 0.94f);   // Glass Bloom between pages: calm, tiny overshoot, no bounce
         }
+
+        /** The Next button, and the controller's A button: the next page, or finish from the last */
+        void advance() { if (!done) { if (page < PAGES.length - 1) show(page + 1); else finish(); } }
 
         void finish() {
             if (done) return;
@@ -152,22 +165,36 @@ public final class WelcomeTour {
         }
     }
 
-    /** The tour over Home, in the frame MainActivity owns. Returns the overlay so a rebuild can keep it on top */
+    /**
+     * The tour over Home, in the frame MainActivity owns. Returns the overlay so a rebuild can keep it on top.
+     * Console screens first (an AYN Portal is about 640x360 dp): the column fills the window's height, the
+     * card takes what is left and scrolls inside itself, and the buttons sit in a footer under the card, so
+     * the clear Next button is always on screen and reachable and no text or demo image is cut in half.
+     * On a short landscape screen the emu disc joins the title row inside the card instead of standing over
+     * it, the dots join the footer, and the demo card shrinks to fit (DemoView scales its drawing).
+     */
     public static View show(Activity a, FrameLayout frame, Runnable onDone) {
         Motion.refresh(a);
+        android.content.res.Configuration cf = a.getResources().getConfiguration();
+        boolean compact = cf.screenHeightDp < 600;                       // a console handheld, a phone on its side
+        boolean landscape = cf.screenWidthDp > cf.screenHeightDp;
         FrameLayout root = new FrameLayout(a);
         root.setClickable(true);
+        root.setFocusable(true);
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[] {0xFF123A7A, 0xFF3B2A7A, 0xFF0E5A63}));
-        root.setPadding(PUi.dp(a, 20), PUi.dp(a, 28), PUi.dp(a, 20), PUi.dp(a, 28));
+        root.setPadding(PUi.dp(a, compact ? 16 : 20), PUi.dp(a, compact ? 10 : 28),
+                PUi.dp(a, compact ? 16 : 20), PUi.dp(a, compact ? 10 : 28));
 
         LinearLayout column = new LinearLayout(a);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setGravity(Gravity.CENTER_HORIZONTAL);
-        int width = Math.min(PUi.dp(a, 560), a.getResources().getDisplayMetrics().widthPixels - PUi.dp(a, 40));
-        root.addView(column, new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        int width = Math.min(PUi.dp(a, landscape ? 880 : 560),
+                a.getResources().getDisplayMetrics().widthPixels - PUi.dp(a, compact ? 32 : 40));
+        root.addView(column, new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
 
         // The emu on its blue-to-purple disc, gently bobbing: alive, calm, never cartoonish
+        int discDp = compact ? 52 : 112;
         FrameLayout disc = new FrameLayout(a);
         disc.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[] {0xFF2E7CF6, 0xFF6A5CFF, 0xFFA855F7}) {{ setCornerRadius(PUi.dp(a, 999)); }});
@@ -176,8 +203,8 @@ public final class WelcomeTour {
         emu.setImageResource(R.drawable.ic_banana_happy);   // the overlay's white emu silhouette
         emu.setScaleType(ImageView.ScaleType.FIT_CENTER);
         emu.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        disc.addView(emu, new FrameLayout.LayoutParams(PUi.dp(a, 84), PUi.dp(a, 84), Gravity.CENTER));
-        column.addView(disc, new LinearLayout.LayoutParams(PUi.dp(a, 112), PUi.dp(a, 112)));
+        disc.addView(emu, new FrameLayout.LayoutParams(PUi.dp(a, compact ? 40 : 84), PUi.dp(a, compact ? 40 : 84), Gravity.CENTER));
+        if (!compact) column.addView(disc, new LinearLayout.LayoutParams(PUi.dp(a, discDp), PUi.dp(a, discDp)));
         if (Motion.on()) {
             emu.animate().translationY(-PUi.dp(a, 5)).setDuration(900)
                     .setInterpolator(Motion.BLOOM).withEndAction(new Runnable() {
@@ -195,71 +222,143 @@ public final class WelcomeTour {
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(PUi.round(0x33FFFFFF, PUi.dp(a, 36), 0x40FFFFFF, PUi.dp(a, 1)));
-        card.setPadding(PUi.dp(a, 26), PUi.dp(a, 24), PUi.dp(a, 26), PUi.dp(a, 24));
-        LinearLayout.LayoutParams cardLp = PUi.fill();
-        cardLp.topMargin = PUi.dp(a, 26);
+        card.setPadding(PUi.dp(a, compact ? 18 : 26), PUi.dp(a, compact ? 14 : 24),
+                PUi.dp(a, compact ? 18 : 26), PUi.dp(a, compact ? 14 : 24));
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
+        if (!compact) cardLp.topMargin = PUi.dp(a, 26);
         column.addView(card, cardLp);
+
+        // The card's words and demo scroll inside the card on a short screen; the footer never moves
+        ScrollView cardScroll = new ScrollView(a);
+        cardScroll.setFillViewport(true);
+        cardScroll.setClipToPadding(false);
+        cardScroll.setFocusable(true);   // a controller can scroll the card; the focus never leaves the tour
+        LinearLayout inner = new LinearLayout(a);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        cardScroll.addView(inner, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        card.addView(cardScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         TextView kicker = PUi.text(a, "", 12, android.R.color.white, 800);
         kicker.setLetterSpacing(0.18f);
         kicker.setAlpha(0.75f);
-        card.addView(kicker, PUi.fill());
-        TextView title = PUi.text(a, "", 30, android.R.color.white, 800);
-        LinearLayout.LayoutParams titleLp = PUi.fill();
-        titleLp.topMargin = PUi.dp(a, 8);
-        card.addView(title, titleLp);
-        TextView body = PUi.text(a, "", 16, android.R.color.white, 400);
+        TextView title = PUi.text(a, "", compact ? 24 : 30, android.R.color.white, 800);
+        if (compact) {   // the disc beside the title: the card keeps its height for the words and the demo
+            LinearLayout head = PUi.row(a);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            head.addView(disc, new LinearLayout.LayoutParams(PUi.dp(a, discDp), PUi.dp(a, discDp)));
+            LinearLayout headWords = new LinearLayout(a);
+            headWords.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams hwLp = PUi.weight();
+            hwLp.leftMargin = PUi.dp(a, 14);
+            headWords.addView(kicker, PUi.fill());
+            LinearLayout.LayoutParams titleLp = PUi.fill();
+            titleLp.topMargin = PUi.dp(a, 2);
+            headWords.addView(title, titleLp);
+            head.addView(headWords, hwLp);
+            inner.addView(head, PUi.fill());
+        } else {
+            inner.addView(kicker, PUi.fill());
+            LinearLayout.LayoutParams titleLp = PUi.fill();
+            titleLp.topMargin = PUi.dp(a, 8);
+            inner.addView(title, titleLp);
+        }
+        TextView body = PUi.text(a, "", compact ? 14 : 16, android.R.color.white, 400);
         body.setAlpha(0.92f);
         body.setLineSpacing(0, 1.25f);
         LinearLayout.LayoutParams bodyLp = PUi.fill();
-        bodyLp.topMargin = PUi.dp(a, 12);
-        card.addView(body, bodyLp);
+        bodyLp.topMargin = PUi.dp(a, compact ? 8 : 12);
+        inner.addView(body, bodyLp);
         DemoView demo = new DemoView(a);
         demo.setBackground(PUi.round(0x2EFFFFFF, PUi.dp(a, 26), 0x61FFFFFF, PUi.dp(a, 1)));
         LinearLayout.LayoutParams demoLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 196));
-        demoLp.topMargin = PUi.dp(a, 18);
-        card.addView(demo, demoLp);
+                ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, compact ? 140 : 196));
+        demoLp.topMargin = PUi.dp(a, compact ? 10 : 18);
+        inner.addView(demo, demoLp);
         LinearLayout chips = PUi.row(a);
+        HorizontalScrollView chipsScroll = new HorizontalScrollView(a);   // chips never cut: they scroll sideways on a narrow screen
+        chipsScroll.setHorizontalScrollBarEnabled(false);
+        chipsScroll.setFocusable(false);
+        chipsScroll.addView(chips, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams chipsLp = PUi.fill();
-        chipsLp.topMargin = PUi.dp(a, 18);
-        card.addView(chips, chipsLp);
+        chipsLp.topMargin = PUi.dp(a, compact ? 10 : 18);
+        inner.addView(chipsScroll, chipsLp);
 
         LinearLayout dots = PUi.row(a);
         dots.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams dotsLp = PUi.fill();
-        dotsLp.topMargin = PUi.dp(a, 22);
-        column.addView(dots, dotsLp);
+        if (!compact) {
+            LinearLayout.LayoutParams dotsLp = PUi.fill();
+            dotsLp.topMargin = PUi.dp(a, 22);
+            column.addView(dots, dotsLp);
+        }
 
+        // The footer, always on screen under the card: Back, Skip tour, and the clear Next button
         LinearLayout buttons = PUi.row(a);
         buttons.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams buttonsLp = PUi.fill();
-        buttonsLp.topMargin = PUi.dp(a, 18);
+        buttonsLp.topMargin = PUi.dp(a, compact ? 10 : 18);
         column.addView(buttons, buttonsLp);
         Button back = PUi.button(a, "Back", PUi.Kind.GLASS, null);
         back.setTextColor(Color.WHITE);
         Button skip = PUi.button(a, "Skip tour", PUi.Kind.QUIET, null);
         skip.setTextColor(Color.WHITE);
-        Button next = PUi.button(a, "Continue", PUi.Kind.PRIMARY, null);
+        Button next = PUi.button(a, "Next", PUi.Kind.PRIMARY, null);
+        for (Button b : new Button[] {back, skip, next}) b.setMinHeight(PUi.dp(a, 52));
+        next.setMinWidth(PUi.dp(a, 160));
+        next.setMinimumWidth(PUi.dp(a, 160));
+        next.setFocusedByDefault(true);
         buttons.addView(back, PUi.wrap());
+        if (compact) {
+            LinearLayout.LayoutParams dotsLp = PUi.wrap();
+            dotsLp.leftMargin = PUi.dp(a, 14);
+            buttons.addView(dots, dotsLp);
+            TextView hint = PUi.text(a, "A Next | B Back", 12, android.R.color.white, 700);
+            hint.setAlpha(0.8f);
+            LinearLayout.LayoutParams hintLp = PUi.wrap();
+            hintLp.leftMargin = PUi.dp(a, 14);
+            buttons.addView(hint, hintLp);
+        }
         buttons.addView(PUi.spacer(a), PUi.weight());
         buttons.addView(skip, PUi.wrap());
         LinearLayout.LayoutParams nextLp = PUi.wrap();
         nextLp.leftMargin = PUi.dp(a, 8);
         buttons.addView(next, nextLp);
 
-        TextView footer = PUi.text(a, "Shown once after updating | nothing to set up", 12, android.R.color.white, 400);
-        footer.setGravity(Gravity.CENTER);
-        footer.setAlpha(0.7f);
-        LinearLayout.LayoutParams footerLp = PUi.fill();
-        footerLp.topMargin = PUi.dp(a, 14);
-        column.addView(footer, footerLp);
+        if (!compact) {
+            TextView footer = PUi.text(a, "A Next | B Back | Shown once after updating | nothing to set up", 12, android.R.color.white, 400);
+            footer.setGravity(Gravity.CENTER);
+            footer.setAlpha(0.7f);
+            LinearLayout.LayoutParams footerLp = PUi.fill();
+            footerLp.topMargin = PUi.dp(a, 14);
+            column.addView(footer, footerLp);
+        }
+
+        // The focus stays in the tour: D-pad cycles Back, Skip tour, Next and the card, never the games behind
+        back.setId(View.generateViewId());
+        skip.setId(View.generateViewId());
+        next.setId(View.generateViewId());
+        cardScroll.setId(View.generateViewId());
+        back.setNextFocusLeftId(next.getId());
+        back.setNextFocusRightId(skip.getId());
+        skip.setNextFocusLeftId(back.getId());
+        skip.setNextFocusRightId(next.getId());
+        next.setNextFocusLeftId(skip.getId());
+        next.setNextFocusRightId(back.getId());
+        for (Button b : new Button[] {back, skip, next}) {
+            b.setNextFocusUpId(cardScroll.getId());
+            b.setNextFocusDownId(b.getId());
+        }
+        cardScroll.setNextFocusDownId(next.getId());
+        cardScroll.setNextFocusUpId(cardScroll.getId());
+        cardScroll.setNextFocusLeftId(cardScroll.getId());
+        cardScroll.setNextFocusRightId(cardScroll.getId());
 
         State state = new State(a, root, card, kicker, title, body, chips, dots, demo, back, next, onDone);
         current = state;   // Back finds the tour here
         back.setOnClickListener(v -> state.show(state.page - 1));
         skip.setOnClickListener(v -> state.finish());
-        next.setOnClickListener(v -> { if (state.page < PAGES.length - 1) state.show(state.page + 1); else state.finish(); });
+        next.setOnClickListener(v -> state.advance());
 
         // Swipe between pages, as the mockup: a calm flick, never a drag that fights the card
         float[] downX = {0};
@@ -374,7 +473,14 @@ public final class WelcomeTour {
 
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
-            float w = getWidth(), t = ease(progress);
+            // The drawing is made for 508x196 dp: on a smaller card (a console screen) it scales down whole,
+            // centered, so no part of the demo image is cut off
+            float scale = Math.min(1f, Math.min(getWidth() / dp(508), getHeight() / dp(196)));
+            if (scale < 1f) {
+                c.translate((getWidth() - dp(508) * scale) / 2f, (getHeight() - dp(196) * scale) / 2f);
+                c.scale(scale, scale);
+            }
+            float w = scale < 1f ? dp(508) : getWidth(), t = ease(progress);
             switch (page) {
                 case 0:
                     header(c, "Built for phones", "Stability over unnecessary features.", w);

@@ -90,9 +90,9 @@ public final class MainActivity extends Activity {
         setContentView(frame);
         PadFocus.watch(getWindow());   // a controller: the focus frame (PadFocus)
         build();
-        if (saved == null && onHome() && dev.peanuts.ui.WelcomeTour.needed(this))
-            welcomeView = dev.peanuts.ui.WelcomeTour.show(this, frame, () -> { welcomeView = null; dev.peanuts.ui.Library.enterAfterSplash(); });   // EMU NATIVE: the welcome tour replaces the splash once, then blooms into the library
-        else if (saved == null) splash(frame);   // a cold start: the launch splash, once (not a fold or a rotation, which build the page again)
+        if (welcomeView == null && onHome() && dev.peanuts.ui.WelcomeTour.needed(this))
+            welcomeView = dev.peanuts.ui.WelcomeTour.show(this, frame, () -> { welcomeView = null; refresh(); dev.peanuts.ui.Library.enterAfterSplash(); });   // EMU NATIVE: the welcome tour replaces the splash once; the library loads only after it, then blooms in (also after a rotation during the tour)
+        else if (saved == null && welcomeView == null) splash(frame);   // a cold start: the launch splash, once (not a fold or a rotation, which build the page again)
         if (!onHome()) dev.peanuts.ui.PagePlace.restore(saved, pageScroll());   // made again (a fold, dark mode, Android ended the process): the page where it was (dev.peanuts.ui.PagePlace)
         if (saved == null) { setIntent(gated(getIntent())); fromIntent(getIntent()); if (!dev.peanuts.GameReturn.back(this, getIntent())) dev.peanuts.users.WhoPlaysActivity.appOpened(this, getIntent()); /* Home made anew by the app's icon while a game runs (GameReturn); else, opened by the icon, "Who's playing?" first with two users or more (dev.peanuts.users) */ }   // start() reads no_pause from getIntent() too
         SiteUpload.kickIfWaiting(this);   // a report that waited through a restart goes now (peanuts-native.dev, off unless the build has it)
@@ -308,6 +308,13 @@ public final class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         awake();   // input moves Home's background again (dev.peanuts.ui.Ambient)
         int k = e.getKeyCode();
+        if (welcomeView != null) {   // EMU NATIVE welcome tour: A is the next screen, wherever the focus stands; X never opens Settings over it
+            if (k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) dev.peanuts.ui.WelcomeTour.advance(this);
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_BUTTON_X) return true;
+        }
         // handle Home's Settings shortcut before dispatching to the focused view
         if (k == KeyEvent.KEYCODE_BUTTON_X && !settingsPage && settingsGame == null && !advancedOpen) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) page(true);
@@ -331,7 +338,12 @@ public final class MainActivity extends Activity {
 
     // every touch and stick on Home keeps its background moving; 15 s without one and it stands still (dev.peanuts.ui.Ambient)
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { awake(); return super.dispatchTouchEvent(e); }
-    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) { awake(); return super.dispatchGenericMotionEvent(e); }
+    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        awake();
+        // EMU NATIVE welcome tour: the stick never moves the games behind the tour
+        if (welcomeView != null && (e.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) != 0) return true;
+        return super.dispatchGenericMotionEvent(e);
+    }
     private static void awake() { dev.peanuts.ui.Ambient.poke(android.os.SystemClock.uptimeMillis()); }
 
     /** The game's page at its top (another tab) */
@@ -380,6 +392,8 @@ public final class MainActivity extends Activity {
             if (morphKeep[0] != null) frame.bringChildToFront(morphKeep[0]);
             if (morphKeep[1] != null) frame.bringChildToFront(morphKeep[1]);
         }
+        if (welcomeView == null && onHome() && dev.peanuts.ui.WelcomeTour.needed(this))   // EMU NATIVE: Home built with the tour still waiting (a rotation in Settings during a replay): it shows, the library after it
+            welcomeView = dev.peanuts.ui.WelcomeTour.show(this, frame, () -> { welcomeView = null; refresh(); dev.peanuts.ui.Library.enterAfterSplash(); });
         peanutTaps(frame);
         if (settingsGame != null || settingsPage || advancedOpen) frame.post(() -> {   // a controller (not touch mode): the focus starts on the page's selected tab, else its first row (Home: refresh puts it on the first tile)
             if (frame.isInTouchMode() || getCurrentFocus() != null && frame.hasFocus()) return;
@@ -656,7 +670,7 @@ public final class MainActivity extends Activity {
         help.addView(new Ui.Setting(this, "🧪", "Graphics self-test", v -> startActivity(new Intent(this, SelftestActivity.class))).value("Needs no game").chevron(this).view);
         help.addView(new Ui.Setting(this, "👋", "Welcome tour", v -> {   // EMU NATIVE: watch the tour again any time (WelcomeTour)
             dev.peanuts.ui.WelcomeTour.reset(this);
-            welcomeView = dev.peanuts.ui.WelcomeTour.show(this, (FrameLayout) bananas.getParent(), () -> welcomeView = null);
+            welcomeView = dev.peanuts.ui.WelcomeTour.show(this, (FrameLayout) bananas.getParent(), () -> { welcomeView = null; refresh(); });
         }).value("What makes Emu Native different").chevron(this).view);
         help.addView(new Ui.Setting(this, "📨", "Share log", v -> dev.peanuts.ui.BuildLogUi.shareLog(this, this::shareLog)).value("The newest log").chevron(this).view);   // the newest build instead, when a build log changed after the newest run (Share build log)
         if (SiteLink.on()) {   // the peanuts-native.dev link and reports (BuildConfig.NX_SITE_LINK, SiteLink): the default user's link, and Send log for it

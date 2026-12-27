@@ -292,7 +292,7 @@ class WelcomeTourLiquidFrostDefault(unittest.TestCase):
         self.assertNotIn('emulator', tour.lower(), 'never call it an emulator')
         for demo in ('DemoView', 'Ghosting', 'Cleaner motion', 'sliding white handle',
                      'NEW DEFAULT', 'Heat load', 'Getting warm', 'Resolution eases',
-                     'demoAnim', 'Take the tour', 'Skip tour'):
+                     'demoAnim', '"Next"', 'Skip tour', 'A Next | B Back'):
             self.assertIn(demo, tour, 'exact mockup demo images: ' + demo)
         self.assertIn('PeanutsPrefs.welcomeTourSeenVersion(a) < TOUR_VERSION && !SetupPage.needed(a)', tour,
                       'once per tour version, and never over the first-run setup')
@@ -309,6 +309,36 @@ class WelcomeTourLiquidFrostDefault(unittest.TestCase):
         main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
         self.assertIn('WelcomeTour.show(this, frame,', main, 'first open of the update shows the tour')
         self.assertIn('WelcomeTour.onBack(this)', main, 'Back walks the tour')
+
+
+    def test_tour_fits_a_console_screen_next_always_visible(self):
+        # AYN Portal (about 640x360 dp): the tour column was about 790 dp tall, so text and the demo
+        # image were cut in half and Next sat off screen. Now the card scrolls inside itself, the
+        # footer with the clear Next button is pinned under it, A advances, the stick is trapped,
+        # and the library loads only after the tour.
+        tour = (UI / 'WelcomeTour.java').read_text(encoding='utf-8')
+        self.assertIn('boolean compact = cf.screenHeightDp < 600;', tour, 'short console screens are compact')
+        self.assertIn('ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER', tour, 'the column fills the window height')
+        self.assertIn('new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1)', tour,
+                      'the card takes the height that is left')
+        self.assertIn('ScrollView cardScroll = new ScrollView(a);', tour, 'words and demo scroll inside the card')
+        self.assertIn('column.addView(buttons, buttonsLp);', tour, 'the footer is under the card, always on screen')
+        self.assertIn('next.setMinWidth(PUi.dp(a, 160));', tour, 'a clear, wide Next button')
+        self.assertIn('page == PAGES.length - 1 ? "Start exploring" : "Next"', tour, 'Next on every page but the last')
+        self.assertIn('float scale = Math.min(1f, Math.min(getWidth() / dp(508), getHeight() / dp(196)));', tour,
+                      'the demo image scales down whole, never cut')
+        self.assertIn('setNextFocusRightId(back.getId())', tour, 'the focus cycles inside the tour')
+        main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
+        self.assertIn('KEYCODE_BUTTON_A', main, 'A is the next screen')
+        self.assertIn('WelcomeTour.advance(this)', main)
+        self.assertIn('SOURCE_JOYSTICK', main, 'the stick never moves the games behind the tour')
+        self.assertIn('welcomeView = null; refresh(); dev.peanuts.ui.Library.enterAfterSplash();', main,
+                      'the library loads after the tour, then blooms in')
+        lib = (UI / 'Library.java').read_text(encoding='utf-8')
+        self.assertIn('if (WelcomeTour.needed(a)) {', lib, 'no covers, scan or offers behind the tour')
+        gate = lib[lib.index('if (WelcomeTour.needed(a)) {'):]
+        self.assertLess(gate.index('return;'), gate.index('l.render();'),
+                        'the gate returns before the library renders or scans')
 
 
 class SettingsOptionsTourStyle(unittest.TestCase):
