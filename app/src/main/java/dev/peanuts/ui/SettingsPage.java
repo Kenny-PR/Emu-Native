@@ -828,6 +828,7 @@ public final class SettingsPage {
         int at = frame.indexOfChild(scroll);
         View scrim = at + 1 < frame.getChildCount() ? frame.getChildAt(at + 1) : null;   // Ui.page's scrim under the status bar, above both
         ScrollView side = new Side(a);
+        side.setTag("settings-sidebar");   // one package with the content panel for the console morph (Feel): never animated alone
         side.setClipToPadding(false);
         side.setClipChildren(false);   // the selected entry's shadow and ring are never cut at the sidebar's edge
         side.setVerticalScrollBarEnabled(false);

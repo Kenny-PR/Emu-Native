@@ -108,7 +108,8 @@ public final class Feel {
 
     /** The morphing panel's own column (Settings over Home while it closes: the topmost page, not the first) */
     private static ViewGroup panelColumn(View root) {
-        View p = panel(root);
+        View[] panels = consolePanels(root);
+        View p = panels != null ? panels[0] : panel(root);   // console: the content column staggers, not the sidebar's
         return p instanceof ScrollView && ((ScrollView) p).getChildCount() > 0 && ((ScrollView) p).getChildAt(0) instanceof ViewGroup
                 ? (ViewGroup) ((ScrollView) p).getChildAt(0) : null;
     }
@@ -128,6 +129,8 @@ public final class Feel {
      */
     public static void settingsMorphIn(View root, float gearCentreX, float gearCentreY) {
         if (!ready(root.getContext())) return;
+        View[] panels = consolePanels(root);
+        if (panels != null) { Motion.morphInPackage(panels, panelColumn(root), pivots(panels, gearCentreX, gearCentreY)); return; }
         View panel = panel(root);
         if (panel == null) return;
         float[] p = pivot(panel, gearCentreX, gearCentreY);
@@ -141,10 +144,36 @@ public final class Feel {
      */
     public static void settingsMorphOut(View root, View[] under, float gearCentreX, float gearCentreY, Runnable done) {
         if (!ready(root.getContext())) { if (under != null) for (View u : under) u.setAlpha(1f); done.run(); return; }
+        View[] panels = consolePanels(root);
+        if (panels != null) { Motion.morphOutPackage(panels, under, pivots(panels, gearCentreX, gearCentreY), done); return; }
         View panel = panel(root);
         if (panel == null) { if (under != null) for (View u : under) u.setAlpha(1f); done.run(); return; }
         float[] p = pivot(panel, gearCentreX, gearCentreY);
         Motion.morphOut(panel, under, p[0], p[1], done);
+    }
+
+    /**
+     * Console Settings as one whole package: the content panel and the sidebar beside it
+     * (SettingsPage tags it), siblings in the frame. panel() alone picks the topmost
+     * ScrollView, which on console is the sidebar, so only the sidebar shrank while the
+     * content stood still and Home bled through (build 245). Null off console: phone
+     * Settings keeps its exact single-panel morph.
+     */
+    private static View[] consolePanels(View root) {
+        if (!PUi.console(root.getContext()) || !(root instanceof ViewGroup)) return null;
+        ViewGroup g = (ViewGroup) root;
+        for (int i = g.getChildCount() - 1; i > 0; i--) {
+            View v = g.getChildAt(i);
+            if ("settings-sidebar".equals(v.getTag()) && g.getChildAt(i - 1) instanceof ScrollView)
+                return new View[] {g.getChildAt(i - 1), v};
+        }
+        return null;
+    }
+
+    private static float[][] pivots(View[] panels, float gearCentreX, float gearCentreY) {
+        float[][] out = new float[panels.length][];
+        for (int i = 0; i < panels.length; i++) out[i] = pivot(panels[i], gearCentreX, gearCentreY);
+        return out;
     }
 
     /** The topmost page's ScrollView (the panel that morphs), under root: Settings closing sits over Home, so the last one, not the first */

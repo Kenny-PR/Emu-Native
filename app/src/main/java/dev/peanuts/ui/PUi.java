@@ -396,6 +396,7 @@ public final class PUi {
         // consumes the insets, so the listener below never ran and the column had no gutter and no width limit (cards from edge to edge on Android 13)
         a.getWindow().setDecorFitsSystemWindows(false);
         View scrim = new View(a);
+        scrim.setTag("page-scrim");   // told apart from a Settings sidebar beside the page (MainActivity's closing morph)
         ThemeParts.paint(scrim, ThemeParts.Part.TOPBAR, (col(a, R.color.pn_bg) & 0x00FFFFFF) | 0xEE000000);
         ScrollView scroll = new ScrollView(a);
         scroll.setFillViewport(true);

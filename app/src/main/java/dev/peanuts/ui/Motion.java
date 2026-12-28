@@ -399,6 +399,88 @@ final class Motion {
                 .withEndAction(() -> { set(panel, 1f); panel.setAlpha(1f); underAlpha(under, 1f); done.run(); });
     }
 
+    /**
+     * Console Settings as one whole package: the content panel and its sidebar are separate
+     * siblings in the frame, so both scale about the same disc centre (pivots[i] in each
+     * view's own coordinates) with the same easing and time, or the sidebar ghosts alone
+     * while the content stands still (build 245). Phone Settings keeps morphIn/morphOut.
+     */
+    static void morphInPackage(View[] panels, ViewGroup column, float[][] pivots) {
+        if (!enabled || panels == null || panels.length == 0) return;
+        if (!on()) { for (View panel : panels) { panel.animate().cancel(); panel.setAlpha(0f);
+            panel.animate().alpha(1f).setStartDelay(0).setDuration(ENTER).setInterpolator(OUT); } return; }
+        for (int i = 0; i < panels.length; i++) {
+            View panel = panels[i];
+            panel.animate().cancel();
+            panel.setPivotX(pivots[i][0]); panel.setPivotY(pivots[i][1]);
+            set(panel, 0.08f); panel.setAlpha(0f);
+            panel.addOnAttachStateChangeListener(CANCEL_ON_DETACH);
+            panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(MORPH_IN).setInterpolator(MORPH).withLayer();
+        }
+        if (column == null) return;
+        column.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                ViewTreeObserver o = column.getViewTreeObserver();
+                if (o.isAlive()) o.removeOnPreDrawListener(this);
+                if (!column.isAttachedToWindow()) return true;
+                int window = column.getRootView().getHeight();
+                int[] n = {0};
+                float rise = 16f * column.getResources().getDisplayMetrics().density;
+                for (int i = 0; i < column.getChildCount(); i++) morphPiece(column.getChildAt(i), window, rise, n);
+                return true;
+            }
+        });
+    }
+
+    /**
+     * Console close, the mockup in reverse as one package: Home underneath is already built
+     * and stands stable at full alpha (no crossfade double-exposure of its big title through
+     * the glass), the panel and sidebar shrink together into the disc, fading only in the
+     * last stretch so the glass stays one solid card the whole way down. Then done runs.
+     */
+    static void morphOutPackage(View[] panels, View[] under, float[][] pivots, Runnable done) {
+        underAlpha(under, 1f);   // Home stable underneath, never a second fading layer
+        if (!enabled || panels == null || panels.length == 0) { done.run(); return; }
+        if (!on()) {
+            for (View panel : panels) { panel.animate().cancel();
+                panel.animate().alpha(0f).setStartDelay(0).setDuration(EXIT).setInterpolator(IN); }
+            UI.postDelayed(done, EXIT);
+            return;
+        }
+        for (int i = 0; i < panels.length; i++) {
+            panels[i].animate().cancel();
+            panels[i].setPivotX(pivots[i][0]); panels[i].setPivotY(pivots[i][1]);
+            panels[i].setAlpha(1f); set(panels[i], 1f);
+            panels[i].setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        }
+        // One animator for the whole package: scale follows the mockup easing the whole
+        // 450 ms, alpha holds solid then fades in the last 170 ms (a ViewPropertyAnimator
+        // per property would overwrite the other's timing on the same view).
+        ValueAnimator shrink = ValueAnimator.ofFloat(0f, 1f);
+        shrink.setDuration(MORPH_OUT);
+        shrink.setInterpolator(MORPH);
+        shrink.addUpdateListener(a -> {
+            float f = (Float) a.getAnimatedValue();
+            float scale = 1f - 0.92f * f;
+            float alpha = f < 0.62f ? 1f : 1f - (f - 0.62f) / 0.38f;
+            for (View panel : panels) { set(panel, scale); panel.setAlpha(alpha); }
+        });
+        shrink.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator a) {
+                for (View panel : panels) { set(panel, 1f); panel.setAlpha(1f); panel.setLayerType(View.LAYER_TYPE_NONE, null); }
+                done.run();
+            }
+            @Override public void onAnimationCancel(Animator a) {
+                for (View panel : panels) panel.setLayerType(View.LAYER_TYPE_NONE, null);
+            }
+        });
+        for (View panel : panels) panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) {}
+            @Override public void onViewDetachedFromWindow(View v) { shrink.cancel(); v.removeOnAttachStateChangeListener(this); }
+        });
+        shrink.start();
+    }
+
     /** Home's layers under the closing Settings crossfade in together (its page, scrim and dock) */
     private static void underIn(View[] under, int ms, Interpolator easing) {
         if (under == null) return;

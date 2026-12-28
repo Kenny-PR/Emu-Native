@@ -96,16 +96,16 @@ class MorphFromGearMockupLook(unittest.TestCase):
         # first, underneath, and crossfades in while Settings shrinks into the gear.
         main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
         close = main[main.index('private void closeSettings()'):main.index('private void page(boolean settings)')]
-        self.assertIn('morphKeep = new View[] {settings, scrim};', close,
-                      'Settings and its scrim are kept on top')
+        self.assertIn('morphKeep = sidebar != null ? new View[] {settings, sidebar, scrim} : new View[] {settings, scrim};', close,
+                      'Settings, its sidebar and its scrim are kept on top as one package')
         self.assertLess(close.index('page(false);'), close.index('settingsMorphOut'),
                         'Home is built underneath before the morph starts, never after it')
         self.assertNotIn('page(false); });', close,
                          'Home is never built in the morph end action (the blank birds screen)')
-        self.assertIn('frame.removeView(settings);', close, 'Settings leaves only when the morph lands')
-        self.assertIn('frame.bringChildToFront(morphKeep[0]);', main,
+        self.assertIn('for (View k : keep) if (k != null) frame.removeView(k);', close, 'the whole package leaves only when the morph lands')
+        self.assertIn('for (View k : morphKeep) if (k != null) frame.bringChildToFront(k);', main,
                       'build keeps Settings over the Home it just built')
-        self.assertIn('c != morphKeep[0] && c != morphKeep[1]', main,
+        self.assertIn('for (View k : morphKeep) if (c == k) kept = true;', main,
                       'build removes every page except the morphing Settings')
         self.assertIn('if (settingsMorphing) return;   // Settings is already shrinking', main,
                       'Back during the morph does not exit or restart it')
@@ -120,10 +120,32 @@ class MorphFromGearMockupLook(unittest.TestCase):
         self.assertIn('u.setAlpha(0f);', out, 'Home layers start transparent under Settings')
         self.assertIn('u.animate().alpha(1f).setStartDelay(0).setDuration(ms).setInterpolator(easing);', out,
                       'every Home layer (page, scrim, dock) crossfades, none pops in')
-        self.assertIn('if (c != settings && c != scrim) home.add(c);', close,
+        self.assertIn('if (!kept) home.add(c);', close,
                       'the dock and every other Home layer are in the crossfade')
         self.assertIn('panel.animate().alpha(0f).scaleX(0.08f).scaleY(0.08f)', out,
                       'Settings still shrinks into the gear')
+
+    def test_console_settings_morph_one_package_from_disc(self):
+        # Kenjiro build 245, console only: closing Settings ghosted. panel() picked the
+        # topmost ScrollView, the sidebar, so only it shrank toward a stale phone-gear
+        # pivot while the content stood still and Home crossfaded through the glass.
+        feel = (UI / 'Feel.java').read_text(encoding='utf-8')
+        self.assertIn('consolePanels(root)', feel)
+        self.assertIn('"settings-sidebar".equals(v.getTag())', feel, 'the sidebar is told apart from the content panel')
+        self.assertIn('Motion.morphOutPackage(panels, under, pivots(panels, gearCentreX, gearCentreY), done);', feel)
+        self.assertIn('Motion.morphInPackage(panels, panelColumn(root), pivots(panels, gearCentreX, gearCentreY));', feel)
+        self.assertIn('Motion.morphOut(panel, under, p[0], p[1], done);', feel, 'phone keeps its exact single-panel morph')
+        motion = (UI / 'Motion.java').read_text(encoding='utf-8')
+        out = motion[motion.index('static void morphOutPackage'):motion.index("    /** Home's layers")]
+        self.assertIn('underAlpha(under, 1f);', out, 'console Home stands stable, no crossfade double-exposure')
+        self.assertIn('float scale = 1f - 0.92f * f;', out, 'panel and sidebar shrink together to 8 %')
+        self.assertIn('f < 0.62f ? 1f', out, 'glass stays solid, fading only in the last stretch')
+        lib = (UI / 'Library.java').read_text(encoding='utf-8')
+        self.assertIn('settingsDiscX = at[0] + discF.getWidth() / 2f;', lib, 'origin is the actual Switch disc')
+        main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
+        self.assertIn('gearCentreX = dev.peanuts.ui.Library.settingsDiscX;', main)
+        page = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
+        self.assertIn('side.setTag("settings-sidebar");', page)
 
     def test_exact_mockup_look(self):
         pui = (UI / 'PUi.java').read_text(encoding='utf-8')
@@ -630,7 +652,7 @@ class SwitchClassicGlass(unittest.TestCase):
                       'Home subtitle is clean words, not the branch@hash build identifier')
         self.assertNotIn('Shown.version(Prefs.buildId())', main,
                          'the build identifier lives in Settings About, not on Home')
-        self.assertIn('if (settingsMorphing) { morphKeep = null; settingsMorphing = false; }', main,
+        self.assertIn('if (settingsMorphing) { if (morphKeep != null) for (View v : morphKeep) if (v != null) v.animate().cancel(); morphKeep = null; settingsMorphing = false; }', main,
                       'a closing Settings morph never overlays the rebuilt page after rotation')
         self.assertIn('WelcomeTour.pageOf(this)', main,
                       'the welcome tour rebuilds on its page after rotation, sized for the new window')

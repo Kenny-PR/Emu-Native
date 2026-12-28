@@ -177,7 +177,8 @@ public final class MainActivity extends Activity {
         super.onConfigurationChanged(c);
         libraryPlace = null;   // Home may have a different number of columns
         dropSplash();   // its cover is sized for the old window; build() takes it away and nothing should bloom from a stale splash
-        if (settingsMorphing) { morphKeep = null; settingsMorphing = false; }   // a closing morph's kept page is the old window's size: build() clears it with the rest
+        if (settingsMorphing) { if (morphKeep != null) for (View v : morphKeep) if (v != null) v.animate().cancel(); morphKeep = null; settingsMorphing = false; }   // a closing morph's kept page is the old window's size: build() clears it with the rest
+        dev.peanuts.ui.Library.settingsDiscX = dev.peanuts.ui.Library.settingsDiscY = -1;   // the disc moves with the window: the next Switch render records it again
         int tourPage = welcomeView != null ? dev.peanuts.ui.WelcomeTour.pageOf(this) : -1;
         if (welcomeView != null) {   // the tour's column and card are sized for the old window: built again below, on the same page
             if (welcomeView.getParent() instanceof ViewGroup) ((ViewGroup) welcomeView.getParent()).removeView(welcomeView);
@@ -236,26 +237,41 @@ public final class MainActivity extends Activity {
         FrameLayout frame = (FrameLayout) bananas.getParent();
         View settings = pageScroll();
         if (settings == null) { page(false); return; }
-        int at = frame.indexOfChild(settings);
-        View scrim = at >= 0 && at + 1 < frame.getChildCount() ? frame.getChildAt(at + 1) : null;   // Ui.page puts the status-bar scrim right after the page
-        morphKeep = new View[] {settings, scrim};
+        // Console Settings is one package: content panel, the sidebar beside it, and the
+        // status-bar scrim. The sidebar sits between panel and scrim, so naming child+1
+        // the scrim kept the sidebar unanimated while Home bled through it (build 245).
+        View sidebar = null, scrim = null;
+        for (int i = 1; i < frame.getChildCount(); i++) {
+            View c = frame.getChildAt(i);
+            if ("settings-sidebar".equals(c.getTag())) sidebar = c;
+            else if ("page-scrim".equals(c.getTag())) scrim = c;
+        }
+        morphKeep = sidebar != null ? new View[] {settings, sidebar, scrim} : new View[] {settings, scrim};
+        if (dev.peanuts.ui.PUi.console(this) && dev.peanuts.ui.Library.settingsDiscX >= 0) {
+            gearCentreX = dev.peanuts.ui.Library.settingsDiscX;   // shrink into the actual Switch disc, not the phone gear's spot
+            gearCentreY = dev.peanuts.ui.Library.settingsDiscY;
+        }
         page(false);   // Home built under Settings: build keeps morphKeep on top
         ArrayList<View> home = new ArrayList<>();   // every layer Home built under Settings (its page, scrim and dock): all crossfade in together
         for (int i = 1; i < frame.getChildCount(); i++) {
             View c = frame.getChildAt(i);
-            if (c != settings && c != scrim) home.add(c);
+            boolean kept = false;
+            for (View k : morphKeep) if (c == k) kept = true;
+            if (!kept) home.add(c);
         }
         settingsMorphing = true;
         settings.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        if (sidebar != null) sidebar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        if (sidebar != null && scrim != null) scrim.animate().alpha(0f).setDuration(450).start();   // console: the scrim leaves with the package, never pops off at the end
         View blocker = new View(this);   // taps wait for the morph instead of landing on Home or Settings under it
         blocker.setClickable(true);
         blocker.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         frame.addView(blocker, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        View[] keep = morphKeep;
         dev.peanuts.ui.Feel.settingsMorphOut(pageRoot(), home.toArray(new View[0]), gearCentreX, gearCentreY, () -> {
             frame.removeView(blocker);
-            frame.removeView(settings);
-            if (scrim != null) frame.removeView(scrim);
-            morphKeep = null;
+            for (View k : keep) if (k != null) frame.removeView(k);   // panel, sidebar and scrim leave together when the morph lands
+            if (morphKeep == keep) morphKeep = null;
             settingsMorphing = false;
         });
     }
@@ -267,6 +283,10 @@ public final class MainActivity extends Activity {
         boolean backFromGame = !settings && settingsGame != null;
         settingsPage = settings;
         settingsGame = null;
+        if (settings && dev.peanuts.ui.PUi.console(this) && dev.peanuts.ui.Library.settingsDiscX >= 0) {
+            gearCentreX = dev.peanuts.ui.Library.settingsDiscX;   // grow out of the actual Switch disc (X and the disc both land here)
+            gearCentreY = dev.peanuts.ui.Library.settingsDiscY;
+        }
         if (settings) Ondevice.pause(this);   // its card is on Home only: no updates while Settings shows
         if (backFromGame && libraryCover != null) dev.peanuts.ui.Library.restoreCover(this, libraryCover);
         build();
@@ -386,7 +406,9 @@ public final class MainActivity extends Activity {
         FrameLayout frame = (FrameLayout) bananas.getParent();
         for (int i = frame.getChildCount() - 1; i > 0; i--) {   // every page above the bananas goes, except Settings kept over Home for its closing morph
             View c = frame.getChildAt(i);
-            if ((morphKeep == null || c != morphKeep[0] && c != morphKeep[1]) && c != welcomeView) frame.removeViewAt(i);
+            boolean kept = false;
+            if (morphKeep != null) for (View k : morphKeep) if (c == k) kept = true;
+            if (!kept && c != welcomeView) frame.removeViewAt(i);
         }
         boolean wide = getResources().getConfiguration().screenWidthDp >= 600;
         LinearLayout content = Ui.page(this, frame, settingsPage && !advancedOpen ? 1180 : settingsGame != null && !advancedOpen && wide ? 1040 : 900);   // Settings: the mockup panel uses a DeX window   // four covers per row on a handheld (upstream: 640)
@@ -398,10 +420,8 @@ public final class MainActivity extends Activity {
         else if (dev.peanuts.ui.BuildsPage.lay(this, content)) { gameBox = null; overlayRow = null; }   // the Builds page in Home's place while it is open (dev.peanuts.ui.BuildsPage)
         else buildHome(content);
         if (welcomeView != null && welcomeView.getParent() == frame) frame.bringChildToFront(welcomeView);   // the welcome tour stays over a rebuilt Home
-        if (morphKeep != null) {   // the page just built is under Settings: Settings and its scrim back on top, in the same frame, so nothing flickers
-            if (morphKeep[0] != null) frame.bringChildToFront(morphKeep[0]);
-            if (morphKeep[1] != null) frame.bringChildToFront(morphKeep[1]);
-        }
+        if (morphKeep != null)   // the page just built is under Settings: the whole package back on top in order, in the same frame, so nothing flickers
+            for (View k : morphKeep) if (k != null) frame.bringChildToFront(k);
         if (welcomeView == null && onHome() && dev.peanuts.ui.WelcomeTour.needed(this))   // EMU NATIVE: Home built with the tour still waiting (a rotation in Settings during a replay): it shows, the library after it
             welcomeView = dev.peanuts.ui.WelcomeTour.show(this, frame, () -> { welcomeView = null; refresh(); dev.peanuts.ui.Library.enterAfterSplash(); });
         peanutTaps(frame);

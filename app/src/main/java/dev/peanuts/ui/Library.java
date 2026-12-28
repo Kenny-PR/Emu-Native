@@ -234,6 +234,7 @@ public final class Library {
     private boolean switchMenu;          // Switch Classic Glass (Kenjiro's pick A): the console home menu, light frost
     private final SwitchHome home = new SwitchHome();   // the Switch home surface as one whole package (SwitchHome): frost, status, title/pills, tile scroll, icons, hints, scale, clipping, focus
     public static boolean switchTileFocused;   // a Switch tile has the focus: X is its game page, not Settings (MainActivity)
+    public static float settingsDiscX = -1, settingsDiscY = -1;   // the Switch Settings disc's centre on screen: the console morph's origin (MainActivity), not the phone gear's
     private LinearLayout facts;          // the chosen game's facts at the large cover
     private LinearLayout stage;          // Row, Carousel and Spotlight: the strip and its facts, between the tabs and the key bar (stageBox)
     private boolean stageLocked;         // the stage holds the page at its top (stageBox; let go when even the least cover does not fit, fit)
@@ -3534,6 +3535,10 @@ public final class Library {
             icon.disc = discF;   // the focus ring's circle (SwitchIcon.focusRect)
             icon.ringOut = sd(5); icon.ringStroke = Math.max(1, sd(3));   // centreline 5 stage px out, stroke 3: 3.5 stage px of clear frost round the disc
             icon.addView(discF, new LinearLayout.LayoutParams(PUi.dp(a, discDp), PUi.dp(a, discDp)));
+            if (acts[i][0].equals("settings")) discF.post(() -> {   // the actual disc the console morph grows from / shrinks into
+                int[] at = new int[2]; discF.getLocationOnScreen(at);
+                if (discF.getWidth() > 0) { settingsDiscX = at[0] + discF.getWidth() / 2f; settingsDiscY = at[1] + discF.getHeight() / 2f; }
+            });
             TextView label = switchText(acts[i][1], 11.5f, SWITCH_SUB, 750);
             label.setSingleLine(true);
             label.setAlpha(0f);
