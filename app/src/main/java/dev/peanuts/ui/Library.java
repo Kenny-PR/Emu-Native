@@ -3309,7 +3309,7 @@ public final class Library {
         // the status row: avatar and name at the left, clock, Wi-Fi and battery at the right
         LinearLayout status = PUi.row(a);
         status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setPadding(sd(30), 0, sd(30), 0);   // the status row near the top edge, 30 sides, scaled
+        status.setPadding(sd(30), sd(10), sd(30), 0);   // A Balanced centre (Kenjiro, build 245: the upper-left sat too high, avatar at the top edge): breathing room above the avatar and the clock/battery balanced with it, 30 sides, scaled
         FrameLayout avatar = new FrameLayout(a);
         GradientDrawable disc = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF38BDF8, 0xFF6366F1, 0xFFA855F7});
         disc.setShape(GradientDrawable.OVAL);
@@ -3375,7 +3375,7 @@ public final class Library {
         sel.addView(home.pills, pl);
         sel.setPadding(sd(44), 0, sd(44), 0);   // the mockup main column: 44 dp sides
         LinearLayout.LayoutParams sell = PUi.fill();
-        sell.topMargin = 0;   // a tight rhythm: the elements are large, the gaps between them are not
+        sell.topMargin = sd(4);   // the kicker breathes under the subtitle instead of crowding it (A Balanced: header lowered as one block)
         panel.addView(sel, sell);
 
         // one row of big square tiles: the chosen one grows 1.09, lifts 12 dp, sky ring, as the mockup
@@ -3388,7 +3388,7 @@ public final class Library {
         tilesRow.setGravity(Gravity.BOTTOM);
         tilesRow.setClipChildren(false);
         tilesRow.setClipToPadding(false);
-        tilesRow.setPadding(sd(44) - PUi.dp(a, 4), sd(38) - PUi.dp(a, 4), sd(44) - PUi.dp(a, 4), 0);   // cover edges at main's 44, tile tops 38 under the pills: lift 12, growth 5 and the ring's outer edge 6.5 take 23.5, the rest is headroom so the grown tile and its check are never flat-cut at the row boundary (build 242: Stray top and check clipped at one line)
+        tilesRow.setPadding(sd(44) - PUi.dp(a, 4), sd(30) - PUi.dp(a, 4), sd(44) - PUi.dp(a, 4), 0);   // cover edges at main's 44, tile tops 30 under the pills (A Balanced: the pills-to-tile gap shrinks to fund the lowered header, the stage still exactly fills a console screen): lift 12, growth 5 and the ring's outer edge 6.5 take 23.5, leaving 6.5 of clear frost between the grown ring and the pills, whole and never flat-cut at the row boundary (build 242)
         for (Row r : show) {
             Cover k = cover(r, tileDp, 4, true);
             ks.add(k);
@@ -3488,7 +3488,7 @@ public final class Library {
         switchSelect(ks, at, false);
         scroll.post(() -> home.scrollTo(ks.get(at).frame, false));   // the chosen tile in sight, with its margin, when Home opens on a later game
 
-        panel.addView(PUi.spacer(a), new LinearLayout.LayoutParams(1, 0, 2f));   // the icons and hints sit at the bottom, whatever the screen height
+        panel.addView(PUi.spacer(a), new LinearLayout.LayoutParams(1, 0, 3f));   // A Balanced: extra height (tall Fold, DeX, TV) sits mostly below the tiles, so the row is pulled up toward the pills instead of one empty band above it; the icons and hints stay at the bottom
         // the round glass icons under the tiles, and the hints in the corner
         SwitchRow icons = new SwitchRow(a);
         icons.setOrientation(LinearLayout.HORIZONTAL);
@@ -3543,7 +3543,7 @@ public final class Library {
             label.setSingleLine(true);
             label.setAlpha(0f);
             LinearLayout.LayoutParams ll = PUi.wrap();
-            ll.topMargin = sd(7);   // the focused ring's bottom edge clears the label
+            ll.topMargin = sd(5);   // the focused ring's bottom edge clears the label (2.5 stage px to spare), funding the lowered header
             icon.addView(label, ll);
             Runnable run = runs[i];
             String iconKey = "switch:" + acts[i][1];
@@ -3671,7 +3671,7 @@ public final class Library {
         LinearLayout p = PUi.row(a);
         p.setGravity(Gravity.CENTER_VERTICAL);
         p.setBackground(PUi.round(0xB8FFFFFF, PUi.dp(a, 999), 0x2417203A, Math.max(1, sd(1))));
-        p.setPadding(sd(14), sd(6), sd(14), sd(6));
+        p.setPadding(sd(14), sd(5), sd(14), sd(5));   // A Balanced funding: the stage height is exact on a console screen, so the lowered header is paid for here and in the tile gap, never by pushing the hints off the bottom
         if (dot) {
             View d = new View(a);
             GradientDrawable o = new GradientDrawable();

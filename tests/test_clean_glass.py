@@ -498,14 +498,14 @@ class SwitchClassicGlass(unittest.TestCase):
                       'height-sized console scale, capped for DeX/TV')
         self.assertNotIn('frost.setCornerRadius', sw, 'no inset card corners: the stage is the screen')
         self.assertIn('panel.setPadding(0, 0, 0, sd(4))', sw, 'hints just off the bottom edge, inside the screen')
-        self.assertIn('status.setPadding(sd(30), 0, sd(30), 0)', sw, 'status row near the top edge, scaled')
+        self.assertIn('status.setPadding(sd(30), sd(10), sd(30), 0)', sw, 'A Balanced: breathing room above the avatar, clock/battery balanced with the header (build 245 upper-left too high)')
         self.assertIn('sel.setPadding(sd(44), 0, sd(44), 0)', sw, 'mockup main column sides, scaled')
-        self.assertIn('new LinearLayout.LayoutParams(1, 0, 2f)', sw,
-                      'extra height shared above and below the tiles, icons and hints at the bottom, never one empty band')
+        self.assertIn('new LinearLayout.LayoutParams(1, 0, 3f)', sw,
+                      'A Balanced: extra height mostly below the tiles, row pulled up toward the pills, icons and hints at the bottom')
         self.assertIn('box.setClipChildren(!on)', lib, 'chosen tile scale/lift never clipped by the box')
         self.assertIn('content.setClipChildren(!on)', lib, 'nor by the page column')
         self.assertIn('pg.setClipChildren(!on)', lib, 'nor by the page scroll')
-        self.assertIn('sd(38) - PUi.dp(a, 4)', sw, 'tile tops 38 stage px under the pills: lift, growth, ring and headroom whole inside the row, never flat-cut (build 242)')
+        self.assertIn('sd(30) - PUi.dp(a, 4)', sw, 'tile tops 30 stage px under the pills (A Balanced gap): lift 12, growth 5, ring edge 6.5, 6.5 clear frost to the pills, whole, never flat-cut (build 242)')
         self.assertIn('home.kicker.setLetterSpacing(0.18f)', sw, 'kicker tracking')
         self.assertIn('int tileDp = Math.round(112 * home.scale)', sw, 'the 112 tile at the height scale: 151 dp on the Portal, five across')
         self.assertIn('float scale = on ? 1.09f : 1f, lift = on ? -sd(12) : 0f;', sw,
@@ -621,6 +621,16 @@ class SwitchClassicGlass(unittest.TestCase):
         self.assertIn('BATTERY_STATUS_CHARGING', lib, 'charging read from the same battery intent')
         self.assertIn('pct <= 20 && !charging ? 0xFFDC2626', lib, 'low battery red, unless charging')
         self.assertIn('0xFF16A34A', lib, 'charging fill green with the bolt over it')
+        # Kenjiro build 245: the upper-left sat too high and not centred; he picked mockup
+        # A Balanced. Header lowered as one block, pills-to-tile gap shrunk, extra height
+        # mostly below the tiles. The stage exactly fills a console screen (400 stage px),
+        # so the lowering is funded inside the stage: +10 status top, +4 kicker margin,
+        # -8 tile top pad, -2 pill padding, -2 icon label margin = 0; hints stay on screen,
+        # tile size/order/scroll/ring/title/battery/icons unchanged, phone views untouched.
+        self.assertIn('sell.topMargin = sd(4)', sw, 'kicker breathes under the subtitle, header lowered as one block')
+        self.assertIn('p.setPadding(sd(14), sd(5), sd(14), sd(5))', lib, 'pill padding funds the lowered header inside the exact stage')
+        self.assertIn('ll.topMargin = sd(5)', sw, 'icon label margin funds it too, ring still clears the label')
+        self.assertIn('new LinearLayout.LayoutParams(1, 0, 1f)', sw, 'the spacer above the tiles keeps weight 1 against 3 below')
 
     def test_rotation_rebuilds_one_clean_home(self):
         # Kenjiro build 241 phone video: landscape (Switch menu) then portrait glitched with an
