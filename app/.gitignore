@@ -1,0 +1,12 @@
+.gradle/
+build/
+.cxx/
+out/
+local.properties
+*.iml
+.idea/
+# dev/peanuts/build is a source package, not a build dir
+!src/jvmtest/java/dev/peanuts/build/
+!src/main/java/dev/peanuts/build/
+# EMU NATIVE: decoded at build time from emunative-debug.p12.base64
+emunative-debug.p12

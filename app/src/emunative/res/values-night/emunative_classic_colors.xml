@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- EMU NATIVE: the Classic theme's night colours in Emu Native's blue-to-purple, so the default dark look matches the brand instead of the
+         banana yellow. These override the Peanuts flavor's pn_classic_* night colours by name (a build type's res overrides the flavor's); the
+         flavor's files stay untouched. The accent is a lighter violet here so white-on-violet text is not needed: dark text sits on it. -->
+    <!-- UI polish test: a darker ground behind the grid, so the covers pop; the card a step above it, seen through the frosted glass -->
+    <color name="pn_classic_bg">#FF0A0916</color>
+    <color name="pn_classic_card">#FF1B1830</color>
+    <color name="pn_classic_card_stroke">#FF38315C</color>
+    <color name="pn_classic_tint">#FF232038</color>
+    <color name="pn_classic_primary">#FF8B7CFF</color>
+    <color name="pn_classic_primary_deep">#FF6A5CFF</color>
+    <color name="pn_classic_on_primary">#FF17102E</color>
+    <color name="pn_classic_text">#FFF2F0FA</color>
+    <color name="pn_classic_text_2">#FFA9A3C8</color>
+    <color name="pn_classic_accent">#FF8B7CFF</color>
+    <color name="pn_classic_leaf">#FF7FC79A</color>
+    <color name="pn_classic_on_leaf">#FF0E2117</color>
+    <color name="pn_classic_danger">#FFFF9670</color>
+    <color name="pn_classic_danger_tint">#FF3D2016</color>
+    <color name="pn_classic_warn_tint">#FF2E2A44</color>
+</resources>
