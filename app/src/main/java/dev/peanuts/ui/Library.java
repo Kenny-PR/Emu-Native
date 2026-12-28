@@ -3536,8 +3536,8 @@ public final class Library {
             icon.ringOut = sd(5); icon.ringStroke = Math.max(1, sd(3));   // centreline 5 stage px out, stroke 3: 3.5 stage px of clear frost round the disc
             icon.addView(discF, new LinearLayout.LayoutParams(PUi.dp(a, discDp), PUi.dp(a, discDp)));
             if (acts[i][0].equals("settings")) discF.post(() -> {   // the actual disc the console morph grows from / shrinks into
-                int[] at = new int[2]; discF.getLocationOnScreen(at);
-                if (discF.getWidth() > 0) { settingsDiscX = at[0] + discF.getWidth() / 2f; settingsDiscY = at[1] + discF.getHeight() / 2f; }
+                int[] loc = new int[2]; discF.getLocationOnScreen(loc);   // not "at": switchClassic's chosen index already holds that name, and a lambda may not redeclare it
+                if (discF.getWidth() > 0) { settingsDiscX = loc[0] + discF.getWidth() / 2f; settingsDiscY = loc[1] + discF.getHeight() / 2f; }
             });
             TextView label = switchText(acts[i][1], 11.5f, SWITCH_SUB, 750);
             label.setSingleLine(true);

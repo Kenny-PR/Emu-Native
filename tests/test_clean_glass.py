@@ -141,7 +141,9 @@ class MorphFromGearMockupLook(unittest.TestCase):
         self.assertIn('float scale = 1f - 0.92f * f;', out, 'panel and sidebar shrink together to 8 %')
         self.assertIn('f < 0.62f ? 1f', out, 'glass stays solid, fading only in the last stretch')
         lib = (UI / 'Library.java').read_text(encoding='utf-8')
-        self.assertIn('settingsDiscX = at[0] + discF.getWidth() / 2f;', lib, 'origin is the actual Switch disc')
+        self.assertIn('settingsDiscX = loc[0] + discF.getWidth() / 2f;', lib, 'origin is the actual Switch disc')
+        self.assertNotIn('int[] at = new int[2]; discF.getLocationOnScreen(at);', lib,
+                         'the disc lambda may not redeclare switchClassic\'s chosen index "at" (build 246 compile failure)')
         main = (REPO / 'app/src/main/java/dev/peanuts/app/MainActivity.java').read_text(encoding='utf-8')
         self.assertIn('gearCentreX = dev.peanuts.ui.Library.settingsDiscX;', main)
         page = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
