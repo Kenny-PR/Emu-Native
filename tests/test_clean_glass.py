@@ -332,7 +332,7 @@ class WelcomeTourLiquidFrostDefault(unittest.TestCase):
             self.assertIn(demo, tour, 'exact mockup demo images: ' + demo)
         self.assertIn('PeanutsPrefs.welcomeTourSeenVersion(a) < TOUR_VERSION && !SetupPage.needed(a)', tour,
                       'once per tour version, and never over the first-run setup')
-        self.assertIn('TOUR_VERSION = 2', tour,
+        self.assertIn('TOUR_VERSION = 3', tour,
                       'the demo-images tour is version 2: it shows again after the text-only one')
         prefs = (REPO / 'app/src/main/java/dev/peanuts/PeanutsPrefs.java').read_text(encoding='utf-8')
         self.assertIn('welcome_tour_seen_version', prefs, 'the seen flag is versioned')

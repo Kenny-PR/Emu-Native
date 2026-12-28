@@ -33,8 +33,9 @@ public final class WelcomeTour {
     private WelcomeTour() {}
 
     /** The tour's version: raise it when the tour itself changes, and it shows once again on the next
-     *  open. Version 1 was text only; version 2 is the exact mockup with the animated demo cards */
-    static final int TOUR_VERSION = 2;
+     *  open. Version 1 was text only; version 2 is the exact mockup with the animated demo cards; version 3 is the
+     *  v0.1.3 release greeting, so everyone who installs that update is greeted exactly once */
+    static final int TOUR_VERSION = 3;
 
     private static final String[][] PAGES = {
             {"Welcome", "Welcome to\nEmu Native",

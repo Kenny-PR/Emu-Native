@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/release-0.1.2-brightgreen"> <!-- PEANUTS -->
+  <img alt="status" src="https://img.shields.io/badge/release-0.1.3-brightgreen"> <!-- PEANUTS -->
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2013%2B-green">
 </p>
@@ -33,7 +33,7 @@ a game, tap Build, and play — everything happens on your phone.
 What we focus on is simple: more of your games working, and working well. The app's library shows every game that's
 supported — if you see it there, you can build it and play it.
 
-0.2.2 was checked on an AYN Thor (Adreno 740): the update from 0.2.1 kept every build kit and the games' history. Super Mario Odyssey and Mario Kart 8 Deluxe were played at 60 fps along their whole test route, in turns with 0.2.1, with no new errors in their logs.
+v0.1.3 was checked on a Galaxy Z Fold8 and an AYN Portal 2: the console home, welcome tour, Settings, and dialogs work on both. Install it over v0.1.2 without uninstalling to keep your games and saves.
 
 ## Supported games
 
